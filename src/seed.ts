@@ -1,0 +1,182 @@
+// Testdaten anlegen: 10 Anbietende in der Mecklenburgischen Seenplatte mit je 1–7 Angeboten.
+//
+// Aufruf:
+//   npm run seed                                     (ohne Docker)
+//   docker compose exec app npx tsx src/seed.ts      (mit Docker)
+//
+// Alle Testkonten haben eine E-Mail-Adresse auf @test.invalid und das Passwort
+// "testpasswort123". Beim erneuten Aufruf werden zuerst die alten Testkonten
+// samt Angeboten gelöscht, echte Konten bleiben unberührt.
+//
+// Die Daten sind zufällig, aber bei jedem Aufruf gleich (fester Startwert),
+// damit man Fehler nachstellen kann.
+
+import { sql } from './db.ts';
+import { migrate } from './migrate.ts';
+import { hashPassword } from './auth/passwords.ts';
+import { createOffer } from './offers/repository.ts';
+import type { OfferInput } from './offers/validation.ts';
+
+const PASSWORD = 'testpasswort123';
+
+// Orte im Landkreis Mecklenburgische Seenplatte (Ortsmitte, ungefähr).
+// specialty: die Kategorie des ersten Angebots. So kommt jede Kategorie mindestens einmal vor.
+const providers = [
+  { username: 'gartenhof_lindner', specialty: 'gemuese', name: 'Gartenhof Lindner', town: 'Neubrandenburg', lat: 53.557, lon: 13.261 },
+  { username: 'mueritz_obst', specialty: 'obst', name: 'Obstwiese an der Müritz', town: 'Waren (Müritz)', lat: 53.516, lon: 12.68 },
+  { username: 'familie_krause', specialty: 'kraeuter', name: 'Familie Krause', town: 'Neustrelitz', lat: 53.364, lon: 13.063 },
+  { username: 'peenehof', specialty: 'milchprodukte', name: 'Peenehof', town: 'Demmin', lat: 53.905, lon: 13.044 },
+  { username: 'inselgarten', specialty: 'saft', name: 'Inselgarten Malchow', town: 'Malchow', lat: 53.475, lon: 12.424 },
+  { username: 'roebeler_imkerei', specialty: 'honig', name: 'Röbeler Imkerei', town: 'Röbel/Müritz', lat: 53.376, lon: 12.605 },
+  { username: 'anke_penzlin', specialty: 'backwaren', name: 'Anke aus Penzlin', town: 'Penzlin', lat: 53.505, lon: 13.085 },
+  { username: 'hof_friedland', specialty: 'sonstiges', name: 'Hof Sonnenfeld', town: 'Friedland', lat: 53.664, lon: 13.548 },
+  { username: 'tollense_eier', specialty: 'eier', name: 'Hühnerhof Tollensetal', town: 'Altentreptow', lat: 53.689, lon: 13.255 },
+  { username: 'mirower_kueche', specialty: 'eingemachtes', name: 'Mirower Einmachküche', town: 'Mirow', lat: 53.275, lon: 12.815 },
+];
+
+// Mögliche Angebote je Kategorie: Titel, Einheit, Menge von–bis, Preis pro Einheit von–bis (Euro)
+type Template = { title: string; unit: string; min: number; max: number; priceMin: number; priceMax: number };
+
+const templates: Record<string, Template[]> = {
+  gemuese: [
+    { title: 'Zucchini aus dem Garten', unit: 'kg', min: 2, max: 10, priceMin: 1, priceMax: 2 },
+    { title: 'Kürbis Hokkaido', unit: 'Stück', min: 3, max: 15, priceMin: 1.5, priceMax: 3 },
+    { title: 'Kartoffeln, festkochend', unit: 'kg', min: 5, max: 25, priceMin: 0.8, priceMax: 1.5 },
+    { title: 'Tomaten, verschiedene Sorten', unit: 'kg', min: 1, max: 6, priceMin: 2, priceMax: 4 },
+    { title: 'Mangold', unit: 'Bund', min: 2, max: 8, priceMin: 1, priceMax: 2 },
+    { title: 'Möhren mit Grün', unit: 'Bund', min: 3, max: 10, priceMin: 1, priceMax: 2 },
+    { title: 'Grünkohl', unit: 'kg', min: 1, max: 5, priceMin: 2, priceMax: 3.5 },
+    { title: 'Rote Bete', unit: 'kg', min: 2, max: 8, priceMin: 1, priceMax: 2 },
+  ],
+  obst: [
+    { title: 'Äpfel Boskoop', unit: 'kg', min: 5, max: 30, priceMin: 0.5, priceMax: 1.5 },
+    { title: 'Birnen', unit: 'kg', min: 3, max: 15, priceMin: 1, priceMax: 2 },
+    { title: 'Pflaumen', unit: 'kg', min: 2, max: 10, priceMin: 1.5, priceMax: 3 },
+    { title: 'Fallobst zum Mosten', unit: 'Kiste', min: 2, max: 10, priceMin: 0, priceMax: 0 },
+    { title: 'Quitten', unit: 'kg', min: 2, max: 8, priceMin: 2, priceMax: 3 },
+    { title: 'Sanddorn', unit: 'kg', min: 1, max: 3, priceMin: 5, priceMax: 8 },
+  ],
+  kraeuter: [
+    { title: 'Petersilie und Schnittlauch', unit: 'Bund', min: 3, max: 10, priceMin: 0.5, priceMax: 1 },
+    { title: 'Minze für Tee', unit: 'Bund', min: 2, max: 6, priceMin: 0.5, priceMax: 1 },
+  ],
+  eier: [{ title: 'Eier von freilaufenden Hühnern', unit: 'Stück', min: 6, max: 30, priceMin: 0.3, priceMax: 0.5 }],
+  milchprodukte: [{ title: 'Ziegenkäse, selbst gemacht', unit: 'Stück', min: 2, max: 6, priceMin: 3, priceMax: 5 }],
+  backwaren: [{ title: 'Sauerteigbrot', unit: 'Stück', min: 2, max: 6, priceMin: 3, priceMax: 5 }],
+  eingemachtes: [
+    { title: 'Erdbeermarmelade', unit: 'Glas', min: 3, max: 12, priceMin: 3, priceMax: 4.5 },
+    { title: 'Apfelmus', unit: 'Glas', min: 3, max: 10, priceMin: 2.5, priceMax: 3.5 },
+    { title: 'Saure Gurken', unit: 'Glas', min: 2, max: 8, priceMin: 3, priceMax: 4 },
+  ],
+  saft: [{ title: 'Apfelsaft, naturtrüb', unit: 'Liter', min: 5, max: 20, priceMin: 1.5, priceMax: 2.5 }],
+  honig: [{ title: 'Blütenhonig', unit: 'Glas', min: 3, max: 15, priceMin: 6, priceMax: 9 }],
+  sonstiges: [{ title: 'Sonnenblumenkerne', unit: 'kg', min: 1, max: 3, priceMin: 4, priceMax: 6 }],
+};
+
+// Gewichtung: Obst und Gemüse kommen viel häufiger vor als der Rest
+const categoryWeights: [string, number][] = [
+  ['gemuese', 30],
+  ['obst', 30],
+  ['kraeuter', 5],
+  ['eier', 7],
+  ['milchprodukte', 3],
+  ['backwaren', 4],
+  ['eingemachtes', 8],
+  ['saft', 5],
+  ['honig', 5],
+  ['sonstiges', 3],
+];
+
+// ---------- Zufall mit festem Startwert ----------
+// Math.random() liefert jedes Mal andere Zahlen. Dieser kleine Zufallsgenerator
+// ("mulberry32") liefert bei gleichem Startwert immer dieselbe Folge.
+let seed = 20261208;
+function random(): number {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = seed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const between = (min: number, max: number) => min + random() * (max - min);
+const wholeBetween = (min: number, max: number) => Math.floor(between(min, max + 1));
+const pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)]!;
+
+function pickCategory(): string {
+  const total = categoryWeights.reduce((sum, [, weight]) => sum + weight, 0);
+  let roll = random() * total;
+  for (const [category, weight] of categoryWeights) {
+    roll -= weight;
+    if (roll < 0) return category;
+  }
+  return 'gemuese';
+}
+
+// ---------- Angebot zusammenbauen ----------
+
+function makeOffer(provider: (typeof providers)[number], index: number): OfferInput {
+  const category = index === 0 ? provider.specialty : pickCategory();
+  const template = pick(templates[category]!);
+  const quantity = wholeBetween(template.min, template.max);
+
+  // Preisart: etwa 25 % zu verschenken, 45 % VB, 30 % fester Preis
+  const roll = random();
+  const priceType: OfferInput['priceType'] = template.priceMax === 0 || roll < 0.25 ? 'free' : roll < 0.7 ? 'vb' : 'fixed';
+  const euros = Math.round(between(template.priceMin, template.priceMax) * 10) / 10;
+
+  // Ort: bis zu ca. 3 km um die Ortsmitte (1 km ≈ 0,009° Breite, ≈ 0,015° Länge hier im Norden)
+  const location = {
+    lat: provider.lat + between(-0.027, 0.027),
+    lon: provider.lon + between(-0.045, 0.045),
+  };
+
+  return {
+    title: template.title,
+    description: `Testangebot ${index + 1} von ${provider.name}.`,
+    category,
+    quantity,
+    unit: template.unit,
+    priceType,
+    priceCents: priceType === 'free' ? null : Math.round(euros * 100),
+    pricePerUnit: priceType !== 'free',
+    location,
+    // Hofläden und Imkereien zeigen ihren genauen Ort, Privatleute nicht
+    locationIsExactPublic: /Hof|Imkerei/.test(provider.name),
+    placeName: provider.town,
+    pickupInfo: pick(['', 'Sa 9–12 Uhr', 'Nach Absprache', 'Mo–Fr ab 17 Uhr', 'Am Gartentor, Kasse des Vertrauens']),
+    durationDays: pick([1, 3, 7, 7, 14, 30]),
+    askBeforeExpiry: random() < 0.7,
+  };
+}
+
+// ---------- Ausführen ----------
+
+await migrate();
+
+// Alte Testkonten löschen (Angebote und Sitzungen werden über ON DELETE CASCADE mitgelöscht)
+const removed = await sql`DELETE FROM users WHERE email LIKE '%@test.invalid'`;
+if (removed.count > 0) console.log(`${removed.count} alte Testkonten gelöscht.`);
+
+const passwordHash = await hashPassword(PASSWORD);
+let offerCount = 0;
+
+for (const provider of providers) {
+  const [user] = await sql<{ id: number }[]>`
+    INSERT INTO users (username, display_name, email, password_hash)
+    VALUES (${provider.username}, ${provider.name}, ${provider.username + '@test.invalid'}, ${passwordHash})
+    RETURNING id
+  `;
+
+  const count = wholeBetween(1, 7);
+  for (let i = 0; i < count; i++) {
+    await createOffer(user!.id, makeOffer(provider, i));
+    offerCount++;
+  }
+  console.log(`${provider.name} (${provider.town}): ${count} ${count === 1 ? 'Angebot' : 'Angebote'}`);
+}
+
+console.log(`\nFertig: ${providers.length} Testkonten, ${offerCount} Angebote.`);
+console.log(`Anmelden z. B. mit ${providers[0]!.username}@test.invalid und dem Passwort "${PASSWORD}".`);
+console.log('Tipp: In .env MAP_CENTER=53.5,12.95,9 setzen, dann startet die Karte über der Seenplatte.');
+
+await sql.end();

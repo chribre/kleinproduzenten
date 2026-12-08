@@ -36,6 +36,17 @@ Danach läuft die Instanz unter https://localhost (der Browser warnt beim ersten
 
 Für einen echten Server: In `.env` `DOMAIN` und `PUBLIC_URL` auf deine Domain setzen (z. B. `ernte.dorf-a.de` und `https://ernte.dorf-a.de`) und ein eigenes `POSTGRES_PASSWORD` wählen. Caddy holt das HTTPS-Zertifikat automatisch. Ein kleiner Server mit 2 GB RAM reicht für 50 bis 100 Nutzende.
 
+## Testdaten
+
+Für Tests gibt es ein Skript, das 10 Anbietende in der Mecklenburgischen Seenplatte mit zusammen gut 30 Angeboten anlegt (alle Kategorien, vor allem Obst und Gemüse):
+
+```sh
+docker compose exec app npx tsx src/seed.ts     # mit Docker
+npm run seed                                    # ohne Docker
+```
+
+Alle Testkonten melden sich mit `<benutzername>@test.invalid` und dem Passwort `testpasswort123` an, z. B. `gartenhof_lindner@test.invalid`. Ein erneuter Aufruf ersetzt die alten Testdaten; echte Konten bleiben unberührt. Damit die Karte gleich über der Seenplatte startet, in `.env` `MAP_CENTER=53.5,12.95,9` setzen.
+
 ## Entwickeln ohne Docker
 
 Du brauchst Node.js 22 und PostgreSQL mit PostGIS.
