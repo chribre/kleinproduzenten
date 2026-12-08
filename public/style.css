@@ -212,12 +212,19 @@ dl dt { font-weight: 600; margin-top: 0.5rem; }
 dl dd { margin: 0; }
 
 /* Meine Angebote */
-.my-offers { list-style: none; padding: 0; }
-.my-offers li { border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; margin: 0.5rem 0; }
-.my-offers li span { color: var(--muted); margin-left: 0.5rem; }
-.my-offers .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 0.5rem; }
-.my-offers .actions select { width: auto; display: inline-block; margin: 0 0.25rem 0 0; }
-.prompt { background: #fff8e1; border-radius: 6px; padding: 0.4rem 0.6rem; margin: 0.5rem 0 0; }
+/* Eigene Angebote in der Übersicht: Kachel mit dezenten Knöpfen darunter */
+.own-tile { display: flex; flex-direction: column; }
+.own-tile .offer-tile { border-bottom-left-radius: 0; border-bottom-right-radius: 0; flex: 1; }
+.tile-actions {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; font-size: 0.85rem;
+  border: 1px solid var(--border); border-top: none; border-radius: 0 0 8px 8px; padding: 0.4rem 0.6rem;
+}
+.tile-actions form { margin: 0; }
+.tile-actions button.link { font-size: inherit; text-align: left; }
+.tile-actions summary { cursor: pointer; color: var(--green); text-decoration: underline; }
+.tile-actions details form { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.2rem; }
+.tile-actions select { display: inline-block; width: auto; margin: 0; padding: 0.15rem; font-size: inherit; }
+.tile-actions .soon { color: #8d6e00; font-weight: 600; }
 
 /* Anbieterseite */
 .profile-head { display: flex; gap: 1rem; align-items: center; margin: 0.5rem 0 1rem; }

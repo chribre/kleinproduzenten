@@ -13,7 +13,6 @@ import {
   formatQuantity,
   formatRemaining,
   imageUrl,
-  needsExtensionPrompt,
   offerUrl,
 } from '../offers/format.ts';
 import { errorList } from './layout.ts';
@@ -211,43 +210,4 @@ export function offerForm(options: {
     <button type="submit" class="button">${isEdit ? 'Speichern' : 'Veröffentlichen'}</button>
   </form>
   <script src="/static/pick-location.js"></script>`;
-}
-
-// Liste der eigenen Angebote mit Knöpfen zum Verwalten (für die Übersicht)
-export function myOffersList(offers: Offer[]) {
-  if (offers.length === 0) {
-    return html`<p>Du hast noch nichts eingestellt. <a href="/angebote/neu">Jetzt ein Angebot einstellen</a>.</p>`;
-  }
-
-  return html`
-  <ul class="my-offers">
-    ${offers.map(
-      (offer) => html`
-      <li class="${offer.is_active ? '' : 'inactive'}">
-        <a href="${offerUrl(offer)}"><strong>${offer.title}</strong></a>
-        <span>${formatRemaining(offer)}</span>
-        ${needsExtensionPrompt(offer)
-          ? html`<p class="prompt">Dein Angebot läuft bald ab. Möchtest du es verlängern?</p>`
-          : ''}
-        <div class="actions">
-          <form method="post" action="/angebote/${offer.id}/verlaengern" class="inline">
-            <select name="days" aria-label="Verlängern um">
-              ${DURATIONS.map((d) => html`<option value="${d}">${d} Tage</option>`)}
-            </select>
-            <button type="submit">Verlängern</button>
-          </form>
-          ${offer.status === 'active'
-            ? html`<form method="post" action="/angebote/${offer.id}/vergeben" class="inline">
-                     <button type="submit">Als vergeben markieren</button>
-                   </form>`
-            : ''}
-          <a href="/angebote/${offer.id}/bearbeiten">Bearbeiten</a>
-          <form method="post" action="/angebote/${offer.id}/loeschen" class="inline"
-                onsubmit="return confirm('Angebot wirklich löschen?')">
-            <button type="submit" class="link danger">Löschen</button>
-          </form>
-        </div>
-      </li>`,
-    )}
-  </ul>`;
 }

@@ -108,15 +108,18 @@ function contactBox(profile: Profile, viewer: CurrentUser | null) {
     : html`<p><a class="button" href="/anmelden">Zum Schreiben anmelden</a></p>`}`;
 }
 
-export function offerTile(offer: Offer) {
+// Kachel für ein Angebot. actions: Knöpfe unter der Kachel (nur in der eigenen Übersicht)
+export function offerTile(offer: Offer, actions: unknown = '') {
   const quantity = formatQuantity(offer);
-  return html`
+  const tile = html`
   <a class="offer-tile" href="${offerUrl(offer)}">
     <img src="${imageUrl(offer)}" alt="" class="${offer.image_path ? '' : 'placeholder'}" style="background:${categoryColor(offer.category)}">
     <strong>${offer.title}</strong>
     <span class="price">${formatPrice(offer)}</span>
     <span class="meta">${quantity ? html`${quantity} · ` : ''}${formatRemaining(offer)}</span>
   </a>`;
+  if (!actions) return tile;
+  return html`<div class="own-tile ${offer.is_active ? '' : 'inactive'}">${tile}${actions}</div>`;
 }
 
 export function profileForm(

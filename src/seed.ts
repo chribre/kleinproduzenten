@@ -239,6 +239,51 @@ await startOrContinueGeneral({
   body: 'Hallo! Habt ihr im Herbst auch Kürbisse? Wir würden gern eine größere Menge abnehmen.',
 });
 
+// Ein normales Konto ohne eigene Angebote (wie jemand, der nur einkaufen möchte),
+// mit Gesprächen in beide Richtungen. Anmelden: kundin@test.invalid
+const [kundin] = await sql<{ id: number }[]>`
+  INSERT INTO users (username, display_name, email, password_hash)
+  VALUES ('kerstin', 'Kerstin', 'kundin@test.invalid', ${passwordHash})
+  RETURNING id
+`;
+await updateProfile(kundin!.id, {
+  displayName: 'Kerstin',
+  bio: '',
+  availability: '',
+  placeName: 'Neubrandenburg',
+  location: { lat: 53.56, lon: 13.25 },
+  locationIsExactPublic: false,
+});
+
+// Gespräch 1: Kerstin fragt beim Peenehof an, der antwortet, sie antwortet zurück.
+// Die letzte Antwort des Peenehofs ist noch ungelesen.
+const peenehofOffer = (await sql<{ id: number; user_id: number; title: string }[]>`
+  SELECT offers.id, offers.user_id, offers.title FROM offers JOIN users ON users.id = offers.user_id
+  WHERE users.username = 'peenehof' ORDER BY offers.id LIMIT 1
+`)[0]!;
+const talk = await startOrContinue({
+  offerId: peenehofOffer.id,
+  offerTitle: peenehofOffer.title,
+  providerId: peenehofOffer.user_id,
+  requesterId: kundin!.id,
+  body: 'Guten Tag, ist das noch zu haben? Ich würde gern am Freitag vorbeikommen.',
+});
+await reply(talk, peenehofOffer.user_id, 'Hallo Kerstin, ja, gern! Freitag ab 15 Uhr sind wir auf dem Hof.');
+await reply(talk, kundin!.id, 'Prima, dann komme ich gegen 16 Uhr. Kann ich mit Bargeld zahlen?');
+await sql`UPDATE messages SET read_at = now() WHERE conversation_id = ${talk}`;
+await reply(talk, peenehofOffer.user_id, 'Bargeld passt. Klingeln Sie einfach am Hoftor.');
+
+// Gespräch 2: Kerstin schreibt der Röbeler Imkerei über deren Anbieterseite, die Imkerei antwortet
+
+const imkerei = (await sql<{ id: number }[]>`SELECT id FROM users WHERE username = 'roebeler_imkerei'`)[0]!;
+const general = await startOrContinueGeneral({
+  providerId: imkerei.id,
+  requesterId: kundin!.id,
+  body: 'Hallo, verkaufen Sie auch Wabenhonig? Ich hätte Interesse an zwei Gläsern.',
+});
+await sql`UPDATE messages SET read_at = now() WHERE conversation_id = ${general}`;
+await reply(general, imkerei.id, 'Ja, ab nächster Woche wieder. Ich lege Ihnen zwei Gläser zurück.');
+
 // Beispiel fürs Folgen: gartenhof_lindner folgt drei anderen Anbietern
 await sql`
   INSERT INTO follows (follower_id, followee_id)
@@ -246,8 +291,13 @@ await sql`
   WHERE follower.username = 'gartenhof_lindner'
     AND followee.username IN ('peenehof', 'roebeler_imkerei', 'anke_penzlin')
 `;
+// Kerstin folgt zwei Anbietern
+await sql`
+  INSERT INTO follows (follower_id, followee_id)
+  SELECT ${kundin!.id}, id FROM users WHERE username IN ('peenehof', 'roebeler_imkerei')
+`;
 
-console.log(`\nFertig: ${providers.length} Testkonten, ${offerCount} Angebote, 2 Beispiel-Gespräche.`);
+console.log(`\nFertig: ${providers.length} Testkonten, ${offerCount} Angebote, 1 Konto ohne Angebote (kundin@test.invalid), 4 Beispiel-Gespräche.`);
 console.log(`Anmelden z. B. mit ${providers[0]!.username}@test.invalid und dem Passwort "${PASSWORD}".`);
 console.log('Tipp: In .env MAP_CENTER=53.5,12.95,9 setzen, dann startet die Karte über der Seenplatte.');
 
