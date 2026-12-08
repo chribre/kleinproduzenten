@@ -28,6 +28,10 @@ export function profilePage(options: {
   const isOwn = viewer?.id === profile.id;
   const hasLocation = profile.lat !== null && profile.lon !== null;
 
+  // Orte der Angebote für die kleine Karte, jeder Ort nur einmal.
+  // Es sind die öffentlichen (meist vergröberten) Orte, wie auf der großen Karte.
+  const places = [...new Set(offers.map((o) => JSON.stringify([o.lon, o.lat])))].map((p) => JSON.parse(p));
+
   return html`
   <section class="profile">
     <header class="profile-head">
@@ -63,8 +67,9 @@ export function profilePage(options: {
             <div id="map" class="map small"
               data-style="${config.mapStyleUrl}" data-lat="${profile.lat}" data-lon="${profile.lon}" data-zoom="13"
               data-offer-lat="${profile.lat}" data-offer-lon="${profile.lon}"
-              data-exact="${profile.location_is_exact_public ? 'yes' : 'no'}"></div>
-            <p class="meta">${profile.location_is_exact_public ? 'Genauer Ort' : 'Ungefährer Ort (Umkreis ca. 400 m)'}</p>`
+              data-exact="${profile.location_is_exact_public ? 'yes' : 'no'}"
+              data-places="${JSON.stringify(places)}"></div>
+            <p class="meta">${profile.location_is_exact_public ? 'Genauer Standort' : 'Ungefährer Standort (Umkreis ca. 400 m)'}${places.length > 0 ? html`, <span class="dot"></span> Orte der Angebote` : ''}</p>`
           : ''}
       </aside>
     </div>

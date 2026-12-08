@@ -269,3 +269,6 @@ dl dd { margin: 0; }
 .thread li.mine { align-self: flex-end; align-items: flex-end; }
 .bubble { padding: 0.5rem 0.75rem; border-radius: 12px; white-space: pre-line; background: #f1f1f1; }
 .thread li.mine .bubble { background: var(--green-light); border: 1px solid #c5e1a5; }
+
+/* Kleiner Punkt in der Legende unter der Karte der Anbieterseite */
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #f57c00; vertical-align: middle; }
