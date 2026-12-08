@@ -29,7 +29,7 @@ const { migrate } = databaseUrl ? await import('../src/migrate.ts') : { migrate:
 before(async () => {
   if (!sql || !migrate) return;
   await migrate();
-  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images RESTART IDENTITY CASCADE`;
+  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows RESTART IDENTITY CASCADE`;
 });
 
 after(async () => {
@@ -305,4 +305,33 @@ test('ohne Standort ist keine Registrierung möglich', { skip }, async () => {
   });
   assert.equal(response.status, 400);
   assert.match(await response.text(), /auf deinen Standort/);
+});
+
+test('Anbietern folgen und Übersicht', { skip }, async () => {
+  const provider = await register('folgehof');
+  const fan = await register('fan');
+  await post(
+    '/angebote/neu',
+    { title: 'Honig vom Folgehof', category: 'honig', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7' },
+    provider,
+  );
+
+  // Folgen über die Anbieterseite
+  const followed = await post('/folgehof/folgen', {}, fan);
+  assert.equal(followed.headers.get('location'), '/folgehof');
+  const page = await (await app!.request('/folgehof', { headers: { cookie: fan } })).text();
+  assert.match(page, /Gefolgt ✓/);
+
+  // Die Übersicht zeigt das Angebot des gefolgten Anbieters
+  const overview = await (await app!.request('/uebersicht', { headers: { cookie: fan } })).text();
+  assert.match(overview, /Honig vom Folgehof/);
+
+  // Die Anbieterin sieht ihr eigenes Angebot in ihrer Übersicht
+  const own = await (await app!.request('/uebersicht', { headers: { cookie: provider } })).text();
+  assert.match(own, /Meine Angebote[\s\S]*Honig vom Folgehof/);
+
+  // Nicht mehr folgen
+  await post('/folgehof/entfolgen', {}, fan);
+  const after = await (await app!.request('/uebersicht', { headers: { cookie: fan } })).text();
+  assert.doesNotMatch(after, /Honig vom Folgehof/);
 });

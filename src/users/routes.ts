@@ -1,9 +1,11 @@
 // Anbieterseiten und „Mein Profil“.
 //
+//   GET  /uebersicht          „Mein Profil“: eigene Angebote, Nachrichten, gefolgte Anbieter
 //   GET  /profil              Formular zum Bearbeiten des eigenen Profils
 //   POST /profil              Profil speichern
 //   GET  /benutzername        öffentliche Anbieterseite
 //   GET  /benutzername/11     Angebotsseite
+//   POST /benutzername/folgen     folgen (und /entfolgen: nicht mehr folgen)
 //
 // Diese Routen werden in app.ts als letzte eingebunden: /benutzername passt auf
 // fast jede Adresse, deshalb kommen alle festen Seiten (/anmelden usw.) vorher dran.
@@ -26,11 +28,45 @@ import {
   updateProfile,
 } from './profile.ts';
 import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
+import { findOffersOfFollowed, follow, isFollowing, listFollowed, unfollow } from './follows.ts';
+import { findOffersOfUser } from '../offers/repository.ts';
+import { listConversations } from '../messages/repository.ts';
+import { dashboard } from '../views/dashboard.ts';
 
 export const userRoutes = new Hono();
 
 // Gültige Benutzernamen (wie in der Datenbank): 3–30 Zeichen a–z, 0–9, _
 const USERNAME = '[a-z0-9_]{3,30}';
+
+// Übersicht („Mein Profil“)
+userRoutes.get('/uebersicht', requireUser, async (c) => {
+  const user = c.get('user')!;
+  const profile = (await getOwnProfile(user.id))!;
+  const body = dashboard({
+    user,
+    avatarPath: profile.avatar_path,
+    ownOffers: await findOffersOfUser(user.id),
+    conversations: await listConversations(user.id),
+    followed: await listFollowed(user.id),
+    followedOffers: await findOffersOfFollowed(user.id),
+  });
+  return c.html(layout({ title: 'Mein Profil', user, body }));
+});
+
+// Folgen und nicht mehr folgen. Danach zurück zur Anbieterseite.
+userRoutes.post(`/:username{${USERNAME}}/folgen`, requireUser, async (c) => {
+  const username = c.req.param('username') ?? '';
+  const provider = await getProfile(username);
+  if (provider) await follow(c.get('user')!.id, provider.id);
+  return c.redirect(`/${username}`);
+});
+
+userRoutes.post(`/:username{${USERNAME}}/entfolgen`, requireUser, async (c) => {
+  const username = c.req.param('username') ?? '';
+  const provider = await getProfile(username);
+  if (provider) await unfollow(c.get('user')!.id, provider.id);
+  return c.redirect(`/${username}`);
+});
 
 // Formularwerte aus dem gespeicherten Profil
 async function profileValues(userId: number) {
@@ -125,12 +161,13 @@ userRoutes.get(`/:username{${USERNAME}}`, async (c) => {
 
   const offers = await findActiveOffersOfUsername(profile.username);
   const gallery = await listGallery(profile.id);
+  const following = user ? await isFollowing(user.id, profile.id) : false;
   return c.html(
     layout({
       title: profile.display_name,
       user,
       head: mapHead,
-      body: profilePage({ profile, offers, gallery, viewer: user }),
+      body: profilePage({ profile, offers, gallery, viewer: user, following }),
     }),
   );
 });

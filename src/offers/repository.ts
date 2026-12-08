@@ -39,7 +39,7 @@ export type Offer = {
 
 // Diese Spaltenliste brauchen mehrere Abfragen, deshalb steht sie einmal hier.
 // ST_Y und ST_X holen Breite und Länge aus dem gespeicherten Punkt.
-const offerColumns = sql`
+export const offerColumns = sql`
   offers.id, offers.user_id, users.username, users.display_name, users.avatar_path,
   offers.title, offers.description, offers.category,
   offers.quantity, offers.unit,
@@ -170,7 +170,11 @@ export async function findOffersOfUser(userId: number): Promise<Offer[]> {
     SELECT ${offerColumns}
     FROM offers JOIN users ON users.id = offers.user_id
     WHERE offers.user_id = ${userId}
-    ORDER BY offers.ends_at DESC
+    -- Zuerst die aktiven, davon die bald ablaufenden oben;
+    -- danach abgelaufene und vergebene, die zuletzt beendeten oben.
+    ORDER BY (offers.status = 'active' AND offers.ends_at > now()) DESC,
+             CASE WHEN offers.status = 'active' AND offers.ends_at > now() THEN offers.ends_at END ASC,
+             offers.ends_at DESC
   `;
 }
 

@@ -11,7 +11,7 @@ import { categoryColor, formatPrice, formatQuantity, formatRemaining, imageUrl, 
 import { errorList } from './layout.ts';
 
 // Profilbild oder, solange es keins gibt, der erste Buchstabe des Namens im Kreis
-function avatar(profile: Profile) {
+export function avatar(profile: { avatar_path: string | null; display_name: string }) {
   if (profile.avatar_path) {
     return html`<img class="avatar" src="${uploadUrl(profile.avatar_path)}" alt="">`;
   }
@@ -23,8 +23,9 @@ export function profilePage(options: {
   offers: Offer[];
   gallery: GalleryImage[];
   viewer: CurrentUser | null; // wer die Seite gerade ansieht (null = nicht angemeldet)
+  following: boolean; // folgt die ansehende Person diesem Anbieter schon?
 }) {
-  const { profile, offers, gallery, viewer } = options;
+  const { profile, offers, gallery, viewer, following } = options;
   const isOwn = viewer?.id === profile.id;
   const hasLocation = profile.lat !== null && profile.lon !== null;
 
@@ -40,6 +41,11 @@ export function profilePage(options: {
         <h1>${profile.display_name}</h1>
         <p class="meta">@${profile.username}${profile.place_name ? html` · ${profile.place_name}` : ''}</p>
         ${isOwn ? html`<p><a href="/profil">Profil bearbeiten</a></p>` : ''}
+        ${viewer && !isOwn
+          ? html`<form method="post" action="/${profile.username}/${following ? 'entfolgen' : 'folgen'}" class="inline">
+              <button type="submit" class="${following ? 'secondary' : ''}">${following ? 'Gefolgt ✓' : 'Folgen'}</button>
+            </form>`
+          : ''}
       </div>
     </header>
 
@@ -102,7 +108,7 @@ function contactBox(profile: Profile, viewer: CurrentUser | null) {
     : html`<p><a class="button" href="/anmelden">Zum Schreiben anmelden</a></p>`}`;
 }
 
-function offerTile(offer: Offer) {
+export function offerTile(offer: Offer) {
   const quantity = formatQuantity(offer);
   return html`
   <a class="offer-tile" href="${offerUrl(offer)}">

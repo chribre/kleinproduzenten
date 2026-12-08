@@ -82,8 +82,9 @@ src/
 
   users/
     profile.ts           Anbieterprofil lesen, prüfen, speichern
+    follows.ts           Anbietern folgen (später ActivityPub "Follow")
     reserved.ts          Benutzernamen, die nicht vergeben werden (z. B. "anmelden")
-    routes.ts            Seiten: Anbieterseite, Angebotsseite, Mein Profil
+    routes.ts            Seiten: Übersicht („Mein Profil“), Anbieterseite, Angebotsseite, Folgen
 
   messages/
     repository.ts        Gespräche und Nachrichten in der Datenbank
@@ -101,9 +102,10 @@ src/
     layout.ts            Gerüst jeder Seite (Kopfzeile, Navigation)
     offers.ts            HTML für Karte, Angebot, Formular, Meine Angebote
     profile.ts           HTML für Anbieterseite und Profilformular
+    dashboard.ts         HTML für die Übersicht („Mein Profil“)
     messages.ts          HTML für Postfach, Gespräch und Anfrage-Formular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 005_galerie_allgemeine_nachrichten.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 006_folgen.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
                          (beispiele/ enthält die Galeriebilder der Testdaten)
 data/uploads/            Hochgeladene Bilder (wird angelegt, nicht im Git; bei Docker als Volume)

@@ -239,6 +239,14 @@ await startOrContinueGeneral({
   body: 'Hallo! Habt ihr im Herbst auch Kürbisse? Wir würden gern eine größere Menge abnehmen.',
 });
 
+// Beispiel fürs Folgen: gartenhof_lindner folgt drei anderen Anbietern
+await sql`
+  INSERT INTO follows (follower_id, followee_id)
+  SELECT follower.id, followee.id FROM users follower, users followee
+  WHERE follower.username = 'gartenhof_lindner'
+    AND followee.username IN ('peenehof', 'roebeler_imkerei', 'anke_penzlin')
+`;
+
 console.log(`\nFertig: ${providers.length} Testkonten, ${offerCount} Angebote, 2 Beispiel-Gespräche.`);
 console.log(`Anmelden z. B. mit ${providers[0]!.username}@test.invalid und dem Passwort "${PASSWORD}".`);
 console.log('Tipp: In .env MAP_CENTER=53.5,12.95,9 setzen, dann startet die Karte über der Seenplatte.');

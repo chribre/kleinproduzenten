@@ -272,3 +272,18 @@ dl dd { margin: 0; }
 
 /* Kleiner Punkt in der Legende unter der Karte der Anbieterseite */
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #f57c00; vertical-align: middle; }
+
+/* Folgen-Knopf: nach dem Folgen hell statt grün */
+button.secondary { background: #fff; color: var(--green); }
+
+/* Übersicht („Mein Profil“) */
+.dashboard-columns { display: grid; grid-template-columns: 1fr 340px; gap: 2rem; }
+.dashboard h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+.dashboard-columns aside h2:first-child, .dashboard-columns > div > h2:first-child { margin-top: 0; }
+.dashboard .inbox li a { margin: 0.4rem 0; }
+.followed { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.followed a { display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none; }
+.followed .avatar { width: 32px; height: 32px; font-size: 1rem; }
+@media (max-width: 760px) {
+  .dashboard-columns { grid-template-columns: 1fr; }
+}

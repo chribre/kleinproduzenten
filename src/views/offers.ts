@@ -100,7 +100,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
 
     ${isOwner
       ? html`<p class="actions"><a class="button" href="/angebote/${offer.id}/bearbeiten">Bearbeiten</a>
-              <a href="/meine-angebote">Zu meinen Angeboten</a></p>`
+              <a href="/uebersicht">Zu meinen Angeboten</a></p>`
       : isLoggedIn
         ? requestForm(`/angebote/${offer.id}/anfragen`)
         : html`<p><a class="button" href="/anmelden">Zum Anfragen anmelden</a></p>`}
@@ -197,7 +197,7 @@ export function offerForm(options: {
     <fieldset>
       <legend>Laufzeit</legend>
       ${isEdit
-        ? html`<p class="hint">Verlängern kannst du unter „Meine Angebote“.</p>
+        ? html`<p class="hint">Verlängern kannst du unter „Mein Profil“.</p>
                <input type="hidden" name="duration_days" value="7">`
         : html`<label>Wie lange soll das Angebot gelten?
             <select name="duration_days" id="duration_days">
@@ -213,14 +213,13 @@ export function offerForm(options: {
   <script src="/static/pick-location.js"></script>`;
 }
 
-export function myOffers(offers: Offer[]) {
+// Liste der eigenen Angebote mit Knöpfen zum Verwalten (für die Übersicht)
+export function myOffersList(offers: Offer[]) {
   if (offers.length === 0) {
-    return html`<h1>Meine Angebote</h1>
-      <p>Du hast noch nichts eingestellt. <a href="/angebote/neu">Jetzt ein Angebot einstellen</a>.</p>`;
+    return html`<p>Du hast noch nichts eingestellt. <a href="/angebote/neu">Jetzt ein Angebot einstellen</a>.</p>`;
   }
 
   return html`
-  <h1>Meine Angebote</h1>
   <ul class="my-offers">
     ${offers.map(
       (offer) => html`

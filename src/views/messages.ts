@@ -34,8 +34,12 @@ export function inbox(conversations: ConversationSummary[]) {
     return html`<h1>Nachrichten</h1>
       <p>Noch keine Nachrichten. Auf jeder Angebotsseite kannst du über „Anfragen“ Kontakt aufnehmen, auf jeder Anbieterseite über „Nachricht senden“.</p>`;
   }
+  return html`<h1>Nachrichten</h1>${inboxList(conversations)}`;
+}
+
+// Die Liste der Gespräche (auch für die Übersicht, dort nur die neuesten)
+export function inboxList(conversations: ConversationSummary[]) {
   return html`
-  <h1>Nachrichten</h1>
   <ul class="inbox">
     ${conversations.map(
       (c) => html`

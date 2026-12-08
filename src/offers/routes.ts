@@ -6,7 +6,7 @@
 import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
-import { mapHead, mapPage, myOffers, offerForm, type OfferFormValues } from '../views/offers.ts';
+import { mapHead, mapPage, offerForm, type OfferFormValues } from '../views/offers.ts';
 import { findCategory } from './categories.ts';
 import { DURATIONS, parseOfferForm } from './validation.ts';
 import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
@@ -245,12 +245,8 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
   return c.redirect(offerUrl(offer));
 });
 
-// Meine Angebote
-offerRoutes.get('/meine-angebote', requireUser, async (c) => {
-  const user = c.get('user')!;
-  const offers = await findOffersOfUser(user.id);
-  return c.html(layout({ title: 'Meine Angebote', user, body: myOffers(offers) }));
-});
+// Frühere Adresse der eigenen Angebote: sie stehen jetzt in der Übersicht
+offerRoutes.get('/meine-angebote', (c) => c.redirect('/uebersicht', 301));
 
 // Verlängern, als vergeben markieren, löschen.
 // Alle drei prüfen in der Datenbank, dass das Angebot dem angemeldeten Konto gehört.
@@ -260,16 +256,16 @@ offerRoutes.post('/angebote/:id{[0-9]+}/verlaengern', requireUser, async (c) => 
   if (DURATIONS.includes(days)) {
     await extendOffer(Number(c.req.param('id')), c.get('user')!.id, days);
   }
-  return c.redirect('/meine-angebote');
+  return c.redirect('/uebersicht');
 });
 
 offerRoutes.post('/angebote/:id{[0-9]+}/vergeben', requireUser, async (c) => {
   await markTaken(Number(c.req.param('id')), c.get('user')!.id);
-  return c.redirect('/meine-angebote');
+  return c.redirect('/uebersicht');
 });
 
 offerRoutes.post('/angebote/:id{[0-9]+}/loeschen', requireUser, async (c) => {
   const image = await deleteOffer(Number(c.req.param('id')), c.get('user')!.id);
   if (image) await deleteImage(image);
-  return c.redirect('/meine-angebote');
+  return c.redirect('/uebersicht');
 });
