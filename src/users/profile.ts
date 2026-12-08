@@ -46,7 +46,7 @@ export type ProfileInput = {
   bio: string;
   availability: string;
   placeName: string;
-  location: Point | null; // null = kein Ort angegeben
+  location: Point | null; // null = kein Ort (nur bei alten Konten; Formulare verlangen einen)
   locationIsExactPublic: boolean;
 };
 
@@ -68,11 +68,10 @@ export function parseProfileForm(form: Record<string, string>):
   const placeName = text('place_name');
   if (placeName.length > 100) errors.push('Die Ortsangabe darf höchstens 100 Zeichen lang sein.');
 
-  // Der Ort ist freiwillig. Wenn einer gesetzt ist, muss er gültig sein.
-  let location: Point | null = null;
-  if (text('lat') !== '' || text('lon') !== '') {
-    location = { lat: Number(text('lat')), lon: Number(text('lon')) };
-    if (!isValidPoint(location)) errors.push('Der Ort auf der Karte ist ungültig.');
+  // Der Standort ist Pflicht (die Seite arbeitet mit einer Karte)
+  const location: Point = { lat: Number(text('lat')), lon: Number(text('lon')) };
+  if (text('lat') === '' || text('lon') === '' || !isValidPoint(location)) {
+    errors.push('Bitte tippe auf der Karte auf deinen Standort.');
   }
 
   if (errors.length > 0) return { ok: false, errors };

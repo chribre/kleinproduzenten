@@ -56,6 +56,9 @@ test('vom Konto bis zum Angebot auf der Karte', { skip }, async () => {
     username: 'gartenhof',
     email: 'garten@example.org',
     password: 'ein-langes-passwort',
+    lat: '53.5',
+    lon: '12.7',
+    place_name: 'Teststadt',
   });
   assert.equal(register.status, 302);
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!;
@@ -125,6 +128,9 @@ async function register(username: string) {
     username,
     email: `${username}@example.org`,
     password: 'ein-langes-passwort',
+    lat: '53.5',
+    lon: '12.7',
+    place_name: 'Teststadt',
   });
   return response.headers.get('set-cookie')!.split(';')[0]!;
 }
@@ -175,6 +181,9 @@ test('reservierte Benutzernamen werden abgelehnt', { skip }, async () => {
     username: 'anmelden',
     email: 'reserviert@example.org',
     password: 'ein-langes-passwort',
+    lat: '53.5',
+    lon: '12.7',
+    place_name: 'Teststadt',
   });
   assert.equal(response.status, 400);
   assert.match(await response.text(), /reserviert/);
@@ -237,6 +246,8 @@ test('Profilbild, Galerie und Angebotsfoto hochladen', { skip }, async () => {
   // Profil mit Profilbild und zwei Galeriebildern
   const profile = new FormData();
   profile.set('display_name', 'Bildergarten');
+  profile.set('lat', '53.5');
+  profile.set('lon', '12.7');
   profile.set('avatar', new File([PNG], 'ich.png'));
   profile.append('gallery', new File([PNG], 'beet.png'));
   profile.append('gallery', new File([PNG], 'hof.png'));
@@ -256,6 +267,8 @@ test('Profilbild, Galerie und Angebotsfoto hochladen', { skip }, async () => {
   // Ein umbenanntes Textdokument wird nicht als Bild angenommen
   const fake = new FormData();
   fake.set('display_name', 'Bildergarten');
+  fake.set('lat', '53.5');
+  fake.set('lon', '12.7');
   fake.append('gallery', new File(['kein Bild'], 'falsch.png'));
   const rejected = await postMultipart('/profil', fake, cookie);
   assert.equal(rejected.status, 400);
@@ -265,6 +278,8 @@ test('Profilbild, Galerie und Angebotsfoto hochladen', { skip }, async () => {
   const [image] = await sql!`SELECT id FROM profile_images ORDER BY id LIMIT 1`;
   const remove = new FormData();
   remove.set('display_name', 'Bildergarten');
+  remove.set('lat', '53.5');
+  remove.set('lon', '12.7');
   remove.set('remove_image', String(image!.id));
   await postMultipart('/profil', remove, cookie);
   const [{ count }] = await sql!`SELECT count(*)::int AS count FROM profile_images`;
@@ -279,4 +294,15 @@ test('Profilbild, Galerie und Angebotsfoto hochladen', { skip }, async () => {
   const created = await postMultipart('/angebote/neu', offer, cookie);
   const offerPage = await (await app!.request(created.headers.get('location')!)).text();
   assert.match(offerPage, /class="offer-image " src="\/uploads\/[0-9a-f]+\.png"/);
+});
+
+test('ohne Standort ist keine Registrierung möglich', { skip }, async () => {
+  const response = await post('/registrieren', {
+    display_name: 'Ohne Ort',
+    username: 'ohne_ort',
+    email: 'ohne-ort@example.org',
+    password: 'ein-langes-passwort',
+  });
+  assert.equal(response.status, 400);
+  assert.match(await response.text(), /auf deinen Standort/);
 });

@@ -10,6 +10,7 @@ import { mapHead, mapPage, myOffers, offerForm, type OfferFormValues } from '../
 import { findCategory } from './categories.ts';
 import { DURATIONS, parseOfferForm } from './validation.ts';
 import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
+import { getOwnProfile } from '../users/profile.ts';
 import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, imageUrl, offerUrl } from './format.ts';
 import {
   createOffer,
@@ -111,8 +112,18 @@ async function readOfferForm(c: { req: { parseBody: () => Promise<Record<string,
 }
 
 // Formular: neues Angebot
-offerRoutes.get('/angebote/neu', requireUser, (c) => {
+offerRoutes.get('/angebote/neu', requireUser, async (c) => {
   const values: OfferFormValues = { price_type: 'vb', duration_days: '7', ask_before_expiry: 'on', unit: 'kg' };
+
+  // Abholort vorausfüllen: mit dem Standort aus dem Profil (lässt sich auf der Karte ändern)
+  const profile = await getOwnProfile(c.get('user')!.id);
+  if (profile && profile.exact_lat !== null && profile.exact_lon !== null) {
+    values.lat = String(profile.exact_lat);
+    values.lon = String(profile.exact_lon);
+    values.place_name = profile.place_name;
+    values.exact_public = profile.location_is_exact_public ? 'on' : '';
+  }
+
   return c.html(
     layout({
       title: 'Angebot einstellen',

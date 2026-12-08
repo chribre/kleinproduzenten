@@ -121,7 +121,7 @@ export function profileForm(
   const v = (name: string) => values[name] ?? '';
   return html`
   <h1>Mein Profil</h1>
-  <p class="hint">Diese Angaben stehen auf deiner Anbieterseite. Alles außer dem Namen ist freiwillig.</p>
+  <p class="hint">Diese Angaben stehen auf deiner Anbieterseite. Name und Standort sind Pflicht, alles andere ist freiwillig.</p>
   ${errorList(errors)}
   <form method="post" action="/profil" class="offer-form" enctype="multipart/form-data">
     <label>Name
@@ -163,7 +163,7 @@ export function profileForm(
     </label>
     <fieldset>
       <legend>Ort</legend>
-      <p class="hint">Tippe auf die Karte. Öffentlich gezeigt wird nur ein Umkreis von etwa 400 m.</p>
+      <p class="hint">Bitte gib deinen Standort an, der für die meisten deiner Angebote gilt. Im Zweifelsfall reicht es, ungefähr auf deinen Ort zu tippen. Öffentlich gezeigt wird nur ein Umkreis von etwa 400 m.</p>
       <div id="pick-map" class="map small" data-style="${config.mapStyleUrl}"
         data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}"></div>
       <input type="hidden" name="lat" id="lat" value="${v('lat')}">
