@@ -33,6 +33,10 @@ export function layout(options: {
 </head>
 <body class="${fullscreen ? 'fullscreen' : ''}">
   <header class="topbar">
+    ${fullscreen
+      ? ''
+      : html`<!-- Nur auf dem Handy sichtbar: zurück zur vorigen Seite (public/menu.js), sonst zur Karte -->
+        <a class="back-link" href="/" aria-label="Zurück">←</a>`}
     <a class="brand" href="/">${config.instanceName}</a>
     <!-- Nur auf dem Handy sichtbar: klappt die Navigation auf und zu (public/menu.js) -->
     <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-nav">

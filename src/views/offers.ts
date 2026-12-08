@@ -54,8 +54,10 @@ export function mapPage() {
     <aside class="side-panel" id="panel" data-sheet="peek">
       <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Liste größer oder kleiner ziehen"></button>
       <div class="panel-head">
+        <!-- Die beiden Knöpfe erscheinen nur in der Anbieter-Ansicht -->
+        <button type="button" class="link" id="close-provider" hidden>← Alle im Kartenausschnitt</button>
         <p class="panel-heading" id="panel-heading"></p>
-        <button type="button" class="link" id="close-provider" hidden>Alle im Kartenausschnitt</button>
+        <a class="button small" id="provider-page" hidden>Zur Anbieterseite →</a>
       </div>
       <div id="list" class="offer-list" aria-live="polite"></div>
     </aside>

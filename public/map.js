@@ -22,6 +22,7 @@ const listElement = document.getElementById('list');
 const headingElement = document.getElementById('panel-heading');
 const filterForm = document.getElementById('filters');
 const closeProviderButton = document.getElementById('close-provider');
+const providerPageLink = document.getElementById('provider-page');
 const panel = document.getElementById('panel');
 const sheetHandle = document.getElementById('sheet-handle');
 
@@ -44,11 +45,16 @@ if (startProvider) {
 
 // ---------- Karte anlegen ----------
 
+// Wo die Karte zuletzt stand, merkt sich der Browser für diesen Tab
+// (sessionStorage). Wer z. B. zu den Nachrichten wechselt und zurückkommt,
+// landet wieder am selben Ort statt am Startpunkt.
+const savedView = JSON.parse(sessionStorage.getItem('kartenansicht') || 'null');
+
 const map = new maplibregl.Map({
   container: mapElement,
   style: mapElement.dataset.style,
-  center: [Number(mapElement.dataset.lon), Number(mapElement.dataset.lat)],
-  zoom: Number(mapElement.dataset.zoom),
+  center: savedView ? savedView.center : [Number(mapElement.dataset.lon), Number(mapElement.dataset.lat)],
+  zoom: savedView ? savedView.zoom : Number(mapElement.dataset.zoom),
 });
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), 'top-right');
@@ -131,6 +137,8 @@ map.on('load', () => {
 // Im Modus "Ausschnitt" bei jeder Kartenbewegung neu laden.
 // In den anderen Modi bleiben die Angebote gleich, nur die Ort-Markierungen werden neu gezeichnet.
 map.on('moveend', () => {
+  const center = map.getCenter();
+  sessionStorage.setItem('kartenansicht', JSON.stringify({ center: [center.lng, center.lat], zoom: map.getZoom() }));
   if (state.mode === 'area') loadOffers();
   else renderPlaceMarkers();
 });
@@ -192,7 +200,10 @@ function switchToProvider(provider) {
 
 function updatePanelHeader() {
   // In der Anbieter-Ansicht gibt es einen Knopf zurück zum Kartenausschnitt
+  // und einen Link zur Anbieterseite
   closeProviderButton.hidden = state.mode !== 'provider';
+  providerPageLink.hidden = state.mode !== 'provider';
+  if (state.provider) providerPageLink.href = `/${state.provider.username}`;
 }
 
 // ---------- Angebote laden ----------
