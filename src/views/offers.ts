@@ -32,25 +32,31 @@ function mapAttributes() {
     data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}"`;
 }
 
-// Startseite: Karte über den ganzen Bildschirm, Angebote in der Seitenleiste.
-// Die Seitenleiste füllt public/map.js mit Inhalt.
+// Startseite: Karte über den ganzen Bildschirm.
+//
+// Darüber schweben (wie bei Google Maps):
+//   - das Suchfeld mit Filter-Chips (Kategorien, „Zu verschenken“)
+//   - die Ergebnisliste: auf großen Bildschirmen links als Seitenleiste,
+//     auf dem Handy unten als Blatt, das man hochziehen kann ("Bottom Sheet")
+// Die Liste füllt public/map.js mit Inhalt.
 export function mapPage() {
   return html`
   <div class="map-app">
-    <aside class="side-panel" id="panel">
-      <div class="panel-tabs" role="tablist">
-        <button type="button" role="tab" class="tab active" data-mode="area">Im Ausschnitt</button>
-        <button type="button" role="tab" class="tab" data-mode="group" disabled title="Gruppen kommen später">Gruppe</button>
-        <button type="button" role="tab" class="tab" data-mode="provider" id="provider-tab" hidden></button>
+    <form class="search" id="filters" role="search" onsubmit="return false">
+      <input type="search" name="q" class="search-input" placeholder="Angebote suchen, z. B. Äpfel" aria-label="Angebote suchen" maxlength="100">
+      <div class="chips" aria-label="Filter">
+        <label class="chip"><input type="checkbox" name="free"> Zu verschenken</label>
+        ${categories.map(
+          (c) => html`<label class="chip"><input type="radio" name="category" value="${c.key}"> ${c.label}</label>`,
+        )}
       </div>
-      <form class="filters" id="filters">
-        <select name="category" aria-label="Kategorie">
-          <option value="">Alle Kategorien</option>
-          ${categories.map((c) => html`<option value="${c.key}">${c.label}</option>`)}
-        </select>
-        <label class="check"><input type="checkbox" name="free"> Nur zu verschenken</label>
-      </form>
-      <p class="panel-heading" id="panel-heading"></p>
+    </form>
+    <aside class="side-panel" id="panel" data-sheet="peek">
+      <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Liste größer oder kleiner ziehen"></button>
+      <div class="panel-head">
+        <p class="panel-heading" id="panel-heading"></p>
+        <button type="button" class="link" id="close-provider" hidden>Alle im Kartenausschnitt</button>
+      </div>
       <div id="list" class="offer-list" aria-live="polite"></div>
     </aside>
     <div id="map" class="map-full" ${mapAttributes()}></div>

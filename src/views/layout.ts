@@ -34,7 +34,11 @@ export function layout(options: {
 <body class="${fullscreen ? 'fullscreen' : ''}">
   <header class="topbar">
     <a class="brand" href="/">${config.instanceName}</a>
-    <nav>
+    <!-- Nur auf dem Handy sichtbar: klappt die Navigation auf und zu (public/menu.js) -->
+    <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-nav">
+      Menü${user && user.unread > 0 ? html` <span class="badge">${user.unread}</span>` : ''}
+    </button>
+    <nav id="main-nav">
       ${user
         ? html`
           <a href="/angebote/neu" class="button">Angebot einstellen</a>
@@ -52,6 +56,7 @@ export function layout(options: {
   <main>
     ${body}
   </main>
+  <script src="/static/menu.js"></script>
 </body>
 </html>`;
 }

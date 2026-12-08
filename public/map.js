@@ -1,9 +1,12 @@
-// Startseite: Karte über den ganzen Bildschirm mit Seitenleiste.
+// Startseite: Karte über den ganzen Bildschirm mit Suchfeld und Ergebnisliste.
 //
-// Die Seitenleiste hat drei Ansichten ("Modi"):
-//   area      alle Angebote im sichtbaren Kartenausschnitt (Standard)
-//   group     alle Angebote einer Gruppe (kommt später, Schaltfläche ist schon da)
+// Die Liste hat zwei Ansichten ("Modi"):
+//   area      alle Angebote im sichtbaren Kartenausschnitt (Standard), mit Suche und Filtern
 //   provider  alle Angebote eines Anbieters (z. B. nach Klick auf "von Gartenhof Müller")
+//
+// Auf dem Handy ist die Liste ein Blatt am unteren Rand ("Bottom Sheet") mit
+// drei Höhen: peek (nur Überschrift), half (halber Bildschirm), full (ganz).
+// Ziehen oder Tippen am Griff ändert die Höhe.
 //
 // Die Karte zeigt die Angebote je nachdem, wie viel Platz ist:
 //   weit weg    farbige Kreise; viele nahe Angebote werden zu einem Kreis mit Zahl zusammengefasst
@@ -18,8 +21,9 @@ const mapElement = document.getElementById('map');
 const listElement = document.getElementById('list');
 const headingElement = document.getElementById('panel-heading');
 const filterForm = document.getElementById('filters');
-const providerTab = document.getElementById('provider-tab');
-const tabs = document.querySelectorAll('.panel-tabs .tab');
+const closeProviderButton = document.getElementById('close-provider');
+const panel = document.getElementById('panel');
+const sheetHandle = document.getElementById('sheet-handle');
 
 // Was gerade angezeigt wird
 const state = {
@@ -49,12 +53,18 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), 'top-right');
 
-// Auf großen Bildschirmen schwebt die Seitenleiste links über der Karte.
-// Mit diesem Innenabstand rechnet die Karte beim Zentrieren und Einpassen den
-// verdeckten Teil heraus, sonst landen Angebote hinter der Seitenleiste.
+// Suchfeld und Liste liegen über der Karte. Mit diesem Innenabstand rechnet
+// die Karte beim Zentrieren und Einpassen den verdeckten Teil heraus, sonst
+// landen Angebote hinter der Liste oder dem Suchfeld.
+//   großer Bildschirm: Liste links
+//   Handy: Suchfeld oben, Listen-Blatt unten
 const floatingPanel = window.matchMedia('(min-width: 761px)');
 function updateMapPadding() {
-  map.setPadding({ left: floatingPanel.matches ? 400 : 0, top: 0, right: 0, bottom: 0 });
+  if (floatingPanel.matches) {
+    map.setPadding({ left: 400, top: 60, right: 0, bottom: 0 });
+  } else {
+    map.setPadding({ left: 0, top: 110, right: 0, bottom: 90 });
+  }
 }
 updateMapPadding();
 floatingPanel.addEventListener('change', updateMapPadding);
@@ -125,14 +135,37 @@ map.on('moveend', () => {
   else renderPlaceMarkers();
 });
 
-filterForm.addEventListener('change', loadOffers);
+// Suche und Filter. Sie gelten für den Kartenausschnitt; wer in der
+// Anbieter-Ansicht filtert, kommt deshalb zurück zum Ausschnitt.
+filterForm.addEventListener('change', filtersChanged);
 
-for (const tab of tabs) {
-  tab.addEventListener('click', () => {
-    if (tab.dataset.mode === 'area') switchToArea();
-    if (tab.dataset.mode === 'provider' && state.provider) switchToProvider(state.provider);
+// Beim Tippen erst suchen, wenn eine kurze Pause entsteht (nicht bei jedem Buchstaben)
+let searchTimer = null;
+filterForm.elements.q.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(filtersChanged, 350);
+});
+
+// Kategorie-Chips sind Optionsfelder (nur eine Kategorie gleichzeitig).
+// Ein zweiter Klick auf die gewählte Kategorie hebt die Auswahl wieder auf.
+for (const radio of filterForm.querySelectorAll('input[name=category]')) {
+  radio.addEventListener('click', () => {
+    if (radio.dataset.wasChecked === 'yes') {
+      radio.checked = false;
+      filtersChanged();
+    }
+    for (const other of filterForm.querySelectorAll('input[name=category]')) {
+      other.dataset.wasChecked = other.checked ? 'yes' : 'no';
+    }
   });
 }
+
+function filtersChanged() {
+  if (state.mode === 'provider') switchToArea();
+  else loadOffers();
+}
+
+closeProviderButton.addEventListener('click', switchToArea);
 
 // Sofort laden, auch wenn die Kartenkacheln noch fehlen (oder der Kartendienst nicht erreichbar ist)
 updatePanelHeader();
@@ -148,6 +181,8 @@ function switchToArea() {
 }
 
 function switchToProvider(provider) {
+  // Suche und Filter gelten nicht für die Anbieter-Ansicht, deshalb leeren
+  filterForm.reset();
   state.mode = 'provider';
   state.provider = provider;
   history.replaceState(null, '', `/?anbieter=${encodeURIComponent(provider.username)}`);
@@ -156,15 +191,8 @@ function switchToProvider(provider) {
 }
 
 function updatePanelHeader() {
-  for (const tab of tabs) {
-    tab.classList.toggle('active', tab.dataset.mode === state.mode);
-  }
-  if (state.provider) {
-    providerTab.hidden = false;
-    providerTab.textContent = state.provider.displayName;
-  }
-  // Filter gelten nur für den Kartenausschnitt
-  filterForm.hidden = state.mode !== 'area';
+  // In der Anbieter-Ansicht gibt es einen Knopf zurück zum Kartenausschnitt
+  closeProviderButton.hidden = state.mode !== 'provider';
 }
 
 // ---------- Angebote laden ----------
@@ -180,6 +208,8 @@ async function loadOffers(options = {}) {
     const filters = new FormData(filterForm);
     if (filters.get('category')) params.set('category', filters.get('category'));
     if (filters.get('free')) params.set('free', '1');
+    const search = filters.get('q').trim();
+    if (search) params.set('q', search);
   }
 
   const response = await fetch(`/api/angebote?${params}`);
@@ -325,7 +355,7 @@ function renderList() {
   listElement.replaceChildren();
   if (count === 0) {
     const text = state.mode === 'area'
-      ? 'Hier gibt es gerade keine Angebote. Verschiebe die Karte oder zoome heraus.'
+      ? 'Hier gibt es gerade nichts Passendes. Verschiebe die Karte, zoome heraus oder ändere die Suche.'
       : 'Keine aktiven Angebote.';
     listElement.append(element('p', 'empty', text));
     return;
@@ -342,8 +372,59 @@ function renderList() {
 // Angebot auswählen (oder wieder zuklappen, wenn es schon ausgewählt ist)
 function selectOffer(id) {
   state.selectedId = state.selectedId === id ? null : id;
+  // Auf dem Handy das Listen-Blatt aufziehen, damit man die Details sieht
+  if (state.selectedId && panel.dataset.sheet === 'peek') setSheet('half');
   renderList();
 }
+
+// ---------- Listen-Blatt auf dem Handy ----------
+//
+// Das Blatt ist immer gleich hoch und wird nur nach unten verschoben (CSS
+// transform). Welche Höhe sichtbar ist, steht in data-sheet; style.css legt
+// die Verschiebung dafür fest.
+
+const SHEET_STATES = ['peek', 'half', 'full'];
+
+function setSheet(name) {
+  panel.dataset.sheet = name;
+  panel.style.transform = ''; // Verschiebung beim Ziehen zurücknehmen, CSS übernimmt
+}
+
+// Ziehen am Griff: das Blatt folgt dem Finger; beim Loslassen rastet es in
+// der nächsten Stufe ein. Ein Tippen ohne Ziehen schaltet eine Stufe weiter.
+let drag = null;
+
+sheetHandle.addEventListener('pointerdown', (event) => {
+  if (floatingPanel.matches) return; // nur auf dem Handy
+  const offset = panel.getBoundingClientRect().top - panel.parentElement.getBoundingClientRect().top;
+  drag = { startY: event.clientY, startOffset: offset, moved: 0 };
+  sheetHandle.setPointerCapture(event.pointerId);
+  panel.classList.add('dragging');
+});
+
+sheetHandle.addEventListener('pointermove', (event) => {
+  if (!drag) return;
+  drag.moved = event.clientY - drag.startY;
+  const offset = Math.max(0, drag.startOffset + drag.moved);
+  // Die Grundposition aus CSS abziehen, weil transform relativ dazu verschiebt
+  panel.style.transform = `translateY(${offset - panel.offsetTop}px)`;
+});
+
+sheetHandle.addEventListener('pointerup', () => {
+  if (!drag) return;
+  panel.classList.remove('dragging');
+  const index = SHEET_STATES.indexOf(panel.dataset.sheet);
+  let next;
+  if (Math.abs(drag.moved) < 8) {
+    next = SHEET_STATES[(index + 1) % SHEET_STATES.length]; // getippt
+  } else if (drag.moved < 0) {
+    next = SHEET_STATES[Math.min(index + 1, 2)]; // nach oben gezogen
+  } else {
+    next = SHEET_STATES[Math.max(index - 1, 0)]; // nach unten gezogen
+  }
+  drag = null;
+  setSheet(next);
+});
 
 function offerCard(feature) {
   const offer = feature.properties;

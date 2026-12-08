@@ -120,7 +120,14 @@ export type MapFilter = {
   bbox: [number, number, number, number];
   category?: string;
   freeOnly?: boolean;
+  search?: string; // Suchbegriff: muss in Titel oder Beschreibung vorkommen
 };
+
+// Für die Suche mit ILIKE: % und _ haben dort eine Sonderbedeutung ("beliebige
+// Zeichen"). Tippt jemand sie ein, sollen sie als normale Zeichen gelten.
+function likePattern(text: string): string {
+  return '%' + text.replace(/[\\%_]/g, (char) => '\\' + char) + '%';
+}
 
 // Alle aktiven Angebote im sichtbaren Kartenausschnitt.
 export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
@@ -134,6 +141,9 @@ export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
       AND offers.location_public && ST_MakeEnvelope(${west}, ${south}, ${east}, ${north}, 4326)::geography
       ${filter.category ? sql`AND offers.category = ${filter.category}` : sql``}
       ${filter.freeOnly ? sql`AND offers.price_type = 'free'` : sql``}
+      ${filter.search
+        ? sql`AND (offers.title ILIKE ${likePattern(filter.search)} OR offers.description ILIKE ${likePattern(filter.search)})`
+        : sql``}
     ORDER BY offers.created_at DESC
     LIMIT 500
   `;
