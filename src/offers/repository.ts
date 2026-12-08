@@ -14,6 +14,7 @@ export type Offer = {
   user_id: number;
   username: string;
   display_name: string;
+  avatar_path: string | null; // Profilbild der anbietenden Person
   title: string;
   description: string;
   category: string;
@@ -39,7 +40,7 @@ export type Offer = {
 // Diese Spaltenliste brauchen mehrere Abfragen, deshalb steht sie einmal hier.
 // ST_Y und ST_X holen Breite und Länge aus dem gespeicherten Punkt.
 const offerColumns = sql`
-  offers.id, offers.user_id, users.username, users.display_name,
+  offers.id, offers.user_id, users.username, users.display_name, users.avatar_path,
   offers.title, offers.description, offers.category,
   offers.quantity, offers.unit,
   offers.price_type, offers.price_cents, offers.price_per_unit,

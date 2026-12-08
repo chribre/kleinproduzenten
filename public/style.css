@@ -194,6 +194,9 @@ img.placeholder { object-fit: contain; }
 
 /* Angebot */
 .offer-detail { max-width: 700px; }
+.offer-provider { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; font-weight: 600; text-decoration: none; }
+.avatar.small { width: 36px; height: 36px; }
+.avatar.small.initial { font-size: 1.1rem; }
 .offer-image { width: 100%; max-height: 320px; object-fit: cover; border-radius: 8px; }
 .offer-detail .category { color: var(--muted); margin: 0; }
 .offer-detail h1 { margin: 0.2rem 0; }

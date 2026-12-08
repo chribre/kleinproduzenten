@@ -70,6 +70,12 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
   const quantity = formatQuantity(offer);
   return html`
   <article class="offer-detail">
+    <a class="offer-provider" href="/${offer.username}">
+      ${offer.avatar_path
+        ? html`<img class="avatar small" src="${uploadUrl(offer.avatar_path)}" alt="">`
+        : html`<span class="avatar small initial" aria-hidden="true">${offer.display_name.charAt(0).toUpperCase()}</span>`}
+      ${offer.display_name}
+    </a>
     <img class="offer-image ${offer.image_path ? '' : 'placeholder'}" src="${imageUrl(offer)}" alt="" style="background:${categoryColor(offer.category)}">
     <p class="category">${categoryLabel(offer.category)}</p>
     <h1>${offer.title}</h1>
@@ -84,8 +90,6 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
         ${offer.location_is_exact_public ? '' : html`<br><small>Ungefährer Ort. Die genaue Adresse gibt es nach Absprache.</small>`}
       </dd>
       ${offer.pickup_info ? html`<dt>Abholzeiten</dt><dd>${offer.pickup_info}</dd>` : ''}
-      <dt>Angeboten von</dt>
-      <dd><a href="/${offer.username}">${offer.display_name}</a></dd>
     </dl>
 
     <div id="map" class="map small" ${mapAttributes()}
