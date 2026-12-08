@@ -9,10 +9,12 @@ import { layout, notFound } from '../views/layout.ts';
 import { mapHead, mapPage, myOffers, offerForm, type OfferFormValues } from '../views/offers.ts';
 import { findCategory } from './categories.ts';
 import { DURATIONS, parseOfferForm } from './validation.ts';
+import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
 import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, imageUrl, offerUrl } from './format.ts';
 import {
   createOffer,
   deleteOffer,
+  setOfferImage,
   extendOffer,
   findActiveOffersOfUsername,
   findOffersOfUser,
@@ -83,6 +85,30 @@ offerRoutes.get('/api/angebote', async (c) => {
   });
 });
 
+// Das Angebotsformular enthält Text und (vielleicht) ein Foto.
+// Diese Funktion trennt beides, prüft die Angaben und speichert ein neues Foto.
+// Ist etwas falsch, wird ein schon gespeichertes Foto wieder gelöscht.
+async function readOfferForm(c: { req: { parseBody: () => Promise<Record<string, unknown>> } }) {
+  const raw = await c.req.parseBody();
+  const text: Record<string, string> = {};
+  for (const [name, value] of Object.entries(raw)) {
+    if (typeof value === 'string') text[name] = value;
+  }
+
+  const result = parseOfferForm(text);
+  const errors = result.ok ? [] : [...result.errors];
+
+  let newImage: string | null = null;
+  const file = filesFrom(raw['image'])[0];
+  if (file && errors.length === 0) {
+    const upload = await saveImage(file);
+    if (upload.ok) newImage = upload.path;
+    else errors.push(upload.error);
+  }
+
+  return { text, result, errors, newImage, removeImage: text['remove_image'] === 'on' };
+}
+
 // Formular: neues Angebot
 offerRoutes.get('/angebote/neu', requireUser, (c) => {
   const values: OfferFormValues = { price_type: 'vb', duration_days: '7', ask_before_expiry: 'on', unit: 'kg' };
@@ -97,24 +123,25 @@ offerRoutes.get('/angebote/neu', requireUser, (c) => {
 });
 
 offerRoutes.post('/angebote/neu', requireUser, async (c) => {
-  const form = (await c.req.parseBody()) as Record<string, string>;
-  const result = parseOfferForm(form);
+  const user = c.get('user')!;
+  const { text, result, errors, newImage } = await readOfferForm(c);
 
-  if (!result.ok) {
+  if (!result.ok || errors.length > 0) {
     // Formular mit den eingegebenen Werten und den Fehlern erneut zeigen
     return c.html(
       layout({
         title: 'Angebot einstellen',
-        user: c.get('user'),
+        user,
         head: mapHead,
-        body: offerForm({ action: '/angebote/neu', values: form, errors: result.errors, isEdit: false }),
+        body: offerForm({ action: '/angebote/neu', values: text, errors, isEdit: false }),
       }),
       400,
     );
   }
 
-  const id = await createOffer(c.get('user')!.id, result.value);
-  return c.redirect(offerUrl({ username: c.get('user')!.username, id }));
+  const id = await createOffer(user.id, result.value);
+  if (newImage) await setOfferImage(id, user.id, newImage);
+  return c.redirect(offerUrl({ username: user.username, id }));
 });
 
 // Alte Adresse /angebote/11 leitet auf die neue Adresse /benutzername/11 weiter
@@ -156,32 +183,54 @@ offerRoutes.get('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
       title: 'Angebot bearbeiten',
       user,
       head: mapHead,
-      body: offerForm({ action: `/angebote/${offer.id}/bearbeiten`, values, errors: [], isEdit: true }),
+      body: offerForm({
+        action: `/angebote/${offer.id}/bearbeiten`,
+        values,
+        errors: [],
+        isEdit: true,
+        currentImage: offer.image_path,
+      }),
     }),
   );
 });
 
 offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
   const user = c.get('user')!;
-  const offerId = Number(c.req.param('id'));
-  const form = (await c.req.parseBody()) as Record<string, string>;
-  const result = parseOfferForm(form);
+  const offer = await getOffer(Number(c.req.param('id')));
+  // Nur eigene Angebote dürfen bearbeitet werden
+  if (!offer || offer.user_id !== user.id) {
+    return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
+  }
 
-  if (!result.ok) {
+  const { text, result, errors, newImage, removeImage } = await readOfferForm(c);
+
+  if (!result.ok || errors.length > 0) {
     return c.html(
       layout({
         title: 'Angebot bearbeiten',
         user,
         head: mapHead,
-        body: offerForm({ action: `/angebote/${offerId}/bearbeiten`, values: form, errors: result.errors, isEdit: true }),
+        body: offerForm({
+          action: `/angebote/${offer.id}/bearbeiten`,
+          values: text,
+          errors,
+          isEdit: true,
+          currentImage: offer.image_path,
+        }),
       }),
       400,
     );
   }
 
   // updateOffer ändert nur Angebote, die diesem Konto gehören (siehe WHERE in repository.ts)
-  await updateOffer(offerId, user.id, result.value);
-  return c.redirect(offerUrl({ username: user.username, id: offerId }));
+  await updateOffer(offer.id, user.id, result.value);
+
+  // Foto: neues ersetzt das alte; "Foto entfernen" löscht es
+  if (newImage || removeImage) {
+    const old = await setOfferImage(offer.id, user.id, newImage);
+    if (old) await deleteImage(old);
+  }
+  return c.redirect(offerUrl(offer));
 });
 
 // Meine Angebote
@@ -208,6 +257,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/vergeben', requireUser, async (c) => {
 });
 
 offerRoutes.post('/angebote/:id{[0-9]+}/loeschen', requireUser, async (c) => {
-  await deleteOffer(Number(c.req.param('id')), c.get('user')!.id);
+  const image = await deleteOffer(Number(c.req.param('id')), c.get('user')!.id);
+  if (image) await deleteImage(image);
   return c.redirect('/meine-angebote');
 });

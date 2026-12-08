@@ -1,6 +1,7 @@
 // Nachrichten: anfragen, Postfach, Gespräch, antworten.
 //
 //   POST /angebote/11/anfragen   neue Anfrage zu einem Angebot (oder weitere Nachricht im selben Gespräch)
+//   POST /benutzername/nachricht allgemeine Nachricht von der Anbieterseite aus
 //   GET  /nachrichten            Postfach
 //   GET  /nachrichten/5          ein Gespräch; markiert es als gelesen
 //   POST /nachrichten/5          antworten
@@ -14,6 +15,7 @@ import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
 import { conversationPage, inbox } from '../views/messages.ts';
 import { getOffer } from '../offers/repository.ts';
+import { getProfile } from '../users/profile.ts';
 import {
   MAX_MESSAGE_LENGTH,
   countUnread,
@@ -23,6 +25,7 @@ import {
   markRead,
   reply,
   startOrContinue,
+  startOrContinueGeneral,
 } from './repository.ts';
 
 export const messageRoutes = new Hono();
@@ -52,6 +55,19 @@ messageRoutes.post('/angebote/:id{[0-9]+}/anfragen', requireUser, async (c) => {
     requesterId: user.id,
     body,
   });
+  return c.redirect(`/nachrichten/${conversationId}`);
+});
+
+messageRoutes.post('/:username{[a-z0-9_]{3,30}}/nachricht', requireUser, async (c) => {
+  const user = c.get('user')!;
+  const provider = await getProfile(c.req.param('username') ?? '');
+  if (!provider) return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
+
+  const body = await readBody(c);
+  // Sich selbst schreiben geht nicht; ohne Text zurück zur Anbieterseite
+  if (provider.id === user.id || !body) return c.redirect(`/${provider.username}`);
+
+  const conversationId = await startOrContinueGeneral({ providerId: provider.id, requesterId: user.id, body });
   return c.redirect(`/nachrichten/${conversationId}`);
 });
 

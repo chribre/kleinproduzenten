@@ -1,5 +1,6 @@
 // Werte eines Angebots lesbar machen, z. B. "2,50 € pro kg" oder "noch 3 Tage".
 
+import { uploadUrl } from '../uploads.ts';
 import type { Offer } from './repository.ts';
 import { findCategory } from './categories.ts';
 import { config } from '../config.ts';
@@ -54,7 +55,7 @@ export function needsExtensionPrompt(offer: Offer, now: Date = new Date()): bool
 // Bild des Angebots oder, wenn es keins gibt, das Platzhalterbild.
 // Der Platzhalter ist durchsichtig; die Seite legt die Kategoriefarbe darunter.
 export function imageUrl(offer: Offer): string {
-  return offer.image_path ? `/uploads/${offer.image_path}` : '/static/placeholder.svg';
+  return offer.image_path ? uploadUrl(offer.image_path) : '/static/placeholder.svg';
 }
 
 export function categoryColor(key: string): string {

@@ -11,6 +11,7 @@ export type ConversationSummary = {
   id: number;
   offer_id: number | null;
   offer_title: string;
+  is_general: boolean; // true = Nachricht über die Anbieterseite, ohne Angebot
   other_name: string; // die jeweils andere Person
   other_username: string;
   i_am_provider: boolean;
@@ -31,6 +32,7 @@ export type Conversation = {
   id: number;
   offer_id: number | null;
   offer_title: string;
+  is_general: boolean;
   provider_id: number;
   requester_id: number;
   provider_username: string;
@@ -63,6 +65,29 @@ export async function startOrContinue(options: {
   });
 }
 
+// Allgemeine Nachricht über die Anbieterseite, ohne Bezug auf ein Angebot.
+// Pro Paar (Anbieter, schreibende Person) gibt es genau ein solches Gespräch;
+// das stellt der Index conversations_general_idx sicher (Migration 005).
+export async function startOrContinueGeneral(options: {
+  providerId: number;
+  requesterId: number;
+  body: string;
+}): Promise<number> {
+  return sql.begin(async (tx) => {
+    const [conversation] = await tx<{ id: number }[]>`
+      INSERT INTO conversations (offer_id, offer_title, is_general, provider_id, requester_id)
+      VALUES (NULL, '', true, ${options.providerId}, ${options.requesterId})
+      ON CONFLICT (provider_id, requester_id) WHERE is_general DO UPDATE SET updated_at = now()
+      RETURNING id
+    `;
+    await tx`
+      INSERT INTO messages (conversation_id, sender_id, body)
+      VALUES (${conversation!.id}, ${options.requesterId}, ${options.body})
+    `;
+    return conversation!.id;
+  });
+}
+
 // Antwort in einem bestehenden Gespräch. Gibt false zurück, wenn die Person nicht beteiligt ist.
 export async function reply(conversationId: number, senderId: number, body: string): Promise<boolean> {
   return sql.begin(async (tx) => {
@@ -79,7 +104,7 @@ export async function reply(conversationId: number, senderId: number, body: stri
 // Postfach: alle Gespräche einer Person, neueste zuerst
 export async function listConversations(userId: number): Promise<ConversationSummary[]> {
   return sql<ConversationSummary[]>`
-    SELECT c.id, c.offer_id, c.offer_title,
+    SELECT c.id, c.offer_id, c.offer_title, c.is_general,
            other.display_name AS other_name, other.username AS other_username,
            (c.provider_id = ${userId}) AS i_am_provider,
            last.body AS last_body, last.created_at AS last_at,
@@ -98,7 +123,7 @@ export async function listConversations(userId: number): Promise<ConversationSum
 
 export async function getConversation(conversationId: number, userId: number): Promise<Conversation | undefined> {
   const rows = await sql<Conversation[]>`
-    SELECT c.id, c.offer_id, c.offer_title, c.provider_id, c.requester_id,
+    SELECT c.id, c.offer_id, c.offer_title, c.is_general, c.provider_id, c.requester_id,
            provider.username AS provider_username,
            other.display_name AS other_name, other.username AS other_username
     FROM conversations c

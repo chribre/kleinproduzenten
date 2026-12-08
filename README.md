@@ -73,6 +73,7 @@ src/
   config.ts              Einstellungen aus .env
   db.ts                  Verbindung zur Datenbank
   migrate.ts             Führt die SQL-Dateien in migrations/ aus
+  uploads.ts             Bilder prüfen (nur JPEG/PNG/WebP, max. 5 MB) und speichern
 
   auth/
     passwords.ts         Passwörter sicher speichern (Hash) und prüfen
@@ -86,7 +87,7 @@ src/
 
   messages/
     repository.ts        Gespräche und Nachrichten in der Datenbank
-    routes.ts            Seiten: Anfragen, Postfach, Gespräch, Antworten
+    routes.ts            Seiten: Anfragen, Nachricht von der Anbieterseite, Postfach, Gespräch
 
   offers/
     categories.ts        Liste der Kategorien mit Farbe und üblicher Laufzeit
@@ -102,8 +103,10 @@ src/
     profile.ts           HTML für Anbieterseite und Profilformular
     messages.ts          HTML für Postfach, Gespräch und Anfrage-Formular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 004_nachrichten.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 005_galerie_allgemeine_nachrichten.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
+                         (beispiele/ enthält die Galeriebilder der Testdaten)
+data/uploads/            Hochgeladene Bilder (wird angelegt, nicht im Git; bei Docker als Volume)
                          (map.js ist die Startseite mit Seitenleiste)
 test/                    Automatische Tests
 ```

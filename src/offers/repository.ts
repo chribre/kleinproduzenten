@@ -182,6 +182,20 @@ export async function markTaken(offerId: number, userId: number): Promise<void> 
   `;
 }
 
-export async function deleteOffer(offerId: number, userId: number): Promise<void> {
-  await sql`DELETE FROM offers WHERE id = ${offerId} AND user_id = ${userId}`;
+// Gibt den Dateinamen des Fotos zurück (falls es eins gab), damit die Datei gelöscht werden kann.
+export async function deleteOffer(offerId: number, userId: number): Promise<string | null> {
+  const rows = await sql<{ image_path: string | null }[]>`
+    DELETE FROM offers WHERE id = ${offerId} AND user_id = ${userId} RETURNING image_path
+  `;
+  return rows[0]?.image_path ?? null;
+}
+
+// Foto setzen (oder mit null entfernen). Gibt das bisherige Foto zurück.
+export async function setOfferImage(offerId: number, userId: number, path: string | null): Promise<string | null> {
+  const [old] = await sql<{ image_path: string | null }[]>`
+    SELECT image_path FROM offers WHERE id = ${offerId} AND user_id = ${userId}
+  `;
+  if (!old) return null;
+  await sql`UPDATE offers SET image_path = ${path} WHERE id = ${offerId} AND user_id = ${userId}`;
+  return old.image_path;
 }

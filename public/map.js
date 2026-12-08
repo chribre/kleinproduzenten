@@ -97,11 +97,12 @@ map.on('load', () => {
     },
   });
 
-  // Klick auf einen zusammengefassten Kreis: hineinzoomen
+  // Klick auf einen zusammengefassten Kreis: so weit hineinzoomen,
+  // dass alle darin enthaltenen Angebote nebeneinander zu sehen sind
   map.on('click', 'clusters', async (event) => {
-    const feature = event.features[0];
-    const zoom = await map.getSource('offers').getClusterExpansionZoom(feature.properties.cluster_id);
-    map.easeTo({ center: feature.geometry.coordinates, zoom });
+    const cluster = event.features[0];
+    const leaves = await map.getSource('offers').getClusterLeaves(cluster.properties.cluster_id, Infinity);
+    fitMapTo(leaves, true);
   });
 
   // Klick auf einen einzelnen Kreis: bis zur Detailansicht hineinzoomen
@@ -220,7 +221,7 @@ function fitMapTo(features, animate) {
   }
   const bounds = new maplibregl.LngLatBounds();
   for (const feature of features) bounds.extend(feature.geometry.coordinates);
-  map.fitBounds(bounds, { padding: 80, maxZoom: DETAIL_ZOOM + 1, animate });
+  map.fitBounds(bounds, { padding: 100, maxZoom: DETAIL_ZOOM + 1, animate });
 }
 
 // ---------- Beschriftete Orte: Punkt mit Angeboten darunter ----------

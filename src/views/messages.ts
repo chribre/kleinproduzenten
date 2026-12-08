@@ -7,21 +7,32 @@ import { config } from '../config.ts';
 
 const timeFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: config.timeZone });
 
-// Formular unter einem Angebot (nur für angemeldete Personen, die nicht selbst anbieten)
-export function requestForm(action: string) {
+// Formular für eine neue Nachricht: unter einem Angebot ("Anfragen") und auf
+// der Anbieterseite ("Nachricht senden"). Nur für angemeldete Personen, die
+// nicht selbst die Empfänger sind.
+export function requestForm(
+  action: string,
+  options = { label: 'Nachricht an die anbietende Person', text: 'Hallo, ist das Angebot noch verfügbar?', button: 'Anfragen' },
+) {
   return html`
   <form method="post" action="${action}" class="request-form">
-    <label>Nachricht an die anbietende Person
-      <textarea name="body" rows="3" required maxlength="${MAX_MESSAGE_LENGTH}">Hallo, ist das Angebot noch verfügbar?</textarea>
+    <label>${options.label}
+      <textarea name="body" rows="3" required maxlength="${MAX_MESSAGE_LENGTH}">${options.text}</textarea>
     </label>
-    <button type="submit" class="button">Anfragen</button>
+    <button type="submit" class="button">${options.button}</button>
   </form>`;
+}
+
+// Worum es im Gespräch geht, für das Postfach
+function topic(c: ConversationSummary) {
+  if (c.is_general) return c.i_am_provider ? 'Nachricht an dich' : 'Deine Nachricht';
+  return `${c.i_am_provider ? 'Anfrage zu deinem Angebot' : 'Deine Anfrage'}: ${c.offer_title}`;
 }
 
 export function inbox(conversations: ConversationSummary[]) {
   if (conversations.length === 0) {
     return html`<h1>Nachrichten</h1>
-      <p>Noch keine Nachrichten. Auf jeder Angebotsseite kannst du über „Anfragen“ Kontakt aufnehmen.</p>`;
+      <p>Noch keine Nachrichten. Auf jeder Angebotsseite kannst du über „Anfragen“ Kontakt aufnehmen, auf jeder Anbieterseite über „Nachricht senden“.</p>`;
   }
   return html`
   <h1>Nachrichten</h1>
@@ -34,7 +45,7 @@ export function inbox(conversations: ConversationSummary[]) {
             <strong>${c.other_name}</strong>
             <span class="meta">${timeFormat.format(c.last_at)}</span>
           </span>
-          <span class="meta">${c.i_am_provider ? 'Anfrage zu deinem Angebot' : 'Deine Anfrage'}: ${c.offer_title}</span>
+          <span class="meta">${topic(c)}</span>
           <span class="inbox-preview">${c.last_body.length > 100 ? c.last_body.slice(0, 97) + '…' : c.last_body}</span>
           ${c.unread > 0 ? html`<span class="badge">${c.unread} neu</span>` : ''}
         </a>
@@ -44,14 +55,17 @@ export function inbox(conversations: ConversationSummary[]) {
 }
 
 export function conversationPage(conversation: Conversation, messages: Message[], myId: number) {
-  const offerLink = conversation.offer_id
-    ? html`<a href="/${conversation.provider_username}/${conversation.offer_id}">${conversation.offer_title}</a>`
-    : html`${conversation.offer_title} (gelöscht)`;
+  // Bei allgemeinen Nachrichten gibt es kein Angebot, auf das wir verweisen
+  const about = conversation.is_general
+    ? html`Allgemeine Nachricht`
+    : conversation.offer_id
+      ? html`Zum Angebot: <a href="/${conversation.provider_username}/${conversation.offer_id}">${conversation.offer_title}</a>`
+      : html`Zum Angebot: ${conversation.offer_title} (gelöscht)`;
 
   return html`
   <p><a href="/nachrichten">← Alle Nachrichten</a></p>
   <h1>${conversation.other_name}</h1>
-  <p class="meta">Zum Angebot: ${offerLink} · <a href="/${conversation.other_username}">Anbieterseite</a></p>
+  <p class="meta">${about} · <a href="/${conversation.other_username}">Anbieterseite</a></p>
 
   <ol class="thread">
     ${messages.map(

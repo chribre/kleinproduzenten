@@ -100,3 +100,42 @@ export async function updateProfile(userId: number, input: ProfileInput): Promis
     WHERE id = ${userId}
   `;
 }
+
+// ---------------------------------------------------------------------------
+// Profilbild und Bildergalerie
+//
+// In der Datenbank steht nur der Dateiname. Die Datei selbst speichert
+// bzw. löscht src/uploads.ts.
+
+export const MAX_GALLERY_IMAGES = 12;
+
+export type GalleryImage = { id: number; path: string };
+
+// Setzt ein neues Profilbild (oder null = keins) und gibt das alte zurück,
+// damit die alte Datei gelöscht werden kann.
+export async function setAvatar(userId: number, path: string | null): Promise<string | null> {
+  const [old] = await sql<{ avatar_path: string | null }[]>`SELECT avatar_path FROM users WHERE id = ${userId}`;
+  await sql`UPDATE users SET avatar_path = ${path} WHERE id = ${userId}`;
+  return old?.avatar_path ?? null;
+}
+
+export async function listGallery(userId: number): Promise<GalleryImage[]> {
+  return sql<GalleryImage[]>`
+    SELECT id, path FROM profile_images WHERE user_id = ${userId} ORDER BY created_at, id
+  `;
+}
+
+export async function addGalleryImage(userId: number, path: string): Promise<void> {
+  await sql`INSERT INTO profile_images (user_id, path) VALUES (${userId}, ${path})`;
+}
+
+// Löscht nur Bilder, die zu diesem Konto gehören. Gibt die Dateinamen der
+// gelöschten Bilder zurück.
+export async function removeGalleryImages(userId: number, ids: number[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await sql<{ path: string }[]>`
+    DELETE FROM profile_images WHERE user_id = ${userId} AND id IN ${sql(ids)}
+    RETURNING path
+  `;
+  return rows.map((row) => row.path);
+}

@@ -172,7 +172,20 @@ dl dd { margin: 0; }
 }
 .profile-columns { display: grid; grid-template-columns: 1fr 320px; gap: 2rem; }
 .profile-columns h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
-.profile-columns aside h2 { margin-top: 0; }
+.profile-columns aside > h2:first-child { margin-top: 0; }
+.profile-columns aside .request-form { margin-top: 0.5rem; }
+
+/* Bildergalerie unter dem Kopf der Anbieterseite: eine Reihe, seitlich scrollbar */
+.gallery { display: flex; gap: 0.5rem; overflow-x: auto; margin: 0 0 1.5rem; padding-bottom: 0.25rem; }
+.gallery img { height: 140px; width: auto; max-width: 240px; object-fit: cover; border-radius: 8px; display: block; }
+
+/* Bilder im Formular "Mein Profil" / "Angebot bearbeiten" */
+.image-choice { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem; }
+.image-choice img { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; }
+.image-choice img.avatar { border-radius: 50%; }
+.gallery-edit { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; }
+.gallery-edit label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: normal; }
+.gallery-edit img { width: 100px; height: 100px; object-fit: cover; border-radius: 8px; }
 .profile-offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.75rem; }
 .offer-tile {
   display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px;

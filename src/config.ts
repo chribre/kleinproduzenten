@@ -24,4 +24,6 @@ export const config = {
   mapCenter: { lat: centerLat, lon: centerLon, zoom: centerZoom },
   // Zeitzone für Datum und Uhrzeit auf den Seiten (der Server selbst läuft oft in UTC)
   timeZone: read('TIMEZONE', 'Europe/Berlin'),
+  // Ordner für hochgeladene Bilder
+  uploadDir: read('UPLOAD_DIR', './data/uploads'),
 };

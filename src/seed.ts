@@ -15,25 +15,27 @@ import { sql } from './db.ts';
 import { migrate } from './migrate.ts';
 import { hashPassword } from './auth/passwords.ts';
 import { createOffer } from './offers/repository.ts';
-import { updateProfile } from './users/profile.ts';
-import { reply, startOrContinue } from './messages/repository.ts';
+import { addGalleryImage, updateProfile } from './users/profile.ts';
+import { reply, startOrContinue, startOrContinueGeneral } from './messages/repository.ts';
 import type { OfferInput } from './offers/validation.ts';
 
 const PASSWORD = 'testpasswort123';
 
 // Orte im Landkreis Mecklenburgische Seenplatte (Ortsmitte, ungefähr).
 // specialty: die Kategorie des ersten Angebots. So kommt jede Kategorie mindestens einmal vor.
+//
+// gallery: Beispielbilder aus public/beispiele für die Bildergalerie der Anbieterseite.
 const providers = [
-  { username: 'gartenhof_lindner', specialty: 'gemuese', name: 'Gartenhof Lindner', town: 'Neubrandenburg', lat: 53.557, lon: 13.261 },
-  { username: 'mueritz_obst', specialty: 'obst', name: 'Obstwiese an der Müritz', town: 'Waren (Müritz)', lat: 53.516, lon: 12.68 },
-  { username: 'familie_krause', specialty: 'kraeuter', name: 'Familie Krause', town: 'Neustrelitz', lat: 53.364, lon: 13.063 },
-  { username: 'peenehof', specialty: 'milchprodukte', name: 'Peenehof', town: 'Demmin', lat: 53.905, lon: 13.044 },
-  { username: 'inselgarten', specialty: 'saft', name: 'Inselgarten Malchow', town: 'Malchow', lat: 53.475, lon: 12.424 },
-  { username: 'roebeler_imkerei', specialty: 'honig', name: 'Röbeler Imkerei', town: 'Röbel/Müritz', lat: 53.376, lon: 12.605 },
-  { username: 'anke_penzlin', specialty: 'backwaren', name: 'Anke aus Penzlin', town: 'Penzlin', lat: 53.505, lon: 13.085 },
-  { username: 'hof_friedland', specialty: 'sonstiges', name: 'Hof Sonnenfeld', town: 'Friedland', lat: 53.664, lon: 13.548 },
-  { username: 'tollense_eier', specialty: 'eier', name: 'Hühnerhof Tollensetal', town: 'Altentreptow', lat: 53.689, lon: 13.255 },
-  { username: 'mirower_kueche', specialty: 'eingemachtes', name: 'Mirower Einmachküche', town: 'Mirow', lat: 53.275, lon: 12.815 },
+  { username: 'gartenhof_lindner', specialty: 'gemuese', name: 'Gartenhof Lindner', town: 'Neubrandenburg', lat: 53.557, lon: 13.261, gallery: ['gemuesebeet.svg', 'hofladen.svg', 'obstwiese.svg'] },
+  { username: 'mueritz_obst', specialty: 'obst', name: 'Obstwiese an der Müritz', town: 'Waren (Müritz)', lat: 53.516, lon: 12.68, gallery: ['obstwiese.svg', 'einmachglaeser.svg'] },
+  { username: 'familie_krause', specialty: 'kraeuter', name: 'Familie Krause', town: 'Neustrelitz', lat: 53.364, lon: 13.063, gallery: ['gemuesebeet.svg'] },
+  { username: 'peenehof', specialty: 'milchprodukte', name: 'Peenehof', town: 'Demmin', lat: 53.905, lon: 13.044, gallery: ['kuehe.svg', 'hofladen.svg', 'gemuesebeet.svg', 'huehner.svg'] },
+  { username: 'inselgarten', specialty: 'saft', name: 'Inselgarten Malchow', town: 'Malchow', lat: 53.475, lon: 12.424, gallery: [] },
+  { username: 'roebeler_imkerei', specialty: 'honig', name: 'Röbeler Imkerei', town: 'Röbel/Müritz', lat: 53.376, lon: 12.605, gallery: ['bienenstoecke.svg', 'obstwiese.svg'] },
+  { username: 'anke_penzlin', specialty: 'backwaren', name: 'Anke aus Penzlin', town: 'Penzlin', lat: 53.505, lon: 13.085, gallery: ['brot.svg'] },
+  { username: 'hof_friedland', specialty: 'sonstiges', name: 'Hof Sonnenfeld', town: 'Friedland', lat: 53.664, lon: 13.548, gallery: ['hofladen.svg', 'kuehe.svg'] },
+  { username: 'tollense_eier', specialty: 'eier', name: 'Hühnerhof Tollensetal', town: 'Altentreptow', lat: 53.689, lon: 13.255, gallery: ['huehner.svg', 'hofladen.svg'] },
+  { username: 'mirower_kueche', specialty: 'eingemachtes', name: 'Mirower Einmachküche', town: 'Mirow', lat: 53.275, lon: 12.815, gallery: [] },
 ];
 
 // Mögliche Angebote je Kategorie: Titel, Einheit, Menge von–bis, Preis pro Einheit von–bis (Euro)
@@ -116,7 +118,19 @@ function pickCategory(): string {
 
 // ---------- Angebot zusammenbauen ----------
 
-function makeOffer(provider: (typeof providers)[number], index: number): OfferInput {
+type Point = { lat: number; lon: number };
+
+// Ein zufälliger Punkt bis zu `km` Kilometer um `center`.
+// 1 km ≈ 0,009° Breite und ≈ 0,015° Länge (hier im Norden).
+function near(center: Point, km: number): Point {
+  return {
+    lat: center.lat + between(-0.009, 0.009) * km,
+    lon: center.lon + between(-0.015, 0.015) * km,
+  };
+}
+
+// home: Standort der Anbieterin / des Anbieters (Hof, Garten, Haus)
+function makeOffer(provider: (typeof providers)[number], home: Point, index: number): OfferInput {
   const category = index === 0 ? provider.specialty : pickCategory();
   const template = pick(templates[category]!);
   const quantity = wholeBetween(template.min, template.max);
@@ -126,11 +140,9 @@ function makeOffer(provider: (typeof providers)[number], index: number): OfferIn
   const priceType: OfferInput['priceType'] = template.priceMax === 0 || roll < 0.25 ? 'free' : roll < 0.7 ? 'vb' : 'fixed';
   const euros = Math.round(between(template.priceMin, template.priceMax) * 10) / 10;
 
-  // Ort: bis zu ca. 3 km um die Ortsmitte (1 km ≈ 0,009° Breite, ≈ 0,015° Länge hier im Norden)
-  const location = {
-    lat: provider.lat + between(-0.027, 0.027),
-    lon: provider.lon + between(-0.045, 0.045),
-  };
+  // Ort: Normalerweise wird am eigenen Standort abgeholt (ca. 80 %).
+  // Manchmal woanders, z. B. am Marktstand oder Feld, bis ca. 2 km entfernt.
+  const location = random() < 0.8 ? home : near(home, 2);
 
   return {
     title: template.title,
@@ -179,23 +191,29 @@ for (const provider of providers) {
     RETURNING id
   `;
 
-  // Profil: Beschreibung, Zeiten und Ort (Ortsmitte)
+  // Standort: irgendwo bis ca. 2 km um die Ortsmitte (Hof oder Garten liegen selten genau im Zentrum)
+  const home = near(provider, 2);
+
+  // Profil: Beschreibung, Zeiten und Standort
   await updateProfile(user!.id, {
     displayName: provider.name,
     bio: pick(bios),
     availability: pick(availabilities),
     placeName: provider.town,
-    location: { lat: provider.lat, lon: provider.lon },
+    location: home,
     locationIsExactPublic: /Hof|Imkerei/.test(provider.name),
   });
 
   const count = wholeBetween(1, 7);
   for (let i = 0; i < count; i++) {
-    const offer = makeOffer(provider, i);
+    const offer = makeOffer(provider, home, i);
     const offerId = await createOffer(user!.id, offer);
     created.push({ userId: user!.id, offerId, title: offer.title });
     offerCount++;
   }
+  // Beispielbilder für die Galerie ("beispiel:" = mitgelieferte Datei, kein Upload)
+  for (const image of provider.gallery) await addGalleryImage(user!.id, `beispiel:${image}`);
+
   console.log(`${provider.name} (${provider.town}): ${count} ${count === 1 ? 'Angebot' : 'Angebote'}`);
 }
 
@@ -213,7 +231,15 @@ const conversationId = await startOrContinue({
 await reply(conversationId, first.userId, 'Ja, gern! Samstag ab 9 Uhr passt.');
 await reply(conversationId, second.userId, 'Super, bis dann.');
 
-console.log(`\nFertig: ${providers.length} Testkonten, ${offerCount} Angebote, 1 Beispiel-Gespräch.`);
+// Beispiel für eine allgemeine Nachricht über die Anbieterseite (ohne Angebot)
+const third = created.find((o) => o.userId !== first.userId && o.userId !== second.userId)!;
+await startOrContinueGeneral({
+  providerId: first.userId,
+  requesterId: third.userId,
+  body: 'Hallo! Habt ihr im Herbst auch Kürbisse? Wir würden gern eine größere Menge abnehmen.',
+});
+
+console.log(`\nFertig: ${providers.length} Testkonten, ${offerCount} Angebote, 2 Beispiel-Gespräche.`);
 console.log(`Anmelden z. B. mit ${providers[0]!.username}@test.invalid und dem Passwort "${PASSWORD}".`);
 console.log('Tipp: In .env MAP_CENTER=53.5,12.95,9 setzen, dann startet die Karte über der Seenplatte.');
 

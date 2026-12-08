@@ -18,6 +18,7 @@ import {
 } from '../offers/format.ts';
 import { errorList } from './layout.ts';
 import { requestForm } from './messages.ts';
+import { uploadUrl } from '../uploads.ts';
 
 // Kartenbibliothek MapLibre: wird von unserem eigenen Server ausgeliefert,
 // nicht von einem fremden CDN (Datenschutz).
@@ -101,8 +102,9 @@ export function offerForm(options: {
   values: OfferFormValues;
   errors: string[];
   isEdit: boolean;
+  currentImage?: string | null; // beim Bearbeiten: das schon hochgeladene Foto
 }) {
-  const { action, values, errors, isEdit } = options;
+  const { action, values, errors, isEdit, currentImage } = options;
   const v = (name: string) => values[name] ?? '';
   const checked = (name: string) => (values[name] === 'on' ? 'checked' : '');
   const selected = (name: string, value: string) => (values[name] === value ? 'selected' : '');
@@ -110,7 +112,7 @@ export function offerForm(options: {
   return html`
   <h1>${isEdit ? 'Angebot bearbeiten' : 'Angebot einstellen'}</h1>
   ${errorList(errors)}
-  <form method="post" action="${action}" class="offer-form">
+  <form method="post" action="${action}" class="offer-form" enctype="multipart/form-data">
     <label>Was bietest du an?
       <input name="title" required minlength="3" maxlength="120" value="${v('title')}" placeholder="z. B. Zucchini aus dem Garten">
     </label>
@@ -127,6 +129,20 @@ export function offerForm(options: {
     <label>Beschreibung (freiwillig)
       <textarea name="description" rows="4" maxlength="2000">${v('description')}</textarea>
     </label>
+
+    <fieldset>
+      <legend>Foto (freiwillig)</legend>
+      ${currentImage
+        ? html`<div class="image-choice">
+            <img src="${uploadUrl(currentImage)}" alt="Aktuelles Foto">
+            <label class="check"><input type="checkbox" name="remove_image"> Foto entfernen</label>
+          </div>`
+        : ''}
+      <label>${currentImage ? 'Neues Foto' : 'Foto'} (JPEG, PNG oder WebP, höchstens 5 MB)
+        <input type="file" name="image" accept="image/jpeg,image/png,image/webp">
+      </label>
+      <p class="hint">Ohne Foto zeigt die Seite ein Platzhalterbild in der Farbe der Kategorie.</p>
+    </fieldset>
 
     <fieldset class="row">
       <legend>Menge (freiwillig)</legend>

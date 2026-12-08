@@ -8,6 +8,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
+import { bodyLimit } from 'hono/body-limit';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { config } from './config.ts';
 import { loadUser } from './auth/sessions.ts';
@@ -25,9 +26,15 @@ app.use(secureHeaders({ contentSecurityPolicy: undefined }));
 // Schutz vor CSRF: Formulare dürfen nur von unserer eigenen Seite abgeschickt werden.
 app.use(csrf({ origin: config.publicUrl }));
 
+// Anfragen dürfen höchstens 25 MB groß sein (mehrere Bilder auf einmal)
+app.use(bodyLimit({ maxSize: 25 * 1024 * 1024, onError: (c) => c.text('Die Dateien sind zu groß (höchstens 25 MB zusammen).', 413) }));
+
 // Eigene Dateien (CSS, kleine Skripte) und die Kartenbibliothek
 app.use('/static/*', serveStatic({ root: './public', rewriteRequestPath: (p) => p.replace(/^\/static/, '') }));
 app.use('/vendor/*', serveStatic({ root: './node_modules/maplibre-gl/dist', rewriteRequestPath: (p) => p.replace(/^\/vendor/, '') }));
+
+// Hochgeladene Bilder
+app.use('/uploads/*', serveStatic({ root: config.uploadDir, rewriteRequestPath: (p) => p.replace(/^\/uploads/, '') }));
 
 // Angemeldeten Nutzer für alle Seiten laden
 app.use(loadUser);

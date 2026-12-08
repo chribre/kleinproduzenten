@@ -2,7 +2,10 @@
 
 import { html } from 'hono/html';
 import { config } from '../config.ts';
-import type { Profile } from '../users/profile.ts';
+import { MAX_GALLERY_IMAGES, type GalleryImage, type Profile } from '../users/profile.ts';
+import type { CurrentUser } from '../auth/sessions.ts';
+import { uploadUrl } from '../uploads.ts';
+import { requestForm } from './messages.ts';
 import type { Offer } from '../offers/repository.ts';
 import { categoryColor, formatPrice, formatQuantity, formatRemaining, imageUrl, offerUrl } from '../offers/format.ts';
 import { errorList } from './layout.ts';
@@ -10,12 +13,19 @@ import { errorList } from './layout.ts';
 // Profilbild oder, solange es keins gibt, der erste Buchstabe des Namens im Kreis
 function avatar(profile: Profile) {
   if (profile.avatar_path) {
-    return html`<img class="avatar" src="/uploads/${profile.avatar_path}" alt="">`;
+    return html`<img class="avatar" src="${uploadUrl(profile.avatar_path)}" alt="">`;
   }
   return html`<span class="avatar initial" aria-hidden="true">${profile.display_name.charAt(0).toUpperCase()}</span>`;
 }
 
-export function profilePage(profile: Profile, offers: Offer[], isOwn: boolean) {
+export function profilePage(options: {
+  profile: Profile;
+  offers: Offer[];
+  gallery: GalleryImage[];
+  viewer: CurrentUser | null; // wer die Seite gerade ansieht (null = nicht angemeldet)
+}) {
+  const { profile, offers, gallery, viewer } = options;
+  const isOwn = viewer?.id === profile.id;
   const hasLocation = profile.lat !== null && profile.lon !== null;
 
   return html`
@@ -28,6 +38,8 @@ export function profilePage(profile: Profile, offers: Offer[], isOwn: boolean) {
         ${isOwn ? html`<p><a href="/profil">Profil bearbeiten</a></p>` : ''}
       </div>
     </header>
+
+    ${gallery.length > 0 ? galleryRow(gallery, profile.display_name) : ''}
 
     <div class="profile-columns">
       <div>
@@ -43,19 +55,46 @@ export function profilePage(profile: Profile, offers: Offer[], isOwn: boolean) {
         <p><a href="/?anbieter=${profile.username}">Alle Angebote auf der Karte zeigen</a></p>
       </div>
 
-      ${hasLocation
-        ? html`<aside>
+      <aside>
+        ${isOwn ? '' : contactBox(profile, viewer)}
+        ${hasLocation
+          ? html`
             <h2>Ort</h2>
             <div id="map" class="map small"
               data-style="${config.mapStyleUrl}" data-lat="${profile.lat}" data-lon="${profile.lon}" data-zoom="13"
               data-offer-lat="${profile.lat}" data-offer-lon="${profile.lon}"
               data-exact="${profile.location_is_exact_public ? 'yes' : 'no'}"></div>
-            <p class="meta">${profile.location_is_exact_public ? 'Genauer Ort' : 'Ungefährer Ort (Umkreis ca. 400 m)'}</p>
-          </aside>`
-        : ''}
+            <p class="meta">${profile.location_is_exact_public ? 'Genauer Ort' : 'Ungefährer Ort (Umkreis ca. 400 m)'}</p>`
+          : ''}
+      </aside>
     </div>
   </section>
   ${hasLocation ? html`<script src="/static/offer-map.js"></script>` : ''}`;
+}
+
+// Bilderreihe unter dem Kopf. Ein Klick öffnet das Bild in voller Größe.
+function galleryRow(gallery: GalleryImage[], name: string) {
+  return html`
+  <div class="gallery">
+    ${gallery.map(
+      (image, i) => html`<a href="${uploadUrl(image.path)}" target="_blank">
+        <img src="${uploadUrl(image.path)}" alt="Bild ${i + 1} von ${name}" loading="lazy">
+      </a>`,
+    )}
+  </div>`;
+}
+
+// Nachricht an die Anbieterin oder den Anbieter, ohne Bezug auf ein Angebot
+function contactBox(profile: Profile, viewer: CurrentUser | null) {
+  return html`
+  <h2>Kontakt</h2>
+  ${viewer
+    ? requestForm(`/${profile.username}/nachricht`, {
+        label: `Nachricht an ${profile.display_name}`,
+        text: '',
+        button: 'Nachricht senden',
+      })
+    : html`<p><a class="button" href="/anmelden">Zum Schreiben anmelden</a></p>`}`;
 }
 
 function offerTile(offer: Offer) {
@@ -69,19 +108,51 @@ function offerTile(offer: Offer) {
   </a>`;
 }
 
-export function profileForm(values: Record<string, string>, errors: string[]) {
+export function profileForm(
+  values: Record<string, string>,
+  errors: string[],
+  images: { avatar: string | null; gallery: GalleryImage[] },
+) {
   const v = (name: string) => values[name] ?? '';
   return html`
   <h1>Mein Profil</h1>
   <p class="hint">Diese Angaben stehen auf deiner Anbieterseite. Alles außer dem Namen ist freiwillig.</p>
   ${errorList(errors)}
-  <form method="post" action="/profil" class="offer-form">
+  <form method="post" action="/profil" class="offer-form" enctype="multipart/form-data">
     <label>Name
       <input name="display_name" required maxlength="60" value="${v('display_name')}">
     </label>
     <label>Beschreibung
       <textarea name="bio" rows="5" maxlength="2000" placeholder="Wer bist du, was baust du an?">${v('bio')}</textarea>
     </label>
+    <fieldset>
+      <legend>Bilder</legend>
+      <p class="hint">JPEG, PNG oder WebP, je höchstens 5 MB.</p>
+      ${images.avatar
+        ? html`<div class="image-choice">
+            <img class="avatar" src="${uploadUrl(images.avatar)}" alt="Aktuelles Profilbild">
+            <label class="check"><input type="checkbox" name="remove_avatar"> Profilbild entfernen</label>
+          </div>`
+        : ''}
+      <label>${images.avatar ? 'Neues Profilbild' : 'Profilbild'}
+        <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
+      </label>
+
+      ${images.gallery.length > 0
+        ? html`<p>Galerie – zum Entfernen anhaken:</p>
+          <div class="gallery-edit">
+            ${images.gallery.map(
+              (image) => html`<label>
+                <img src="${uploadUrl(image.path)}" alt="">
+                <span><input type="checkbox" name="remove_image" value="${image.id}"> entfernen</span>
+              </label>`,
+            )}
+          </div>`
+        : ''}
+      <label>Bilder zur Galerie hinzufügen (mehrere möglich, insgesamt bis ${MAX_GALLERY_IMAGES})
+        <input type="file" name="gallery" accept="image/jpeg,image/png,image/webp" multiple>
+      </label>
+    </fieldset>
     <label>Verfügbarkeitszeiten
       <input name="availability" maxlength="300" value="${v('availability')}" placeholder="z. B. Sa 9–12 Uhr, sonst nach Absprache">
     </label>

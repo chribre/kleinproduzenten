@@ -15,6 +15,10 @@ const skip = databaseUrl ? false : 'TEST_DATABASE_URL ist nicht gesetzt';
 if (databaseUrl) {
   process.env['DATABASE_URL'] = databaseUrl;
   process.env['PUBLIC_URL'] = 'http://localhost';
+  // Hochgeladene Bilder landen in einem Wegwerf-Ordner
+  const { mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  process.env['UPLOAD_DIR'] = mkdtempSync(`${tmpdir()}/kp-uploads-`);
 }
 
 // Erst nach dem Setzen der Umgebungsvariablen laden (config.ts liest sie beim Import)
@@ -25,7 +29,7 @@ const { migrate } = databaseUrl ? await import('../src/migrate.ts') : { migrate:
 before(async () => {
   if (!sql || !migrate) return;
   await migrate();
-  await sql`TRUNCATE users, sessions, offers, conversations, messages RESTART IDENTITY CASCADE`;
+  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images RESTART IDENTITY CASCADE`;
 });
 
 after(async () => {
@@ -189,4 +193,90 @@ test('ohne Anmeldung geht es beim Einstellen zur Anmeldeseite', { skip }, async 
   const response = await app!.request('/angebote/neu');
   assert.equal(response.status, 302);
   assert.equal(response.headers.get('location'), '/anmelden');
+});
+
+test('allgemeine Nachricht über die Anbieterseite', { skip }, async () => {
+  const provider = await register('hofladen');
+  const writer = await register('kundin');
+
+  // Auf der Anbieterseite gibt es für Angemeldete ein Nachrichtenformular
+  const page = await (await app!.request('/hofladen', { headers: { cookie: writer } })).text();
+  assert.match(page, /action="\/hofladen\/nachricht"/);
+
+  const first = await post('/hofladen/nachricht', { body: 'Habt ihr im Herbst Kürbisse?' }, writer);
+  const path = first.headers.get('location')!;
+  assert.match(path, /^\/nachrichten\/\d+$/);
+
+  // Eine zweite Nachricht landet im selben Gespräch
+  const second = await post('/hofladen/nachricht', { body: 'Und Äpfel?' }, writer);
+  assert.equal(second.headers.get('location'), path);
+
+  const thread = await (await app!.request(path, { headers: { cookie: provider } })).text();
+  assert.match(thread, /Allgemeine Nachricht/);
+  assert.match(thread, /Habt ihr im Herbst Kürbisse\?/);
+  assert.match(thread, /Und Äpfel\?/);
+
+  // Sich selbst schreiben geht nicht
+  const self = await post('/hofladen/nachricht', { body: 'Hallo ich' }, provider);
+  assert.equal(self.headers.get('location'), '/hofladen');
+});
+
+// Ein winziges, aber echtes PNG-Bild (1 × 1 Pixel)
+const PNG = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='),
+  (char) => char.charCodeAt(0),
+);
+
+function postMultipart(path: string, form: FormData, cookie: string) {
+  return app!.request(path, { method: 'POST', headers: { origin: 'http://localhost', cookie }, body: form });
+}
+
+test('Profilbild, Galerie und Angebotsfoto hochladen', { skip }, async () => {
+  const cookie = await register('bildergarten');
+
+  // Profil mit Profilbild und zwei Galeriebildern
+  const profile = new FormData();
+  profile.set('display_name', 'Bildergarten');
+  profile.set('avatar', new File([PNG], 'ich.png'));
+  profile.append('gallery', new File([PNG], 'beet.png'));
+  profile.append('gallery', new File([PNG], 'hof.png'));
+  const saved = await postMultipart('/profil', profile, cookie);
+  assert.equal(saved.status, 302);
+
+  const page = await (await app!.request('/bildergarten')).text();
+  assert.match(page, /class="avatar" src="\/uploads\/[0-9a-f]+\.png"/);
+  assert.equal(page.match(/<div class="gallery">/g)?.length, 1);
+  const galleryImages = [...page.matchAll(/alt="Bild \d von Bildergarten"/g)];
+  assert.equal(galleryImages.length, 2);
+
+  // Die Datei wird tatsächlich ausgeliefert
+  const src = page.match(/src="(\/uploads\/[0-9a-f]+\.png)"/)![1]!;
+  assert.equal((await app!.request(src)).status, 200);
+
+  // Ein umbenanntes Textdokument wird nicht als Bild angenommen
+  const fake = new FormData();
+  fake.set('display_name', 'Bildergarten');
+  fake.append('gallery', new File(['kein Bild'], 'falsch.png'));
+  const rejected = await postMultipart('/profil', fake, cookie);
+  assert.equal(rejected.status, 400);
+  assert.match(await rejected.text(), /kein JPEG-, PNG- oder WebP-Bild/);
+
+  // Ein Galeriebild entfernen
+  const [image] = await sql!`SELECT id FROM profile_images ORDER BY id LIMIT 1`;
+  const remove = new FormData();
+  remove.set('display_name', 'Bildergarten');
+  remove.set('remove_image', String(image!.id));
+  await postMultipart('/profil', remove, cookie);
+  const [{ count }] = await sql!`SELECT count(*)::int AS count FROM profile_images`;
+  assert.equal(count, 1);
+
+  // Angebot mit Foto
+  const offer = new FormData();
+  for (const [name, value] of Object.entries({
+    title: 'Radieschen', category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7',
+  })) offer.set(name, value);
+  offer.set('image', new File([PNG], 'radieschen.png'));
+  const created = await postMultipart('/angebote/neu', offer, cookie);
+  const offerPage = await (await app!.request(created.headers.get('location')!)).text();
+  assert.match(offerPage, /class="offer-image " src="\/uploads\/[0-9a-f]+\.png"/);
 });
