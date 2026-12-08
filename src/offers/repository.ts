@@ -32,6 +32,7 @@ export type Offer = {
   ask_before_expiry: boolean;
   status: 'active' | 'taken';
   is_active: boolean;
+  image_path: string | null;
   created_at: Date;
 };
 
@@ -47,6 +48,7 @@ const offerColumns = sql`
   offers.location_is_exact_public, offers.place_name, offers.pickup_info,
   offers.starts_at, offers.ends_at, offers.ask_before_expiry, offers.status,
   (offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()) AS is_active,
+  offers.image_path,
   offers.created_at
 `;
 
@@ -132,6 +134,20 @@ export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
       AND offers.location_public && ST_MakeEnvelope(${west}, ${south}, ${east}, ${north}, 4326)::geography
       ${filter.category ? sql`AND offers.category = ${filter.category}` : sql``}
       ${filter.freeOnly ? sql`AND offers.price_type = 'free'` : sql``}
+    ORDER BY offers.created_at DESC
+    LIMIT 500
+  `;
+}
+
+// Alle aktiven Angebote eines Anbieters (für die Seitenleiste "Alle Angebote von …").
+export async function findActiveOffersOfUsername(username: string): Promise<Offer[]> {
+  return sql<Offer[]>`
+    SELECT ${offerColumns}
+    FROM offers JOIN users ON users.id = offers.user_id
+    WHERE users.username = ${username}
+      AND offers.status = 'active'
+      AND offers.starts_at <= now()
+      AND offers.ends_at > now()
     ORDER BY offers.created_at DESC
     LIMIT 500
   `;

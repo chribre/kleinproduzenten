@@ -49,3 +49,13 @@ export function needsExtensionPrompt(offer: Offer, now: Date = new Date()): bool
   if (!offer.ask_before_expiry || offer.status === 'taken') return false;
   return offer.ends_at.getTime() - now.getTime() < 24 * 60 * 60 * 1000;
 }
+
+// Bild des Angebots oder, wenn es keins gibt, das Platzhalterbild.
+// Der Platzhalter ist durchsichtig; die Seite legt die Kategoriefarbe darunter.
+export function imageUrl(offer: Offer): string {
+  return offer.image_path ? `/uploads/${offer.image_path}` : '/static/placeholder.svg';
+}
+
+export function categoryColor(key: string): string {
+  return findCategory(key)?.color ?? '#607d8b';
+}

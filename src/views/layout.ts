@@ -17,8 +17,10 @@ export function layout(options: {
   user: CurrentUser | null;
   body: Content;
   head?: Content;
+  // true = Inhalt füllt den ganzen Bildschirm unter der Kopfzeile (für die Karte)
+  fullscreen?: boolean;
 }) {
-  const { title, user, body, head } = options;
+  const { title, user, body, head, fullscreen } = options;
 
   return html`<!DOCTYPE html>
 <html lang="de">
@@ -29,7 +31,7 @@ export function layout(options: {
   <link rel="stylesheet" href="/static/style.css">
   ${head ?? ''}
 </head>
-<body>
+<body class="${fullscreen ? 'fullscreen' : ''}">
   <header class="topbar">
     <a class="brand" href="/">${config.instanceName}</a>
     <nav>

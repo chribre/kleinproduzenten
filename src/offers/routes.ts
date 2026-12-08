@@ -9,41 +9,52 @@ import { layout, notFound } from '../views/layout.ts';
 import { mapHead, mapPage, myOffers, offerDetail, offerForm, type OfferFormValues } from '../views/offers.ts';
 import { findCategory } from './categories.ts';
 import { DURATIONS, parseOfferForm } from './validation.ts';
-import { formatPrice, formatQuantity, categoryLabel, formatRemaining } from './format.ts';
+import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, imageUrl } from './format.ts';
 import {
   createOffer,
   deleteOffer,
   extendOffer,
+  findActiveOffersOfUsername,
   findOffersOfUser,
   findOffersOnMap,
   getExactLocation,
   getOffer,
   markTaken,
   updateOffer,
+  type Offer,
 } from './repository.ts';
 
 export const offerRoutes = new Hono();
 
 // Startseite mit Karte
 offerRoutes.get('/', (c) => {
-  return c.html(layout({ title: 'Karte', user: c.get('user'), head: mapHead, body: mapPage() }));
+  return c.html(layout({ title: 'Karte', user: c.get('user'), head: mapHead, body: mapPage(), fullscreen: true }));
 });
 
-// Schnittstelle für die Karte: liefert Angebote im Ausschnitt als GeoJSON
+// Schnittstelle für die Karte: liefert Angebote als GeoJSON
 // (ein Standardformat für Punkte auf Karten, das MapLibre direkt versteht).
-// Beispiel: /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst&free=1
+//
+// Zwei Arten der Abfrage:
+//   /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst&free=1   alle im Kartenausschnitt
+//   /api/angebote?anbieter=gartenhof                              alle eines Anbieters
 offerRoutes.get('/api/angebote', async (c) => {
-  const bbox = (c.req.query('bbox') ?? '').split(',').map(Number);
-  if (bbox.length !== 4 || bbox.some((n) => !Number.isFinite(n))) {
-    return c.json({ error: 'bbox fehlt oder ist ungültig' }, 400);
-  }
+  const username = c.req.query('anbieter');
+  let offers: Offer[];
 
-  const category = c.req.query('category');
-  const offers = await findOffersOnMap({
-    bbox: bbox as [number, number, number, number],
-    category: category && findCategory(category) ? category : undefined,
-    freeOnly: c.req.query('free') === '1',
-  });
+  if (username) {
+    offers = await findActiveOffersOfUsername(username);
+  } else {
+    const bbox = (c.req.query('bbox') ?? '').split(',').map(Number);
+    if (bbox.length !== 4 || bbox.some((n) => !Number.isFinite(n))) {
+      return c.json({ error: 'bbox oder anbieter fehlt' }, 400);
+    }
+    const category = c.req.query('category');
+    offers = await findOffersOnMap({
+      bbox: bbox as [number, number, number, number],
+      category: category && findCategory(category) ? category : undefined,
+      freeOnly: c.req.query('free') === '1',
+    });
+  }
 
   return c.json({
     type: 'FeatureCollection',
@@ -55,12 +66,15 @@ offerRoutes.get('/api/angebote', async (c) => {
         title: offer.title,
         category: offer.category,
         categoryLabel: categoryLabel(offer.category),
-        color: findCategory(offer.category)?.color ?? '#607d8b',
+        color: categoryColor(offer.category),
+        image: imageUrl(offer),
         price: formatPrice(offer),
         quantity: formatQuantity(offer),
         remaining: formatRemaining(offer),
         placeName: offer.place_name,
         exact: offer.location_is_exact_public,
+        username: offer.username,
+        displayName: offer.display_name,
       },
     })),
   });

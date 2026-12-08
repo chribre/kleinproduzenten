@@ -6,11 +6,13 @@ import { categories } from '../offers/categories.ts';
 import type { Offer } from '../offers/repository.ts';
 import { DURATIONS, UNITS } from '../offers/validation.ts';
 import {
+  categoryColor,
   categoryLabel,
   formatDate,
   formatPrice,
   formatQuantity,
   formatRemaining,
+  imageUrl,
   needsExtensionPrompt,
 } from '../offers/format.ts';
 import { errorList } from './layout.ts';
@@ -27,22 +29,29 @@ function mapAttributes() {
     data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}"`;
 }
 
-// Startseite: Karte mit Filtern und Liste
+// Startseite: Karte über den ganzen Bildschirm, Angebote in der Seitenleiste.
+// Die Seitenleiste füllt public/map.js mit Inhalt.
 export function mapPage() {
   return html`
-  <section class="map-page">
-    <form class="filters" id="filters">
-      <label>Kategorie
-        <select name="category">
-          <option value="">Alle</option>
+  <div class="map-app">
+    <aside class="side-panel" id="panel">
+      <div class="panel-tabs" role="tablist">
+        <button type="button" role="tab" class="tab active" data-mode="area">Im Ausschnitt</button>
+        <button type="button" role="tab" class="tab" data-mode="group" disabled title="Gruppen kommen später">Gruppe</button>
+        <button type="button" role="tab" class="tab" data-mode="provider" id="provider-tab" hidden></button>
+      </div>
+      <form class="filters" id="filters">
+        <select name="category" aria-label="Kategorie">
+          <option value="">Alle Kategorien</option>
           ${categories.map((c) => html`<option value="${c.key}">${c.label}</option>`)}
         </select>
-      </label>
-      <label class="check"><input type="checkbox" name="free"> Nur zu verschenken</label>
-    </form>
-    <div id="map" class="map" ${mapAttributes()}></div>
-    <div id="list" class="offer-list" aria-live="polite"></div>
-  </section>
+        <label class="check"><input type="checkbox" name="free"> Nur zu verschenken</label>
+      </form>
+      <p class="panel-heading" id="panel-heading"></p>
+      <div id="list" class="offer-list" aria-live="polite"></div>
+    </aside>
+    <div id="map" class="map-full" ${mapAttributes()}></div>
+  </div>
   <script src="/static/map.js"></script>`;
 }
 
@@ -50,6 +59,7 @@ export function offerDetail(offer: Offer, isOwner: boolean) {
   const quantity = formatQuantity(offer);
   return html`
   <article class="offer-detail">
+    <img class="offer-image ${offer.image_path ? '' : 'placeholder'}" src="${imageUrl(offer)}" alt="" style="background:${categoryColor(offer.category)}">
     <p class="category">${categoryLabel(offer.category)}</p>
     <h1>${offer.title}</h1>
     <p class="price">${formatPrice(offer)}${quantity ? html` · ${quantity}` : ''}</p>
@@ -64,7 +74,7 @@ export function offerDetail(offer: Offer, isOwner: boolean) {
       </dd>
       ${offer.pickup_info ? html`<dt>Abholzeiten</dt><dd>${offer.pickup_info}</dd>` : ''}
       <dt>Angeboten von</dt>
-      <dd>${offer.display_name}</dd>
+      <dd><a href="/?anbieter=${offer.username}">${offer.display_name}</a> (alle Angebote auf der Karte)</dd>
     </dl>
 
     <div id="map" class="map small" ${mapAttributes()}

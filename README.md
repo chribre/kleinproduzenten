@@ -9,7 +9,9 @@ Stand: **Meilenstein 1 (Grundgerüst)**. Eine einzelne Instanz funktioniert: Kon
 - Konto anlegen, anmelden, abmelden. Das erste Konto wird Admin.
 - Angebote mit Titel, Kategorie, Beschreibung, Menge, Preis (VB, fest oder zu verschenken), Abholort und Abholzeiten.
 - Laufzeit beim Erstellen wählen (Vorschlag passend zur Kategorie). Auf Wunsch erscheint kurz vor Ablauf die Frage, ob verlängert werden soll.
-- Karte mit allen aktiven Angeboten, farbig nach Kategorie, zusammengefasst beim Herauszoomen, mit Liste daneben und Filtern.
+- Karte über den ganzen Bildschirm, Angebote farbig nach Kategorie, zusammengefasst beim Herauszoomen. Nah herangezoomt (ab Zoomstufe 14) steht unter jedem Ort eine kleine Liste seiner Angebote.
+- Seitenleiste mit drei Ansichten: alle Angebote im Kartenausschnitt (mit Filtern), alle Angebote eines Anbieters (Klick auf „von …“), Gruppe (Schaltfläche vorbereitet, Gruppen kommen später).
+- Jedes Angebot hat ein Bild. Bis es den Foto-Upload gibt, erscheint ein Platzhalter in der Farbe der Kategorie.
 - **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.
 - „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen.
 
@@ -19,7 +21,7 @@ Stand: **Meilenstein 1 (Grundgerüst)**. Eine einzelne Instanz funktioniert: Kon
 | --- | --- |
 | Meilenstein 2 | Registrierungsmodi (offen, auf Antrag, Einladung), Hausregeln und gesperrte Kategorien, Melden und Sperren, Nachrichten an Anbietende |
 | Meilenstein 3 | Föderation mit anderen Instanzen und Mastodon |
-| Später | Fotos, E-Mail-Benachrichtigungen, Ortsdaten nach 30 Tagen automatisch löschen |
+| Später | Foto-Upload, Gruppen unterhalb der Instanz, E-Mail-Benachrichtigungen, Ortsdaten nach 30 Tagen automatisch löschen |
 
 ## Ausprobieren auf dem eigenen Rechner
 
@@ -75,8 +77,9 @@ src/
     layout.ts            Gerüst jeder Seite (Kopfzeile, Navigation)
     offers.ts            HTML für Karte, Angebot, Formular, Meine Angebote
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql)
-public/                  CSS und die drei kleinen Karten-Skripte für den Browser
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql, 002_bilder.sql)
+public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
+                         (map.js ist die Startseite mit Seitenleiste)
 test/                    Automatische Tests
 ```
 

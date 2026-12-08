@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="102 6 270 270">
+  <!-- Platzhalterbild für Angebote ohne Foto.
+       Der Hintergrund ist durchsichtig: Die Seite legt die Farbe der Kategorie darunter. -->
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2" fill="#fff" fill-opacity="0.18"/>
+    </pattern>
+  </defs>
+  <rect x="102" y="6" width="270" height="270" fill="url(#dots)"/>
+  <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.9">
+    <!-- Karotte -->
+    <path d="M120 110 L170 230 L195 110 Z" fill="#fff" fill-opacity="0.15"/>
+    <path d="M135 140 h22 M142 170 h20 M152 200 h14"/>
+    <path d="M150 108 q-20 -40 -10 -60 M158 108 q0 -45 12 -62 M165 108 q18 -36 34 -42"/>
+    <!-- Tomate -->
+    <circle cx="255" cy="185" r="52" fill="#fff" fill-opacity="0.15"/>
+    <path d="M232 135 q23 14 46 0 M255 133 v-18"/>
+    <!-- Blatt -->
+    <path d="M300 95 q40 -10 55 25 q-40 15 -55 -25 Z" fill="#fff" fill-opacity="0.15"/>
+    <path d="M300 95 q25 10 55 25"/>
+  </g>
+</svg>
