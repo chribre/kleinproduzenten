@@ -53,6 +53,10 @@ a { color: var(--green); }
   }
   .topbar .menu a { border-top: 1px solid #eee; }
   .topbar .menu a.button { margin: 0; padding: 0.75rem 1rem; }
+  /* Konto-Einträge als eigene, leicht grün getönte Gruppe; "Angebot einstellen" grün hervorgehoben */
+  .topbar .user-nav { background: var(--green-light); border-top: 2px solid #c5e1a5; }
+  .topbar .user-nav > a, .topbar .user-nav > form { border-top-color: #dcedc8; }
+  .topbar .menu .user-nav a.button { color: var(--green); font-weight: 600; }
 }
 
 .button, button {
