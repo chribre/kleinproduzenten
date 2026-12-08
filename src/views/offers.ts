@@ -17,6 +17,7 @@ import {
   offerUrl,
 } from '../offers/format.ts';
 import { errorList } from './layout.ts';
+import { requestForm } from './messages.ts';
 
 // Kartenbibliothek MapLibre: wird von unserem eigenen Server ausgeliefert,
 // nicht von einem fremden CDN (Datenschutz).
@@ -56,7 +57,7 @@ export function mapPage() {
   <script src="/static/map.js"></script>`;
 }
 
-export function offerDetail(offer: Offer, isOwner: boolean) {
+export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean) {
   const quantity = formatQuantity(offer);
   return html`
   <article class="offer-detail">
@@ -85,7 +86,9 @@ export function offerDetail(offer: Offer, isOwner: boolean) {
     ${isOwner
       ? html`<p class="actions"><a class="button" href="/angebote/${offer.id}/bearbeiten">Bearbeiten</a>
               <a href="/meine-angebote">Zu meinen Angeboten</a></p>`
-      : html`<p class="hint">Nachrichten an Anbietende kommen im nächsten Ausbauschritt.</p>`}
+      : isLoggedIn
+        ? requestForm(`/angebote/${offer.id}/anfragen`)
+        : html`<p><a class="button" href="/anmelden">Zum Anfragen anmelden</a></p>`}
   </article>
   <script src="/static/offer-map.js"></script>`;
 }

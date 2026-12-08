@@ -25,7 +25,7 @@ const { migrate } = databaseUrl ? await import('../src/migrate.ts') : { migrate:
 before(async () => {
   if (!sql || !migrate) return;
   await migrate();
-  await sql`TRUNCATE users, sessions, offers RESTART IDENTITY CASCADE`;
+  await sql`TRUNCATE users, sessions, offers, conversations, messages RESTART IDENTITY CASCADE`;
 });
 
 after(async () => {
@@ -112,6 +112,57 @@ test('vom Konto bis zum Angebot auf der Karte', { skip }, async () => {
   await post(`/angebote/${offerId}/vergeben`, {}, cookie);
   const after = (await (await app!.request('/api/angebote?bbox=12.3,51.3,12.5,51.4')).json()) as { features: unknown[] };
   assert.equal(after.features.length, 0);
+});
+
+// Konto anlegen und das Sitzungs-Cookie zurückgeben
+async function register(username: string) {
+  const response = await post('/registrieren', {
+    display_name: `Test ${username}`,
+    username,
+    email: `${username}@example.org`,
+    password: 'ein-langes-passwort',
+  });
+  return response.headers.get('set-cookie')!.split(';')[0]!;
+}
+
+test('Anfrage zu einem Angebot und Antwort', { skip }, async () => {
+  const provider = await register('anbieterin');
+  const requester = await register('fragender');
+  const stranger = await register('fremde');
+
+  const create = await post(
+    '/angebote/neu',
+    { title: 'Äpfel', category: 'obst', price_type: 'free', lat: '53.5', lon: '12.7', duration_days: '7' },
+    provider,
+  );
+  const offerId = create.headers.get('location')!.split('/').at(-1);
+
+  // Anfragen: führt direkt ins Gespräch
+  const request = await post(`/angebote/${offerId}/anfragen`, { body: 'Sind die noch da?' }, requester);
+  assert.equal(request.status, 302);
+  const conversationPath = request.headers.get('location')!;
+  assert.match(conversationPath, /^\/nachrichten\/\d+$/);
+
+  // Die Anbieterin sieht eine ungelesene Nachricht in der Kopfzeile und im Postfach
+  const inbox = await (await app!.request('/nachrichten', { headers: { cookie: provider } })).text();
+  assert.match(inbox, /Sind die noch da\?/);
+  assert.match(inbox, /class="badge">1</);
+
+  // Sie liest und antwortet
+  await app!.request(conversationPath, { headers: { cookie: provider } });
+  await post(conversationPath, { body: 'Ja, komm gern vorbei.' }, provider);
+  const thread = await (await app!.request(conversationPath, { headers: { cookie: requester } })).text();
+  assert.match(thread, /Ja, komm gern vorbei\./);
+
+  // Unbeteiligte sehen das Gespräch nicht und können nicht antworten
+  const foreign = await app!.request(conversationPath, { headers: { cookie: stranger } });
+  assert.equal(foreign.status, 404);
+  const foreignReply = await post(conversationPath, { body: 'Hallo?' }, stranger);
+  assert.equal(foreignReply.status, 404);
+
+  // Das eigene Angebot kann man nicht anfragen
+  const own = await post(`/angebote/${offerId}/anfragen`, { body: 'Ich selbst' }, provider);
+  assert.equal(own.headers.get('location'), `/anbieterin/${offerId}`);
 });
 
 test('reservierte Benutzernamen werden abgelehnt', { skip }, async () => {

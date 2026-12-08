@@ -76,5 +76,5 @@ userRoutes.get(`/:username{${USERNAME}}/:id{[0-9]+}`, async (c) => {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }
 
-  return c.html(layout({ title: offer.title, user, head: mapHead, body: offerDetail(offer, isOwner) }));
+  return c.html(layout({ title: offer.title, user, head: mapHead, body: offerDetail(offer, isOwner, user !== null) }));
 });

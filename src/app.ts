@@ -14,6 +14,7 @@ import { loadUser } from './auth/sessions.ts';
 import { authRoutes } from './auth/routes.ts';
 import { offerRoutes } from './offers/routes.ts';
 import { userRoutes } from './users/routes.ts';
+import { messageRoutes } from './messages/routes.ts';
 import { layout, notFound } from './views/layout.ts';
 
 export const app = new Hono();
@@ -33,6 +34,7 @@ app.use(loadUser);
 
 app.route('/', authRoutes);
 app.route('/', offerRoutes);
+app.route('/', messageRoutes);
 // Als letztes: /benutzername passt auf fast jede Adresse (siehe users/routes.ts)
 app.route('/', userRoutes);
 

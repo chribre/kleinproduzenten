@@ -2,10 +2,11 @@
 
 import type { Offer } from './repository.ts';
 import { findCategory } from './categories.ts';
+import { config } from '../config.ts';
 
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
-const date = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+const date = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: config.timeZone });
 
 export function formatPrice(offer: Offer): string {
   if (offer.price_type === 'free') return 'Zu verschenken';

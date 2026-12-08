@@ -11,6 +11,7 @@ import type { Context, Next } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { sql } from '../db.ts';
 import { config } from '../config.ts';
+import { countUnread } from '../messages/repository.ts';
 
 const COOKIE_NAME = 'session';
 const SESSION_DAYS = 30;
@@ -20,6 +21,7 @@ export type CurrentUser = {
   username: string;
   display_name: string;
   is_admin: boolean;
+  unread: number; // ungelesene Nachrichten, für die Kopfzeile
 };
 
 // Damit Hono weiß, dass c.get('user') einen CurrentUser (oder null) liefert.
@@ -58,13 +60,15 @@ export async function loadUser(c: Context, next: Next): Promise<void> {
   let user: CurrentUser | null = null;
 
   if (token) {
-    const rows = await sql<CurrentUser[]>`
+    const rows = await sql<Omit<CurrentUser, 'unread'>[]>`
       SELECT users.id, users.username, users.display_name, users.is_admin
       FROM sessions
       JOIN users ON users.id = sessions.user_id
       WHERE sessions.token = ${token} AND sessions.expires_at > now()
     `;
-    user = rows[0] ?? null;
+    if (rows[0]) {
+      user = { ...rows[0], unread: await countUnread(rows[0].id) };
+    }
   }
 
   c.set('user', user);

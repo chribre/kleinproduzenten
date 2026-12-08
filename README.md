@@ -13,6 +13,7 @@ Stand: **Meilenstein 1 (Grundgerüst)**. Eine einzelne Instanz funktioniert: Kon
 - Seitenleiste (auf großen Bildschirmen schwebend über der Karte, Reiter rechts daneben) mit drei Ansichten: alle Angebote im Kartenausschnitt (mit Filtern), alle Angebote eines Anbieters (Klick auf „von …“), Gruppe (Schaltfläche vorbereitet, Gruppen kommen später).
 - Klick auf ein Angebot (in der Liste oder auf der Karte) klappt die Details in der Seitenleiste auf: Anbieter, Menge, Abholzeit, Ort, Beschreibung.
 - Jede anbietende Person hat eine eigene Seite unter `/benutzername` mit Bild, Beschreibung, Verfügbarkeitszeiten, ungefährem Ort und allen Angeboten. Die Angebote liegen darunter, z. B. `/gartenhof/11`. Bearbeiten unter „Mein Profil“.
+- **Nachrichten:** Auf jeder Angebotsseite gibt es „Anfragen“. Daraus entsteht ein Gespräch pro Angebot und anfragender Person, zu finden unter „Nachrichten“ (mit Zahl der ungelesenen). Vorerst nur innerhalb der Instanz; mit der Föderation werden Nachrichten als Direktnachrichten verschickt, die auch Mastodon versteht.
 - Jedes Angebot hat ein Bild. Bis es den Foto-Upload gibt, erscheint ein Platzhalter in der Farbe der Kategorie.
 - **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.
 - „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen.
@@ -21,7 +22,7 @@ Stand: **Meilenstein 1 (Grundgerüst)**. Eine einzelne Instanz funktioniert: Kon
 
 | Kommt in | Was |
 | --- | --- |
-| Meilenstein 2 | Registrierungsmodi (offen, auf Antrag, Einladung), Hausregeln und gesperrte Kategorien, Melden und Sperren, Nachrichten an Anbietende |
+| Meilenstein 2 | Registrierungsmodi (offen, auf Antrag, Einladung), Hausregeln und gesperrte Kategorien, Melden und Sperren, E-Mail bei neuen Nachrichten |
 | Meilenstein 3 | Föderation mit anderen Instanzen und Mastodon |
 | Später | Foto-Upload, Gruppen unterhalb der Instanz, E-Mail-Benachrichtigungen, Ortsdaten nach 30 Tagen automatisch löschen |
 
@@ -83,6 +84,10 @@ src/
     reserved.ts          Benutzernamen, die nicht vergeben werden (z. B. "anmelden")
     routes.ts            Seiten: Anbieterseite, Angebotsseite, Mein Profil
 
+  messages/
+    repository.ts        Gespräche und Nachrichten in der Datenbank
+    routes.ts            Seiten: Anfragen, Postfach, Gespräch, Antworten
+
   offers/
     categories.ts        Liste der Kategorien mit Farbe und üblicher Laufzeit
     location.ts          Ort vergröbern (Datenschutz)
@@ -95,8 +100,9 @@ src/
     layout.ts            Gerüst jeder Seite (Kopfzeile, Navigation)
     offers.ts            HTML für Karte, Angebot, Formular, Meine Angebote
     profile.ts           HTML für Anbieterseite und Profilformular
+    messages.ts          HTML für Postfach, Gespräch und Anfrage-Formular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 003_anbieterprofil.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 004_nachrichten.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
                          (map.js ist die Startseite mit Seitenleiste)
 test/                    Automatische Tests

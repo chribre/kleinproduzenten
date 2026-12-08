@@ -188,3 +188,18 @@ dl dd { margin: 0; }
 }
 .offer-tile img.placeholder { object-fit: contain; }
 .offer-tile .price { font-weight: 600; font-size: 0.95rem; }
+
+/* Nachrichten */
+.badge { display: inline-block; min-width: 1.2em; padding: 0 0.4em; border-radius: 999px; background: var(--danger); color: #fff; font-size: 0.8rem; text-align: center; }
+.request-form, .reply-form { max-width: 640px; margin-top: 1rem; }
+.inbox { list-style: none; padding: 0; max-width: 720px; }
+.inbox li a { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; margin: 0.5rem 0; text-decoration: none; color: var(--text); }
+.inbox li.unread a { border-color: var(--green); background: var(--green-light); }
+.inbox-top { display: flex; justify-content: space-between; gap: 1rem; }
+.inbox-preview { color: var(--text); }
+.inbox .badge { align-self: flex-start; }
+.thread { list-style: none; padding: 0; max-width: 720px; display: flex; flex-direction: column; gap: 0.75rem; }
+.thread li { display: flex; flex-direction: column; max-width: 80%; }
+.thread li.mine { align-self: flex-end; align-items: flex-end; }
+.bubble { padding: 0.5rem 0.75rem; border-radius: 12px; white-space: pre-line; background: #f1f1f1; }
+.thread li.mine .bubble { background: var(--green-light); border: 1px solid #c5e1a5; }

@@ -16,6 +16,7 @@ import { migrate } from './migrate.ts';
 import { hashPassword } from './auth/passwords.ts';
 import { createOffer } from './offers/repository.ts';
 import { updateProfile } from './users/profile.ts';
+import { reply, startOrContinue } from './messages/repository.ts';
 import type { OfferInput } from './offers/validation.ts';
 
 const PASSWORD = 'testpasswort123';
@@ -168,6 +169,8 @@ const bios = [
 ];
 const availabilities = ['Sa 9–12 Uhr', 'Mo–Fr ab 17 Uhr, Sa vormittags', 'Nach Absprache', 'Hofladen: Do–Sa 10–18 Uhr'];
 let offerCount = 0;
+// Merken, wer welche Angebote hat, für die Beispiel-Nachrichten unten
+const created: { userId: number; offerId: number; title: string }[] = [];
 
 for (const provider of providers) {
   const [user] = await sql<{ id: number }[]>`
@@ -188,13 +191,29 @@ for (const provider of providers) {
 
   const count = wholeBetween(1, 7);
   for (let i = 0; i < count; i++) {
-    await createOffer(user!.id, makeOffer(provider, i));
+    const offer = makeOffer(provider, i);
+    const offerId = await createOffer(user!.id, offer);
+    created.push({ userId: user!.id, offerId, title: offer.title });
     offerCount++;
   }
   console.log(`${provider.name} (${provider.town}): ${count} ${count === 1 ? 'Angebot' : 'Angebote'}`);
 }
 
-console.log(`\nFertig: ${providers.length} Testkonten, ${offerCount} Angebote.`);
+// Beispiel-Gespräch: Das zweite Testkonto fragt beim ersten an, das erste antwortet.
+// Wer sich als gartenhof_lindner anmeldet, sieht also gleich eine Nachricht.
+const first = created[0]!;
+const second = created.find((o) => o.userId !== first.userId)!;
+const conversationId = await startOrContinue({
+  offerId: first.offerId,
+  offerTitle: first.title,
+  providerId: first.userId,
+  requesterId: second.userId,
+  body: 'Hallo, ist das noch zu haben? Ich könnte Samstag vorbeikommen.',
+});
+await reply(conversationId, first.userId, 'Ja, gern! Samstag ab 9 Uhr passt.');
+await reply(conversationId, second.userId, 'Super, bis dann.');
+
+console.log(`\nFertig: ${providers.length} Testkonten, ${offerCount} Angebote, 1 Beispiel-Gespräch.`);
 console.log(`Anmelden z. B. mit ${providers[0]!.username}@test.invalid und dem Passwort "${PASSWORD}".`);
 console.log('Tipp: In .env MAP_CENTER=53.5,12.95,9 setzen, dann startet die Karte über der Seenplatte.');
 

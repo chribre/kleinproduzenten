@@ -22,4 +22,6 @@ export const config = {
   port: Number(read('PORT', '3000')),
   mapStyleUrl: read('MAP_STYLE_URL', 'https://tiles.openfreemap.org/styles/liberty'),
   mapCenter: { lat: centerLat, lon: centerLon, zoom: centerZoom },
+  // Zeitzone für Datum und Uhrzeit auf den Seiten (der Server selbst läuft oft in UTC)
+  timeZone: read('TIMEZONE', 'Europe/Berlin'),
 };
