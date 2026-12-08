@@ -98,6 +98,9 @@ src/
     format.ts            Preis, Menge, Restlaufzeit lesbar machen
     routes.ts            Seiten und Karten-Schnittstelle für Angebote
 
+  site/
+    routes.ts            Feste Seiten: Neuigkeiten, Über (vorerst Platzhalter)
+
   views/
     layout.ts            Gerüst jeder Seite (Kopfzeile, Navigation)
     offers.ts            HTML für Karte, Angebot, Formular, Meine Angebote

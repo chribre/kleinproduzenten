@@ -6,6 +6,6 @@
 
 export const RESERVED_USERNAMES = new Set([
   'abmelden', 'admin', 'angebote', 'anmelden', 'api', 'about', 'datenschutz', 'gruppe', 'gruppen',
-  'hilfe', 'impressum', 'inbox', 'karte', 'nachrichten', 'nodeinfo', 'outbox', 'profil', 'registrieren',
+  'hilfe', 'impressum', 'inbox', 'karte', 'nachrichten', 'neuigkeiten', 'ueber', 'nodeinfo', 'outbox', 'profil', 'registrieren',
   'static', 'suche', 'uebersicht', 'meine_angebote', 'uploads', 'users', 'vendor', 'well_known',
 ]);

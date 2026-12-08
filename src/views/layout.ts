@@ -42,7 +42,13 @@ export function layout(options: {
     <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-nav">
       Menü${user && user.unread > 0 ? html` <span class="badge">${user.unread}</span>` : ''}
     </button>
-    <nav id="main-nav">
+    <div class="menu" id="main-nav">
+    <nav class="site-nav" aria-label="Seiten">
+      <a href="/">Karte</a>
+      <a href="/neuigkeiten">Neuigkeiten</a>
+      <a href="/ueber">Über</a>
+    </nav>
+    <nav class="user-nav" aria-label="Konto">
       ${user
         ? html`
           <a href="/angebote/neu" class="button">Angebot einstellen</a>
@@ -55,6 +61,7 @@ export function layout(options: {
           <a href="/anmelden">Anmelden</a>
           <a href="/registrieren" class="button">Mitmachen</a>`}
     </nav>
+    </div>
   </header>
   <main>
     ${body}

@@ -21,6 +21,10 @@ a { color: var(--green); }
   padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); background: var(--green-light);
 }
 .topbar nav { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+/* Links neben dem Titel (Karte, Neuigkeiten, Über), rechts die Konto-Links */
+.menu { flex: 1; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.site-nav a { text-decoration: none; color: var(--text); }
+.site-nav a:hover { color: var(--green); text-decoration: underline; }
 .brand { font-weight: 700; font-size: 1.2rem; text-decoration: none; }
 .menu-toggle, .back-link { display: none; }
 
@@ -33,12 +37,13 @@ a { color: var(--green); }
     display: inline-flex; align-items: center; gap: 0.4rem;
     background: none; color: var(--green); border: 1px solid var(--green); padding: 0.3rem 0.7rem;
   }
-  .topbar nav {
+  .menu {
     display: none; position: absolute; z-index: 10; top: 100%; right: 0; left: 0;
     flex-direction: column; align-items: stretch; gap: 0;
     background: #fff; border-bottom: 1px solid var(--border); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
   }
-  .topbar.open nav { display: flex; }
+  .topbar.open .menu { display: flex; }
+  .topbar nav { flex-direction: column; align-items: stretch; gap: 0; }
   .topbar nav > a, .topbar nav > form { padding: 0.75rem 1rem; border-top: 1px solid #eee; }
   .topbar nav > a.button { margin: 0.6rem 1rem; text-align: center; }
 }
