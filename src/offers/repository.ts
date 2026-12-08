@@ -119,7 +119,7 @@ export async function getExactLocation(offerId: number, userId: number) {
 export type MapFilter = {
   // Kartenausschnitt: west, süd, ost, nord (in Grad)
   bbox: [number, number, number, number];
-  category?: string;
+  categories?: string[]; // nur diese Kategorien (leer oder fehlend = alle)
   freeOnly?: boolean;
   search?: string; // Suchbegriff: muss in Titel oder Beschreibung vorkommen
 };
@@ -140,7 +140,7 @@ export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
       AND offers.starts_at <= now()
       AND offers.ends_at > now()
       AND offers.location_public && ST_MakeEnvelope(${west}, ${south}, ${east}, ${north}, 4326)::geography
-      ${filter.category ? sql`AND offers.category = ${filter.category}` : sql``}
+      ${filter.categories && filter.categories.length > 0 ? sql`AND offers.category IN ${sql(filter.categories)}` : sql``}
       ${filter.freeOnly ? sql`AND offers.price_type = 'free'` : sql``}
       ${filter.search
         ? sql`AND (offers.title ILIKE ${likePattern(filter.search)} OR offers.description ILIKE ${likePattern(filter.search)})`

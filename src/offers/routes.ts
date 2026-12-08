@@ -38,7 +38,7 @@ offerRoutes.get('/', (c) => {
 // (ein Standardformat für Punkte auf Karten, das MapLibre direkt versteht).
 //
 // Zwei Arten der Abfrage:
-//   /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst&free=1&q=apfel   alle im Kartenausschnitt
+//   /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst,gemuese&free=1&q=apfel   alle im Ausschnitt
 //   /api/angebote?anbieter=gartenhof                              alle eines Anbieters
 offerRoutes.get('/api/angebote', async (c) => {
   const username = c.req.query('anbieter');
@@ -51,10 +51,11 @@ offerRoutes.get('/api/angebote', async (c) => {
     if (bbox.length !== 4 || bbox.some((n) => !Number.isFinite(n))) {
       return c.json({ error: 'bbox oder anbieter fehlt' }, 400);
     }
-    const category = c.req.query('category');
+    // Mehrere Kategorien sind mit Komma getrennt; unbekannte werden ignoriert
+    const categories = (c.req.query('category') ?? '').split(',').filter((key) => findCategory(key));
     offers = await findOffersOnMap({
       bbox: bbox as [number, number, number, number],
-      category: category && findCategory(category) ? category : undefined,
+      categories,
       freeOnly: c.req.query('free') === '1',
       search: (c.req.query('q') ?? '').trim().slice(0, 100) || undefined,
     });

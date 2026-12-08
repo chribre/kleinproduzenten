@@ -154,6 +154,25 @@ filterForm.elements.q.addEventListener('input', () => {
   searchTimer = setTimeout(filtersChanged, 350);
 });
 
+// Kategorie-Feld: Beschriftung des Chips zeigt die Auswahl; Klick außerhalb schließt das Feld
+const categoryMenu = document.getElementById('category-menu');
+const categorySummary = document.getElementById('category-summary');
+
+function updateCategoryLabel() {
+  const checked = [...categoryMenu.querySelectorAll('input:checked')];
+  const names = checked.map((box) => box.parentElement.textContent.trim());
+  if (names.length === 0) categorySummary.textContent = 'Kategorie ▾';
+  else if (names.length <= 2) categorySummary.textContent = names.join(', ') + ' ▾';
+  else categorySummary.textContent = `${names.length} Kategorien ▾`;
+  categorySummary.classList.toggle('active', names.length > 0);
+}
+categoryMenu.addEventListener('change', updateCategoryLabel);
+filterForm.addEventListener('reset', () => setTimeout(updateCategoryLabel));
+
+document.addEventListener('click', (event) => {
+  if (categoryMenu.open && !categoryMenu.contains(event.target)) categoryMenu.open = false;
+});
+
 function filtersChanged() {
   if (state.mode === 'provider') switchToArea();
   else loadOffers();
@@ -203,7 +222,8 @@ async function loadOffers(options = {}) {
     const bounds = map.getBounds();
     params.set('bbox', [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].join(','));
     const filters = new FormData(filterForm);
-    if (filters.get('category')) params.set('category', filters.get('category'));
+    const chosen = filters.getAll('category');
+    if (chosen.length > 0) params.set('category', chosen.join(','));
     if (filters.get('free')) params.set('free', '1');
     const search = filters.get('q').trim();
     if (search) params.set('q', search);

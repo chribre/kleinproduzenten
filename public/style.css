@@ -10,6 +10,7 @@
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
   line-height: 1.5;
+  accent-color: var(--green); /* Häkchen und Auswahlknöpfe in Grün */
 }
 
 body { margin: 0; }
@@ -106,8 +107,8 @@ form.search input.search-input {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22); background: #fff; font-size: 1rem;
 }
 .chips {
-  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px;
-  align-self: stretch; /* auf dem Handy die ganze Breite, seitlich wischbar */
+  display: flex; gap: 6px; flex-wrap: wrap; padding: 2px;
+  align-self: stretch;
 }
 .chips::-webkit-scrollbar { display: none; }
 form .chip, .chip {
@@ -117,9 +118,16 @@ form .chip, .chip {
 }
 .chip input { position: absolute; opacity: 0; pointer-events: none; } /* Häkchen unsichtbar, der Chip färbt sich */
 .chip:has(input:checked) { background: var(--green); color: #fff; }
-/* Kategorie-Auswahl sieht aus wie ein Chip; grün, sobald eine Kategorie gewählt ist */
-form select.chip { width: auto; field-sizing: content; /* so breit wie die gewählte Kategorie */ display: inline-flex; margin: 0; border: none; font: inherit; font-size: 0.9rem; appearance: none; -webkit-appearance: none; }
-form select.chip:not(:has(option[value=""]:checked)) { background: var(--green); color: #fff; }
+/* Kategorie-Chip mit aufklappendem Feld voller Häkchen */
+.chip-menu { position: relative; flex-shrink: 0; }
+.chip-menu summary { list-style: none; }
+.chip-menu summary::-webkit-details-marker { display: none; }
+.chip-menu summary.active { background: var(--green); color: #fff; }
+.chip-panel {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; min-width: 200px;
+  background: #fff; border-radius: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); padding: 0.4rem 0.8rem;
+}
+.chip-panel label.check { margin: 0.35rem 0; white-space: nowrap; }
 .chip:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
 
 /* Ergebnisliste */
