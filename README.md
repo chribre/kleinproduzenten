@@ -9,7 +9,7 @@ Stand: **Meilenstein 1 (Grundgerüst)**. Eine einzelne Instanz funktioniert: Kon
 - Konto anlegen, anmelden, abmelden. Das erste Konto wird Admin.
 - Angebote mit Titel, Kategorie, Beschreibung, Menge, Preis (VB, fest oder zu verschenken), Abholort und Abholzeiten.
 - Laufzeit beim Erstellen wählen (Vorschlag passend zur Kategorie). Auf Wunsch erscheint kurz vor Ablauf die Frage, ob verlängert werden soll.
-- Karte über den ganzen Bildschirm, Angebote farbig nach Kategorie, zusammengefasst beim Herauszoomen. Nah herangezoomt (ab Zoomstufe 14) steht unter jedem Ort eine kleine Liste seiner Angebote.
+- Karte über den ganzen Bildschirm, Angebote farbig nach Kategorie, zusammengefasst beim Herauszoomen. Sind nur wenige Orte im Bild (ab Zoomstufe 11), stehen Titel und Preis direkt unter dem Punkt; ab Zoomstufe 14 eine kleine Liste mit Bildern.
 - Seitenleiste mit drei Ansichten: alle Angebote im Kartenausschnitt (mit Filtern), alle Angebote eines Anbieters (Klick auf „von …“), Gruppe (Schaltfläche vorbereitet, Gruppen kommen später).
 - Jedes Angebot hat ein Bild. Bis es den Foto-Upload gibt, erscheint ein Platzhalter in der Farbe der Kategorie.
 - **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.

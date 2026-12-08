@@ -95,6 +95,8 @@ img.placeholder { object-fit: contain; }
 .place-text { display: flex; flex-direction: column; min-width: 0; font-size: 0.85rem; line-height: 1.25; }
 .place-text strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .place-list .more { padding: 2px 6px; }
+.place-list.compact { min-width: 0; max-width: 170px; padding: 2px; }
+.place-list.compact .place-item { padding: 2px 6px; }
 
 @media (max-width: 760px) {
   .map-app { flex-direction: column-reverse; }

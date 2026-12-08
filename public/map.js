@@ -5,11 +5,14 @@
 //   group     alle Angebote einer Gruppe (kommt später, Schaltfläche ist schon da)
 //   provider  alle Angebote eines Anbieters (z. B. nach Klick auf "von Gartenhof Müller")
 //
-// Die Karte zeigt die Angebote je nach Zoomstufe unterschiedlich:
-//   weit weg   farbige Kreise; viele nahe Angebote werden zu einem Kreis mit Zahl zusammengefasst
-//   nah dran   ab DETAIL_ZOOM ein Punkt pro Ort mit einer kleinen Liste der Angebote darunter
+// Die Karte zeigt die Angebote je nachdem, wie viel Platz ist:
+//   weit weg    farbige Kreise; viele nahe Angebote werden zu einem Kreis mit Zahl zusammengefasst
+//   mittel      ab LABEL_ZOOM, wenn nur wenige Orte im Bild sind: Punkt mit Titel und Preis darunter
+//   nah dran    ab DETAIL_ZOOM: Punkt mit einer kleinen Liste samt Bildern darunter
 
+const LABEL_ZOOM = 11;
 const DETAIL_ZOOM = 14;
+const MAX_LABELED_PLACES = 15; // mehr Orte mit Beschriftung würden die Karte zudecken
 
 const mapElement = document.getElementById('map');
 const listElement = document.getElementById('list');
@@ -54,12 +57,11 @@ map.on('load', () => {
     clusterRadius: 40,
   });
 
-  // Alle drei Ebenen nur unterhalb von DETAIL_ZOOM (maxzoom). Darüber übernehmen die Ort-Markierungen.
+  // Diese drei Ebenen (Kreise) werden ausgeblendet, sobald die beschrifteten Ort-Markierungen übernehmen.
   map.addLayer({
     id: 'clusters',
     type: 'circle',
     source: 'offers',
-    maxzoom: DETAIL_ZOOM,
     filter: ['has', 'point_count'],
     paint: { 'circle-color': '#33691e', 'circle-radius': 18, 'circle-opacity': 0.85 },
   });
@@ -67,7 +69,6 @@ map.on('load', () => {
     id: 'cluster-count',
     type: 'symbol',
     source: 'offers',
-    maxzoom: DETAIL_ZOOM,
     filter: ['has', 'point_count'],
     layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 13 },
     paint: { 'text-color': '#ffffff' },
@@ -76,7 +77,6 @@ map.on('load', () => {
     id: 'offer-points',
     type: 'circle',
     source: 'offers',
-    maxzoom: DETAIL_ZOOM,
     filter: ['!', ['has', 'point_count']],
     paint: {
       'circle-color': ['get', 'color'],
@@ -110,7 +110,7 @@ map.on('load', () => {
 // In den anderen Modi bleiben die Angebote gleich, nur die Ort-Markierungen werden neu gezeichnet.
 map.on('moveend', () => {
   if (state.mode === 'area') loadOffers();
-  else renderDetailMarkers();
+  else renderPlaceMarkers();
 });
 
 filterForm.addEventListener('change', loadOffers);
@@ -196,7 +196,7 @@ async function loadOffers(options = {}) {
 function showOnMap(features) {
   const source = map.getSource('offers');
   if (source) source.setData({ type: 'FeatureCollection', features });
-  renderDetailMarkers();
+  renderPlaceMarkers();
 }
 
 // Karte so verschieben, dass alle Angebote sichtbar sind
@@ -212,15 +212,16 @@ function fitMapTo(features, animate) {
   map.fitBounds(bounds, { padding: 80, maxZoom: DETAIL_ZOOM + 1, animate });
 }
 
-// ---------- Nah dran: ein Punkt pro Ort mit Liste darunter ----------
+// ---------- Beschriftete Orte: Punkt mit Angeboten darunter ----------
 
-function renderDetailMarkers() {
+const CIRCLE_LAYERS = ['clusters', 'cluster-count', 'offer-points'];
+
+function renderPlaceMarkers() {
   for (const marker of state.detailMarkers) marker.remove();
   state.detailMarkers = [];
-  if (map.getZoom() < DETAIL_ZOOM) return;
 
   // Angebote, die auf dem Bildschirm nah beieinander liegen, zu einem Ort
-  // zusammenfassen. Sonst würden sich ihre Listen überdecken. Wegen der
+  // zusammenfassen. Sonst würden sich ihre Beschriftungen überdecken. Wegen der
   // Vergröberung teilen sich ohnehin oft mehrere Angebote denselben Punkt.
   const places = [];
   for (const feature of state.features) {
@@ -233,8 +234,19 @@ function renderDetailMarkers() {
     }
   }
 
+  // Ist genug Platz für Beschriftungen?
+  const zoom = map.getZoom();
+  const detailed = zoom >= DETAIL_ZOOM;
+  const labeled = detailed || (zoom >= LABEL_ZOOM && places.length <= MAX_LABELED_PLACES);
+
+  // Entweder die Kreise oder die beschrifteten Orte zeigen, nie beides
+  for (const layer of CIRCLE_LAYERS) {
+    if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', labeled ? 'none' : 'visible');
+  }
+  if (!labeled) return;
+
   for (const place of places) {
-    const marker = new maplibregl.Marker({ element: placeMarker(place.features), anchor: 'top' })
+    const marker = new maplibregl.Marker({ element: placeMarker(place.features, detailed), anchor: 'top' })
       .setLngLat(place.features[0].geometry.coordinates)
       .addTo(map);
     state.detailMarkers.push(marker);
@@ -248,29 +260,34 @@ function distance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-function placeMarker(features) {
+// detailed = true: mit Vorschaubild, sonst nur Titel und Preis (kompakt)
+function placeMarker(features, detailed) {
   const box = element('div', 'place-marker');
   const dot = element('span', 'place-dot');
   dot.style.background = features[0].properties.color;
   box.append(dot);
 
-  const list = element('div', 'place-list');
-  for (const feature of features.slice(0, MAX_IN_MARKER)) {
+  const list = element('div', detailed ? 'place-list' : 'place-list compact');
+  const shown = detailed ? MAX_IN_MARKER : 2;
+  for (const feature of features.slice(0, shown)) {
     const offer = feature.properties;
     const link = element('a', 'place-item');
     link.href = `/angebote/${offer.id}`;
-    const thumb = element('img', 'thumb');
-    thumb.src = offer.image;
-    thumb.alt = '';
-    thumb.style.background = offer.color;
-    markPlaceholder(thumb, offer.image);
+    if (detailed) {
+      const thumb = element('img', 'thumb');
+      thumb.src = offer.image;
+      thumb.alt = '';
+      thumb.style.background = offer.color;
+      markPlaceholder(thumb, offer.image);
+      link.append(thumb);
+    }
     const text = element('span', 'place-text');
     text.append(element('strong', '', offer.title), element('span', 'meta', offer.price));
-    link.append(thumb, text);
+    link.append(text);
     list.append(link);
   }
-  if (features.length > MAX_IN_MARKER) {
-    list.append(element('span', 'meta more', `+ ${features.length - MAX_IN_MARKER} weitere`));
+  if (features.length > shown) {
+    list.append(element('span', 'meta more', `+ ${features.length - shown} weitere`));
   }
   box.append(list);
   return box;
