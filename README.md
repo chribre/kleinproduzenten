@@ -12,7 +12,7 @@ Stand: **Meilenstein 1 (Grundgerüst)**. Eine einzelne Instanz funktioniert: Kon
 - Karte über den ganzen Bildschirm, Angebote farbig nach Kategorie, zusammengefasst beim Herauszoomen. Sind nur wenige Orte im Bild (ab Zoomstufe 11), stehen Titel und Preis direkt unter dem Punkt; ab Zoomstufe 14 eine kleine Liste mit Bildern.
 - Seitenleiste (auf großen Bildschirmen schwebend über der Karte, Reiter rechts daneben) mit drei Ansichten: alle Angebote im Kartenausschnitt (mit Filtern), alle Angebote eines Anbieters (Klick auf „von …“), Gruppe (Schaltfläche vorbereitet, Gruppen kommen später).
 - Klick auf ein Angebot (in der Liste oder auf der Karte) klappt die Details in der Seitenleiste auf: Anbieter, Menge, Abholzeit, Ort, Beschreibung.
-- Jede anbietende Person hat eine eigene Seite unter `/benutzername` mit Bild, Beschreibung, Verfügbarkeitszeiten, ungefährem Ort und allen Angeboten. Die Angebote liegen darunter, z. B. `/gartenhof/11`. Bearbeiten unter „Mein Profil“.
+- Jede anbietende Person hat eine eigene Seite unter `/benutzername` mit Bild, Beschreibung, Verfügbarkeitszeiten, ungefährem Ort und allen Angeboten. Die Angebote liegen darunter, z. B. `/gartenhof/11`. Bearbeiten über „Meine Seite“ → „Profil bearbeiten“.
 - **Nachrichten:** Auf jeder Angebotsseite gibt es „Anfragen“. Daraus entsteht ein Gespräch pro Angebot und anfragender Person, zu finden unter „Nachrichten“ (mit Zahl der ungelesenen). Vorerst nur innerhalb der Instanz; mit der Föderation werden Nachrichten als Direktnachrichten verschickt, die auch Mastodon versteht.
 - Jedes Angebot hat ein Bild. Bis es den Foto-Upload gibt, erscheint ein Platzhalter in der Farbe der Kategorie.
 - **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.
@@ -84,7 +84,7 @@ src/
     profile.ts           Anbieterprofil lesen, prüfen, speichern
     follows.ts           Anbietern folgen (später ActivityPub "Follow")
     reserved.ts          Benutzernamen, die nicht vergeben werden (z. B. "anmelden")
-    routes.ts            Seiten: Übersicht („Mein Profil“), Anbieterseite, Angebotsseite, Folgen
+    routes.ts            Seiten: Übersicht („Meine Seite“), Anbieterseite, Angebotsseite, Folgen
 
   messages/
     repository.ts        Gespräche und Nachrichten in der Datenbank
@@ -105,7 +105,7 @@ src/
     layout.ts            Gerüst jeder Seite (Kopfzeile, Navigation)
     offers.ts            HTML für Karte, Angebot, Formular, Meine Angebote
     profile.ts           HTML für Anbieterseite und Profilformular
-    dashboard.ts         HTML für die Übersicht („Mein Profil“)
+    dashboard.ts         HTML für die Übersicht („Meine Seite“)
     messages.ts          HTML für Postfach, Gespräch und Anfrage-Formular
 
 migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 006_folgen.sql)

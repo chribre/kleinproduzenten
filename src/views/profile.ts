@@ -1,4 +1,4 @@
-// HTML für Anbieterseiten (/benutzername) und das Formular „Mein Profil“.
+// HTML für Anbieterseiten (/benutzername) und das Formular „Profil bearbeiten“.
 
 import { html } from 'hono/html';
 import { config } from '../config.ts';
@@ -129,7 +129,7 @@ export function profileForm(
 ) {
   const v = (name: string) => values[name] ?? '';
   return html`
-  <h1>Mein Profil</h1>
+  <h1>Profil bearbeiten</h1>
   <p class="hint">Diese Angaben stehen auf deiner Anbieterseite. Name und Standort sind Pflicht, alles andere ist freiwillig.</p>
   ${errorList(errors)}
   <form method="post" action="/profil" class="offer-form" enctype="multipart/form-data">

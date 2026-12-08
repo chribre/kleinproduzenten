@@ -1,4 +1,4 @@
-// HTML für „Mein Profil“ (/uebersicht): die persönliche Übersicht.
+// HTML für „Meine Seite“ (/uebersicht): die persönliche Übersicht.
 //
 // Vier Bereiche:
 //   - Kopf mit Profilbild und Links zur eigenen Anbieterseite und zum Bearbeiten
@@ -36,7 +36,7 @@ export function dashboard(options: {
       ${avatar({ avatar_path: avatarPath, display_name: user.display_name })}
       <div>
         <h1>${user.display_name}</h1>
-        <p><a href="/${user.username}">Meine Anbieterseite ansehen</a> · <a href="/profil">Profil bearbeiten</a></p>
+        <p><a href="/${user.username}">Meine Profilseite anzeigen</a> · <a href="/profil">Profil bearbeiten</a></p>
       </div>
     </header>
 

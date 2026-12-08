@@ -197,7 +197,7 @@ export function offerForm(options: {
     <fieldset>
       <legend>Laufzeit</legend>
       ${isEdit
-        ? html`<p class="hint">Verlängern kannst du unter „Mein Profil“.</p>
+        ? html`<p class="hint">Verlängern kannst du unter „Meine Seite“.</p>
                <input type="hidden" name="duration_days" value="7">`
         : html`<label>Wie lange soll das Angebot gelten?
             <select name="duration_days" id="duration_days">

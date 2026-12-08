@@ -1,6 +1,6 @@
-// Anbieterseiten und „Mein Profil“.
+// Anbieterseiten, „Meine Seite“ und Profil bearbeiten.
 //
-//   GET  /uebersicht          „Mein Profil“: eigene Angebote, Nachrichten, gefolgte Anbieter
+//   GET  /uebersicht          „Meine Seite“: eigene Angebote, Nachrichten, gefolgte Anbieter
 //   GET  /profil              Formular zum Bearbeiten des eigenen Profils
 //   POST /profil              Profil speichern
 //   GET  /benutzername        öffentliche Anbieterseite
@@ -38,7 +38,7 @@ export const userRoutes = new Hono();
 // Gültige Benutzernamen (wie in der Datenbank): 3–30 Zeichen a–z, 0–9, _
 const USERNAME = '[a-z0-9_]{3,30}';
 
-// Übersicht („Mein Profil“)
+// Übersicht („Meine Seite“)
 userRoutes.get('/uebersicht', requireUser, async (c) => {
   const user = c.get('user')!;
   const profile = (await getOwnProfile(user.id))!;
@@ -50,7 +50,7 @@ userRoutes.get('/uebersicht', requireUser, async (c) => {
     followed: await listFollowed(user.id),
     followedOffers: await findOffersOfFollowed(user.id),
   });
-  return c.html(layout({ title: 'Mein Profil', user, body }));
+  return c.html(layout({ title: 'Meine Seite', user, body }));
 });
 
 // Folgen und nicht mehr folgen. Danach zurück zur Anbieterseite.
@@ -91,7 +91,7 @@ async function profileImages(userId: number) {
 userRoutes.get('/profil', requireUser, async (c) => {
   const user = c.get('user')!;
   const body = profileForm(await profileValues(user.id), [], await profileImages(user.id));
-  return c.html(layout({ title: 'Mein Profil', user, head: mapHead, body }));
+  return c.html(layout({ title: 'Profil bearbeiten', user, head: mapHead, body }));
 });
 
 userRoutes.post('/profil', requireUser, async (c) => {
@@ -133,7 +133,7 @@ userRoutes.post('/profil', requireUser, async (c) => {
   if (errors.length > 0 || !result.ok) {
     for (const path of saved) await deleteImage(path);
     const body = profileForm(text, errors, await profileImages(user.id));
-    return c.html(layout({ title: 'Mein Profil', user, head: mapHead, body }), 400);
+    return c.html(layout({ title: 'Profil bearbeiten', user, head: mapHead, body }), 400);
   }
 
   // Alles in Ordnung: Angaben speichern, dann die Bilder

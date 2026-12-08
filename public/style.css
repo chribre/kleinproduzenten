@@ -254,7 +254,7 @@ dl dd { margin: 0; }
 .gallery { display: flex; gap: 0.5rem; overflow-x: auto; margin: 0 0 1.5rem; padding-bottom: 0.25rem; }
 .gallery img { height: 140px; width: auto; max-width: 240px; object-fit: cover; border-radius: 8px; display: block; }
 
-/* Bilder im Formular "Mein Profil" / "Angebot bearbeiten" */
+/* Bilder im Formular "Profil bearbeiten" / "Angebot bearbeiten" */
 .image-choice { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem; }
 .image-choice img { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; }
 .image-choice img.avatar { border-radius: 50%; }
@@ -298,7 +298,7 @@ dl dd { margin: 0; }
 /* Folgen-Knopf: nach dem Folgen hell statt grün */
 button.secondary { background: #fff; color: var(--green); }
 
-/* Übersicht („Mein Profil“) */
+/* Übersicht („Meine Seite“) */
 .dashboard-columns { display: grid; grid-template-columns: 1fr 340px; gap: 2rem; }
 .dashboard h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
 .dashboard-columns aside h2:first-child, .dashboard-columns > div > h2:first-child { margin-top: 0; }
