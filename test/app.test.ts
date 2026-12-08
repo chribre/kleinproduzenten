@@ -29,7 +29,8 @@ const { migrate } = databaseUrl ? await import('../src/migrate.ts') : { migrate:
 before(async () => {
   if (!sql || !migrate) return;
   await migrate();
-  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows RESTART IDENTITY CASCADE`;
+  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows, invites, reports, news RESTART IDENTITY CASCADE`;
+  await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = ''`;
 });
 
 after(async () => {
@@ -334,4 +335,140 @@ test('Anbietern folgen und Übersicht', { skip }, async () => {
   await post('/folgehof/entfolgen', {}, fan);
   const after = await (await app!.request('/uebersicht', { headers: { cookie: fan } })).text();
   assert.doesNotMatch(after, /Honig vom Folgehof/);
+});
+
+// ---------- Meilenstein 2: Zugang und Moderation ----------
+
+// Anmelden und das Sitzungs-Cookie zurückgeben (für schon vorhandene Konten)
+async function login(email: string) {
+  const response = await post('/anmelden', { email, password: 'ein-langes-passwort' });
+  return { status: response.status, cookie: response.headers.get('set-cookie')?.split(';')[0] ?? '' };
+}
+
+// Die Einstellungen direkt in der Datenbank setzen (die Admin-Formulare testen wir unten extra)
+async function setSettings(fields: { mode?: string; rules?: string; blocked?: string }) {
+  await sql!`
+    UPDATE instance_settings SET
+      registration_mode = ${fields.mode ?? 'offen'},
+      house_rules = ${fields.rules ?? ''},
+      blocked_terms = ${fields.blocked ?? ''}
+  `;
+}
+
+const newUser = (username: string, extra: Record<string, string> = {}) => ({
+  display_name: `Test ${username}`,
+  username,
+  email: `${username}@example.org`,
+  password: 'ein-langes-passwort',
+  lat: '53.5',
+  lon: '12.7',
+  place_name: 'Teststadt',
+  ...extra,
+});
+
+test('Adminpanel nur für Admins, Einstellungen erscheinen auf „Über“', { skip }, async () => {
+  const normal = await register('keinadmin');
+  assert.equal((await app!.request('/admin', { headers: { cookie: normal } })).status, 403);
+
+  // gartenhof ist das erste Konto und damit Admin
+  const admin = await login('garten@example.org');
+  assert.equal((await app!.request('/admin', { headers: { cookie: admin.cookie } })).status, 200);
+
+  const saved = await post(
+    '/admin/einstellungen',
+    { registration_mode: 'offen', house_rules: 'Nur Selbstgemachtes.', blocked_terms: '', imprint: 'Verein Beispiel e. V.' },
+    admin.cookie,
+  );
+  assert.equal(saved.status, 302);
+  const about = await (await app!.request('/ueber')).text();
+  assert.match(about, /Nur Selbstgemachtes\./);
+  assert.match(about, /Verein Beispiel e\. V\./);
+
+  // Neuigkeit veröffentlichen
+  await post('/admin/neuigkeiten', { title: 'Saisonstart', body: 'Es geht los!' }, admin.cookie);
+  assert.match(await (await app!.request('/neuigkeiten')).text(), /Saisonstart/);
+  await setSettings({});
+});
+
+test('Hausregeln müssen bei der Registrierung bestätigt werden', { skip }, async () => {
+  await setSettings({ rules: 'Seid nett.' });
+  const without = await post('/registrieren', newUser('regellos'));
+  assert.equal(without.status, 400);
+  assert.match(await without.text(), /Bitte bestätige die Hausregeln/);
+  const withRules = await post('/registrieren', newUser('regeltreu', { accept_rules: 'on' }));
+  assert.equal(withRules.status, 302);
+  await setSettings({});
+});
+
+test('Registrierung auf Antrag: erst nach Freigabe anmelden', { skip }, async () => {
+  await setSettings({ mode: 'antrag' });
+  const applied = await post('/registrieren', newUser('antragsteller', { application_text: 'Ich habe Äpfel.' }));
+  assert.equal(applied.status, 200);
+  assert.equal(applied.headers.get('set-cookie'), null);
+  assert.equal((await login('antragsteller@example.org')).status, 403);
+
+  const admin = await login('garten@example.org');
+  const [user] = await sql!`SELECT id FROM users WHERE username = 'antragsteller'`;
+  await post(`/admin/konten/${user!['id']}/freigeben`, {}, admin.cookie);
+  assert.equal((await login('antragsteller@example.org')).status, 302);
+  await setSettings({});
+});
+
+test('Registrierung nur mit Einladung oder gar nicht', { skip }, async () => {
+  await setSettings({ mode: 'einladung' });
+  assert.equal((await post('/registrieren', newUser('ohnelink'))).status, 403);
+
+  const admin = await login('garten@example.org');
+  await post('/admin/einladungen', {}, admin.cookie);
+  const [invite] = await sql!`SELECT code FROM invites WHERE used_by IS NULL`;
+  const code = String(invite!['code']);
+  assert.equal((await post('/registrieren', newUser('mitlink', { einladung: code }))).status, 302);
+  // Jeder Link gilt nur einmal
+  assert.equal((await post('/registrieren', newUser('zweitermitlink', { einladung: code }))).status, 403);
+
+  await setSettings({ mode: 'geschlossen' });
+  assert.equal((await post('/registrieren', newUser('zuspaet'))).status, 403);
+  await setSettings({});
+});
+
+test('Begriffe auf der Ausschlussliste werden abgelehnt', { skip }, async () => {
+  await setSettings({ blocked: 'Rohmilch\nPilze' });
+  const cookie = await register('milchhof');
+  const response = await post(
+    '/angebote/neu',
+    { title: 'Frische ROHMILCH', category: 'sonstiges', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7' },
+    cookie,
+  );
+  assert.equal(response.status, 400);
+  assert.match(await response.text(), /darf auf dieser Instanz nicht angeboten werden/);
+  await setSettings({});
+});
+
+test('Meldung führt zum Ausblenden, Sperren beendet die Anmeldung', { skip }, async () => {
+  const provider = await register('meldehof');
+  const reporter = await register('melderin');
+  const create = await post(
+    '/angebote/neu',
+    { title: 'Seltsames Angebot', category: 'sonstiges', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7' },
+    provider,
+  );
+  const offerPath = create.headers.get('location')!;
+  const offerId = offerPath.split('/').at(-1)!;
+
+  assert.equal((await post('/melden', { offer_id: offerId, reason: 'Das ist kein Lebensmittel.' }, reporter)).status, 200);
+
+  const admin = await login('garten@example.org');
+  assert.match(await (await app!.request('/admin', { headers: { cookie: admin.cookie } })).text(), /Das ist kein Lebensmittel/);
+  const [report] = await sql!`SELECT id FROM reports WHERE resolved_at IS NULL`;
+  await post(`/admin/meldungen/${report!['id']}/angebot-ausblenden`, {}, admin.cookie);
+
+  // Für andere nicht mehr zu sehen, für die Anbieterin schon (mit Hinweis)
+  assert.equal((await app!.request(offerPath)).status, 404);
+  assert.match(await (await app!.request(offerPath, { headers: { cookie: provider } })).text(), /ausgeblendet/);
+
+  // Konto sperren: die Sitzung endet, die Anbieterseite verschwindet
+  const [user] = await sql!`SELECT id FROM users WHERE username = 'meldehof'`;
+  await post(`/admin/konten/${user!['id']}/sperren`, {}, admin.cookie);
+  assert.equal((await app!.request('/uebersicht', { headers: { cookie: provider } })).status, 302);
+  assert.equal((await app!.request('/meldehof')).status, 404);
 });

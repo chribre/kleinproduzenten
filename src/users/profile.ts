@@ -24,7 +24,7 @@ export async function getProfile(username: string): Promise<Profile | undefined>
     SELECT id, username, display_name, bio, availability, place_name,
            ST_Y(location_public::geometry) AS lat, ST_X(location_public::geometry) AS lon,
            location_is_exact_public, avatar_path
-    FROM users WHERE username = ${username}
+    FROM users WHERE username = ${username} AND status = 'active' -- gesperrte und noch nicht freigegebene Konten sind unsichtbar
   `;
   return rows[0];
 }

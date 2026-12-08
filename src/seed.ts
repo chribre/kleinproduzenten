@@ -297,8 +297,59 @@ await sql`
   SELECT ${kundin!.id}, id FROM users WHERE username IN ('peenehof', 'roebeler_imkerei')
 `;
 
+// ---------- Meilenstein 2: Admin, Hausregeln, Neuigkeiten, Meldung, Antrag ----------
+
+// Admin-Konto zum Ausprobieren des Adminpanels. Anmelden: admin@test.invalid
+const [admin] = await sql<{ id: number }[]>`
+  INSERT INTO users (username, display_name, email, password_hash, is_admin)
+  VALUES ('instanzleitung', 'Instanzleitung', 'admin@test.invalid', ${passwordHash}, true)
+  RETURNING id
+`;
+await updateProfile(admin!.id, {
+  displayName: 'Instanzleitung',
+  bio: 'Testkonto der Instanzleitung.',
+  availability: '',
+  placeName: 'Waren (Müritz)',
+  location: { lat: 53.516, lon: 12.683 },
+  locationIsExactPublic: false,
+});
+
+// Beispiel-Einstellungen, aber nur, wenn noch nichts eingetragen ist
+await sql`
+  UPDATE instance_settings SET
+    house_rules = ${[
+      '1. Angeboten wird nur, was selbst angebaut, gesammelt oder verarbeitet wurde.',
+      '2. Kein Weiterverkauf von Ware aus dem Supermarkt oder Großhandel.',
+      '3. Leicht verderbliche Lebensmittel mit Herkunft und Datum beschreiben.',
+      '4. Freundlich bleiben. Wer eine Abholung nicht schafft, sagt ab.',
+    ].join('\n')},
+    blocked_terms = ${['Rohmilch', 'Hackfleisch', 'Wildpilze'].join('\n')},
+    imprint = ${'BEISPIEL – bitte im Adminpanel durch die echten Angaben ersetzen.\nName der Instanzleitung\nStraße und Hausnummer\nPLZ Ort\nE-Mail-Adresse'}
+  WHERE id = 1 AND house_rules = ''
+`;
+
+await sql`DELETE FROM news WHERE author_id IS NULL`;
+await sql`
+  INSERT INTO news (author_id, title, body) VALUES
+  (${admin!.id}, 'Willkommen auf der Testinstanz', ${'Hier bieten Höfe und Gärten aus der Seenplatte ihre Überschüsse an.\nSchaut euch die Hausregeln unter „Über“ an.'})
+`;
+
+// Eine offene Meldung von Kerstin zu einem Angebot, damit das Adminpanel etwas zeigt
+await sql`
+  INSERT INTO reports (reporter_id, offer_id, reason)
+  VALUES (${kundin!.id}, ${third.offerId}, 'Das Foto passt nicht zum Angebot, bitte einmal prüfen.')
+`;
+
+// Ein offener Antrag (Konto wartet auf Freigabe)
+await sql`
+  INSERT INTO users (username, display_name, email, password_hash, status, application_text)
+  VALUES ('neuer_garten', 'Neuer Garten', 'antrag@test.invalid', ${passwordHash}, 'pending',
+          'Ich habe einen großen Garten in Penzlin und viele Äpfel übrig.')
+`;
+
 console.log(`\nFertig: ${providers.length} Testkonten, ${offerCount} Angebote, 1 Konto ohne Angebote (kundin@test.invalid), 4 Beispiel-Gespräche.`);
 console.log(`Anmelden z. B. mit ${providers[0]!.username}@test.invalid und dem Passwort "${PASSWORD}".`);
+console.log(`Adminpanel: admin@test.invalid (gleiches Passwort), dann „Admin“ im Menü.`);
 console.log('Tipp: In .env MAP_CENTER=53.5,12.95,9 setzen, dann startet die Karte über der Seenplatte.');
 
 await sql.end();

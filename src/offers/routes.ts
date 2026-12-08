@@ -11,6 +11,7 @@ import { findCategory } from './categories.ts';
 import { DURATIONS, parseOfferForm } from './validation.ts';
 import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
 import { getOwnProfile } from '../users/profile.ts';
+import { findBlockedTerm, getSettings } from '../admin/repository.ts';
 import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, imageUrl, offerUrl } from './format.ts';
 import {
   createOffer,
@@ -100,6 +101,13 @@ async function readOfferForm(c: { req: { parseBody: () => Promise<Record<string,
 
   const result = parseOfferForm(text);
   const errors = result.ok ? [] : [...result.errors];
+
+  // Ausschlussliste: Begriffe, die laut Hausregeln nicht angeboten werden dürfen
+  const settings = await getSettings();
+  const blocked = findBlockedTerm(settings.blocked_terms, `${text['title'] ?? ''} ${text['description'] ?? ''}`);
+  if (blocked) {
+    errors.push(`„${blocked}“ darf auf dieser Instanz nicht angeboten werden (siehe Hausregeln unter „Über“).`);
+  }
 
   let newImage: string | null = null;
   const file = filesFrom(raw['image'])[0];

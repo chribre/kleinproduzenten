@@ -33,6 +33,7 @@ export type Offer = {
   ask_before_expiry: boolean;
   status: 'active' | 'taken';
   is_active: boolean;
+  hidden: boolean; // von Admins ausgeblendet
   image_path: string | null;
   created_at: Date;
 };
@@ -48,7 +49,10 @@ export const offerColumns = sql`
   ST_X(offers.location_public::geometry) AS lon,
   offers.location_is_exact_public, offers.place_name, offers.pickup_info,
   offers.starts_at, offers.ends_at, offers.ask_before_expiry, offers.status,
-  (offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()) AS is_active,
+  -- sichtbar: aktiv, im Zeitraum, nicht von Admins ausgeblendet, Konto nicht gesperrt
+  (offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()
+    AND NOT offers.hidden AND users.status = 'active') AS is_active,
+  offers.hidden,
   offers.image_path,
   offers.created_at
 `;
@@ -136,7 +140,7 @@ export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
   return sql<Offer[]>`
     SELECT ${offerColumns}
     FROM offers JOIN users ON users.id = offers.user_id
-    WHERE offers.status = 'active'
+    WHERE offers.status = 'active' AND NOT offers.hidden AND users.status = 'active'
       AND offers.starts_at <= now()
       AND offers.ends_at > now()
       AND offers.location_public && ST_MakeEnvelope(${west}, ${south}, ${east}, ${north}, 4326)::geography
@@ -156,7 +160,7 @@ export async function findActiveOffersOfUsername(username: string): Promise<Offe
     SELECT ${offerColumns}
     FROM offers JOIN users ON users.id = offers.user_id
     WHERE users.username = ${username}
-      AND offers.status = 'active'
+      AND offers.status = 'active' AND NOT offers.hidden AND users.status = 'active'
       AND offers.starts_at <= now()
       AND offers.ends_at > now()
     ORDER BY offers.created_at DESC

@@ -1,0 +1,183 @@
+// Datenbankzugriffe für Zugang und Moderation (Meilenstein 2):
+// Instanz-Einstellungen, Einladungen, Meldungen, Konten und Neuigkeiten.
+
+import { randomBytes } from 'node:crypto';
+import { sql } from '../db.ts';
+
+// ---------- Einstellungen ----------
+
+export const REGISTRATION_MODES = {
+  offen: 'Offen: alle können sich registrieren',
+  antrag: 'Auf Antrag: Admins geben neue Konten frei',
+  einladung: 'Nur mit Einladung: Registrierung nur mit Einladungslink',
+  geschlossen: 'Geschlossen: keine neuen Konten',
+} as const;
+export type RegistrationMode = keyof typeof REGISTRATION_MODES;
+
+export type Settings = {
+  registration_mode: RegistrationMode;
+  house_rules: string;
+  imprint: string;
+  blocked_terms: string;
+};
+
+export async function getSettings(): Promise<Settings> {
+  const [row] = await sql<Settings[]>`
+    SELECT registration_mode, house_rules, imprint, blocked_terms FROM instance_settings WHERE id = 1
+  `;
+  return row!;
+}
+
+export async function updateSettings(settings: Settings): Promise<void> {
+  await sql`
+    UPDATE instance_settings SET
+      registration_mode = ${settings.registration_mode},
+      house_rules = ${settings.house_rules},
+      imprint = ${settings.imprint},
+      blocked_terms = ${settings.blocked_terms}
+    WHERE id = 1
+  `;
+}
+
+// Ausschlussliste: Steht einer der Begriffe in Titel oder Beschreibung?
+// Gibt den ersten gefundenen Begriff zurück, sonst null. Groß/klein egal.
+export function findBlockedTerm(blockedTerms: string, text: string): string | null {
+  const lowerText = text.toLowerCase();
+  for (const line of blockedTerms.split('\n')) {
+    const term = line.trim().toLowerCase();
+    if (term && lowerText.includes(term)) return line.trim();
+  }
+  return null;
+}
+
+// ---------- Einladungen ----------
+
+export async function createInvite(adminId: number): Promise<string> {
+  const code = randomBytes(9).toString('base64url'); // 12 Zeichen, schwer zu erraten
+  await sql`INSERT INTO invites (code, created_by) VALUES (${code}, ${adminId})`;
+  return code;
+}
+
+export async function listOpenInvites() {
+  return sql<{ code: string; created_at: Date }[]>`
+    SELECT code, created_at FROM invites WHERE used_by IS NULL ORDER BY created_at DESC
+  `;
+}
+
+export async function isInviteOpen(code: string): Promise<boolean> {
+  const rows = await sql`SELECT 1 FROM invites WHERE code = ${code} AND used_by IS NULL`;
+  return rows.length > 0;
+}
+
+export async function useInvite(code: string, userId: number): Promise<void> {
+  await sql`UPDATE invites SET used_by = ${userId}, used_at = now() WHERE code = ${code} AND used_by IS NULL`;
+}
+
+export async function deleteInvite(code: string): Promise<void> {
+  await sql`DELETE FROM invites WHERE code = ${code} AND used_by IS NULL`;
+}
+
+// ---------- Meldungen ----------
+
+export async function createReport(report: {
+  reporterId: number;
+  offerId: number | null;
+  userId: number | null;
+  reason: string;
+}): Promise<void> {
+  await sql`
+    INSERT INTO reports (reporter_id, offer_id, user_id, reason)
+    VALUES (${report.reporterId}, ${report.offerId}, ${report.userId}, ${report.reason})
+  `;
+}
+
+export type OpenReport = {
+  id: number;
+  reason: string;
+  created_at: Date;
+  reporter_name: string | null;
+  offer_id: number | null;
+  offer_title: string | null;
+  offer_hidden: boolean | null;
+  // das betroffene Konto: das gemeldete Konto oder der Anbieter des gemeldeten Angebots
+  account_id: number;
+  account_username: string;
+  account_name: string;
+  account_status: string;
+};
+
+export async function listOpenReports(): Promise<OpenReport[]> {
+  return sql<OpenReport[]>`
+    SELECT r.id, r.reason, r.created_at,
+           reporter.display_name AS reporter_name,
+           o.id AS offer_id, o.title AS offer_title, o.hidden AS offer_hidden,
+           account.id AS account_id, account.username AS account_username,
+           account.display_name AS account_name, account.status AS account_status
+    FROM reports r
+    LEFT JOIN users reporter ON reporter.id = r.reporter_id
+    LEFT JOIN offers o ON o.id = r.offer_id
+    JOIN users account ON account.id = COALESCE(r.user_id, o.user_id)
+    WHERE r.resolved_at IS NULL
+    ORDER BY r.created_at
+  `;
+}
+
+export async function resolveReport(reportId: number): Promise<void> {
+  await sql`UPDATE reports SET resolved_at = now() WHERE id = ${reportId}`;
+}
+
+export async function setOfferHidden(offerId: number, hidden: boolean): Promise<void> {
+  await sql`UPDATE offers SET hidden = ${hidden} WHERE id = ${offerId}`;
+}
+
+// ---------- Konten ----------
+
+export type Account = {
+  id: number;
+  username: string;
+  display_name: string;
+  email: string;
+  status: 'active' | 'pending' | 'blocked';
+  is_admin: boolean;
+  application_text: string;
+  created_at: Date;
+};
+
+export async function listAccounts(): Promise<Account[]> {
+  return sql<Account[]>`
+    SELECT id, username, display_name, email, status, is_admin, application_text, created_at
+    FROM users ORDER BY status = 'pending' DESC, created_at DESC
+  `;
+}
+
+// Konto freigeben, sperren oder entsperren. Admins können nicht gesperrt werden
+// (sonst könnte sich die letzte Admin-Person aussperren).
+export async function setAccountStatus(userId: number, status: 'active' | 'blocked'): Promise<void> {
+  await sql`UPDATE users SET status = ${status} WHERE id = ${userId} AND NOT is_admin`;
+  if (status === 'blocked') await sql`DELETE FROM sessions WHERE user_id = ${userId}`;
+}
+
+// Antrag ablehnen: das Konto wird gelöscht
+export async function rejectApplication(userId: number): Promise<void> {
+  await sql`DELETE FROM users WHERE id = ${userId} AND status = 'pending'`;
+}
+
+// ---------- Neuigkeiten ----------
+
+export type News = { id: number; title: string; body: string; created_at: Date; author_name: string | null };
+
+export async function listNews(): Promise<News[]> {
+  return sql<News[]>`
+    SELECT news.id, news.title, news.body, news.created_at, users.display_name AS author_name
+    FROM news LEFT JOIN users ON users.id = news.author_id
+    ORDER BY news.created_at DESC
+  `;
+}
+
+export async function createNews(authorId: number, title: string, body: string): Promise<void> {
+  await sql`INSERT INTO news (author_id, title, body) VALUES (${authorId}, ${title}, ${body})`;
+}
+
+export async function deleteNews(newsId: number): Promise<void> {
+  await sql`DELETE FROM news WHERE id = ${newsId}`;
+}

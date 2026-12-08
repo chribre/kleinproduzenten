@@ -6,6 +6,7 @@ import { MAX_GALLERY_IMAGES, type GalleryImage, type Profile } from '../users/pr
 import type { CurrentUser } from '../auth/sessions.ts';
 import { uploadUrl } from '../uploads.ts';
 import { requestForm } from './messages.ts';
+import { reportForm } from './report.ts';
 import type { Offer } from '../offers/repository.ts';
 import { categoryColor, formatPrice, formatQuantity, formatRemaining, imageUrl, offerUrl } from '../offers/format.ts';
 import { errorList } from './layout.ts';

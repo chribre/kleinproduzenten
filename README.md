@@ -2,7 +2,7 @@
 
 Kartenbasierte Kleinanzeigen für Lebensmittel: Ernteüberschüsse, Eingemachtes, Eier, Brot und mehr. Gemeinden und Gruppen betreiben ihre eigene Instanz. Später verbinden sich die Instanzen über ActivityPub, wie bei Mastodon.
 
-Stand: **Meilenstein 1 (Grundgerüst)**. Eine einzelne Instanz funktioniert: Konto anlegen, Angebote einstellen, auf der Karte finden, verlängern, als vergeben markieren. Föderation kommt in Meilenstein 3.
+Stand: **Meilenstein 2 (Zugang und Moderation)**. Eine einzelne Instanz funktioniert: Konto anlegen, Angebote einstellen, auf der Karte finden, Nachrichten, Folgen, dazu Adminpanel mit Hausregeln, Registrierungsmodus, Meldungen und Neuigkeiten. Föderation kommt in Meilenstein 3.
 
 ## Was es schon kann
 
@@ -14,17 +14,22 @@ Stand: **Meilenstein 1 (Grundgerüst)**. Eine einzelne Instanz funktioniert: Kon
 - Klick auf ein Angebot (in der Liste oder auf der Karte) klappt die Details in der Seitenleiste auf: Anbieter, Menge, Abholzeit, Ort, Beschreibung.
 - Jede anbietende Person hat eine eigene Seite unter `/benutzername` mit Bild, Beschreibung, Verfügbarkeitszeiten, ungefährem Ort und allen Angeboten. Die Angebote liegen darunter, z. B. `/gartenhof/11`. Bearbeiten über „Meine Seite“ → „Profil bearbeiten“.
 - **Nachrichten:** Auf jeder Angebotsseite gibt es „Anfragen“. Daraus entsteht ein Gespräch pro Angebot und anfragender Person, zu finden unter „Nachrichten“ (mit Zahl der ungelesenen). Vorerst nur innerhalb der Instanz; mit der Föderation werden Nachrichten als Direktnachrichten verschickt, die auch Mastodon versteht.
-- Jedes Angebot hat ein Bild. Bis es den Foto-Upload gibt, erscheint ein Platzhalter in der Farbe der Kategorie.
+- Angebote, Profile und Galerien können Fotos haben. Ohne Foto erscheint ein Platzhalter in der Farbe der Kategorie.
 - **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.
 - „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen.
+- **Adminpanel** unter `/admin` (nur für Admins, Link „Admin“ im Menü), alles auf einer Seite:
+  - Registrierungsmodus: offen, auf Antrag (Admins geben frei), nur mit Einladungslink, geschlossen.
+  - Hausregeln (stehen auf „Über“ und müssen bei der Registrierung bestätigt werden), Ausschlussliste (Begriffe, die in Angeboten nicht vorkommen dürfen) und Impressum (steht auf „Über“).
+  - Meldungen: Angemeldete können Angebote und Konten melden. Admins blenden Angebote aus oder sperren Konten.
+  - Konten freigeben, ablehnen, sperren, entsperren.
+  - Neuigkeiten schreiben (erscheinen unter „Neuigkeiten“).
 
 ## Noch nicht drin
 
 | Kommt in | Was |
 | --- | --- |
-| Meilenstein 2 | Registrierungsmodi (offen, auf Antrag, Einladung), Hausregeln und gesperrte Kategorien, Melden und Sperren, E-Mail bei neuen Nachrichten |
 | Meilenstein 3 | Föderation mit anderen Instanzen und Mastodon |
-| Später | Foto-Upload, Gruppen unterhalb der Instanz, E-Mail-Benachrichtigungen, Ortsdaten nach 30 Tagen automatisch löschen |
+| Später | Gruppen unterhalb der Instanz, E-Mail-Benachrichtigungen, Ortsdaten nach 30 Tagen automatisch löschen |
 
 ## Ausprobieren auf dem eigenen Rechner
 
@@ -41,7 +46,7 @@ Für einen echten Server: In `.env` `DOMAIN` und `PUBLIC_URL` auf deine Domain s
 
 ## Testdaten
 
-Für Tests gibt es ein Skript, das 10 Anbietende in der Mecklenburgischen Seenplatte mit zusammen gut 30 Angeboten anlegt (alle Kategorien, vor allem Obst und Gemüse):
+Für Tests gibt es ein Skript, das 10 Anbietende in der Mecklenburgischen Seenplatte mit zusammen etwa 50 Angeboten anlegt (alle Kategorien, vor allem Obst und Gemüse), dazu Beispiel-Hausregeln, eine Neuigkeit, eine Meldung und einen offenen Antrag. Passwort aller Testkonten: `testpasswort123`, Adminpanel mit `admin@test.invalid`.
 
 ```sh
 docker compose exec app npx tsx src/seed.ts     # mit Docker
@@ -99,7 +104,11 @@ src/
     routes.ts            Seiten und Karten-Schnittstelle für Angebote
 
   site/
-    routes.ts            Feste Seiten: Neuigkeiten, Über (vorerst Platzhalter)
+    routes.ts            Feste Seiten: Neuigkeiten, Über (mit Hausregeln und Impressum)
+
+  admin/
+    repository.ts        Einstellungen, Einladungen, Meldungen, Konten, Neuigkeiten in der Datenbank
+    routes.ts            Adminpanel (/admin) und „Melden“ (/melden)
 
   views/
     layout.ts            Gerüst jeder Seite (Kopfzeile, Navigation)
@@ -107,8 +116,10 @@ src/
     profile.ts           HTML für Anbieterseite und Profilformular
     dashboard.ts         HTML für die Übersicht („Meine Seite“)
     messages.ts          HTML für Postfach, Gespräch und Anfrage-Formular
+    admin.ts             HTML für das Adminpanel
+    report.ts            Eingeklapptes Formular „… melden“
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 006_folgen.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 007_zugang_moderation.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
                          (beispiele/ enthält die Galeriebilder der Testdaten)
 data/uploads/            Hochgeladene Bilder (wird angelegt, nicht im Git; bei Docker als Volume)

@@ -17,6 +17,7 @@ import {
 } from '../offers/format.ts';
 import { errorList } from './layout.ts';
 import { requestForm } from './messages.ts';
+import { reportForm } from './report.ts';
 import { uploadUrl } from '../uploads.ts';
 
 // Kartenbibliothek MapLibre: wird von unserem eigenen Server ausgeliefert,
@@ -86,6 +87,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
     <h1>${offer.title}</h1>
     <p class="price">${formatPrice(offer)}${quantity ? html` · ${quantity}` : ''}</p>
     <p class="remaining ${offer.is_active ? '' : 'inactive'}">${formatRemaining(offer)} (bis ${formatDate(offer.ends_at)})</p>
+    ${offer.hidden ? html`<p class="notice">Dieses Angebot wurde von den Admins ausgeblendet und ist für andere nicht sichtbar.</p>` : ''}
 
     ${offer.description ? html`<div class="description">${offer.description}</div>` : ''}
 
@@ -109,6 +111,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
       : isLoggedIn
         ? requestForm(`/angebote/${offer.id}/anfragen`)
         : html`<p><a class="button" href="/anmelden">Zum Anfragen anmelden</a></p>`}
+    ${isLoggedIn && !isOwner ? reportForm({ name: 'offer_id', value: String(offer.id) }, 'Angebot') : ''}
   </article>
   <script src="/static/offer-map.js"></script>`;
 }

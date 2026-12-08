@@ -65,6 +65,7 @@ export async function loadUser(c: Context, next: Next): Promise<void> {
       FROM sessions
       JOIN users ON users.id = sessions.user_id
       WHERE sessions.token = ${token} AND sessions.expires_at > now()
+        AND users.status = 'active' -- gesperrte Konten sind sofort abgemeldet
     `;
     if (rows[0]) {
       user = { ...rows[0], unread: await countUnread(rows[0].id) };
@@ -80,5 +81,13 @@ export async function requireUser(c: Context, next: Next): Promise<Response | vo
   if (!c.get('user')) {
     return c.redirect('/anmelden');
   }
+  await next();
+}
+
+// Middleware für das Adminpanel: nur für Admins
+export async function requireAdmin(c: Context, next: Next): Promise<Response | void> {
+  const user = c.get('user');
+  if (!user) return c.redirect('/anmelden');
+  if (!user.is_admin) return c.text('Nur für Admins.', 403);
   await next();
 }
