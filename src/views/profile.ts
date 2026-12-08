@@ -61,7 +61,7 @@ export function profilePage(options: {
         <h2>Angebote (${offers.length})</h2>
         ${offers.length === 0
           ? html`<p class="meta">Gerade keine aktiven Angebote.</p>`
-          : html`<div class="profile-offers">${offers.map(offerTile)}</div>`}
+          : html`<div class="profile-offers">${offers.map((offer) => offerTile(offer))}</div>`}
         <p><a href="/?anbieter=${profile.username}">Alle Angebote auf der Karte zeigen</a></p>
       </div>
 

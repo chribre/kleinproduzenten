@@ -46,6 +46,6 @@ export async function findOffersOfFollowed(userId: number): Promise<Offer[]> {
     JOIN follows ON follows.followee_id = offers.user_id AND follows.follower_id = ${userId}
     WHERE offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()
     ORDER BY offers.created_at DESC
-    LIMIT 50
+    LIMIT 500
   `;
 }

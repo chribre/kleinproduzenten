@@ -17,6 +17,8 @@ import { inboxList } from './messages.ts';
 import { avatar, offerTile } from './profile.ts';
 
 export const LATEST_MESSAGES = 3;
+// So viele Angebote pro gefolgtem Anbieter; der Rest steht auf der Anbieterseite
+const OFFERS_PER_PROVIDER = 4;
 
 export function dashboard(options: {
   user: CurrentUser;
@@ -58,13 +60,7 @@ export function dashboard(options: {
     <h2>Von Anbietern, denen du folgst</h2>
     ${followed.length === 0
       ? html`<p class="meta">Du folgst noch niemandem. Auf jeder Anbieterseite gibt es dafür den Knopf „Folgen“.</p>`
-      : html`
-        <p class="followed">${followed.map(
-          (p) => html`<a href="/${p.username}">${avatar(p)} ${p.display_name}</a>`,
-        )}</p>
-        ${followedOffers.length === 0
-          ? html`<p class="meta">Gerade keine aktiven Angebote.</p>`
-          : html`<div class="profile-offers">${followedOffers.map(offerTile)}</div>`}`}
+      : followed.map((provider) => followedGroup(provider, followedOffers))}
   </section>`;
 }
 
@@ -92,5 +88,22 @@ function ownActions(offer: Offer) {
     <form method="post" action="/angebote/${offer.id}/loeschen" onsubmit="return confirm('Angebot wirklich löschen?')">
       <button type="submit" class="link danger">Löschen</button>
     </form>
+  </div>`;
+}
+
+// Ein gefolgter Anbieter: Name mit Profilbild, darunter seine Angebote.
+// Hat er mehr als OFFERS_PER_PROVIDER, führt ein Link zu allen.
+function followedGroup(provider: FollowedProvider, allOffers: Offer[]) {
+  const offers = allOffers.filter((offer) => offer.username === provider.username);
+  const shown = offers.slice(0, OFFERS_PER_PROVIDER);
+  return html`
+  <div class="followed-group">
+    <h3><a href="/${provider.username}">${avatar(provider)} ${provider.display_name}</a></h3>
+    ${offers.length === 0
+      ? html`<p class="meta">Gerade keine aktiven Angebote.</p>`
+      : html`<div class="profile-offers">${shown.map((offer) => offerTile(offer))}</div>`}
+    ${offers.length > shown.length
+      ? html`<p><a href="/${provider.username}">Alle ${offers.length} Angebote ansehen →</a></p>`
+      : ''}
   </div>`;
 }
