@@ -45,8 +45,14 @@ a { color: var(--green); }
   }
   .topbar.open .menu { display: flex; }
   .topbar nav { flex-direction: column; align-items: stretch; gap: 0; }
+  /* Im Menü sehen alle Einträge gleich aus: schlichter Text, eine Zeile pro Eintrag */
   .topbar nav > a, .topbar nav > form { padding: 0.75rem 1rem; border-top: 1px solid #eee; }
-  .topbar nav > a.button { margin: 0.6rem 1rem; text-align: center; }
+  .topbar .menu a, .topbar .menu button.link {
+    color: var(--text); text-decoration: none; background: none; border: none; border-radius: 0;
+    font: inherit; text-align: left;
+  }
+  .topbar .menu a { border-top: 1px solid #eee; }
+  .topbar .menu a.button { margin: 0; padding: 0.75rem 1rem; }
 }
 
 .button, button {
@@ -100,6 +106,12 @@ form.search input.search-input {
   align-self: stretch; /* auf dem Handy die ganze Breite, seitlich wischbar */
 }
 .chips::-webkit-scrollbar { display: none; }
+/* Rechts sanft ausblenden: zeigt, dass es weitere Chips gibt und man wischen kann */
+.chips {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  padding-right: 40px;
+}
 form .chip, .chip {
   display: inline-flex; flex-shrink: 0; align-items: center; margin: 0; cursor: pointer;
   padding: 0.3rem 0.8rem; border-radius: 999px; background: #fff; white-space: nowrap;
