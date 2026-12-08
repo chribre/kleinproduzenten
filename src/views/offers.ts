@@ -90,6 +90,8 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
         ${offer.location_is_exact_public ? '' : html`<br><small>Ungefährer Ort. Die genaue Adresse gibt es nach Absprache.</small>`}
       </dd>
       ${offer.pickup_info ? html`<dt>Abholzeiten</dt><dd>${offer.pickup_info}</dd>` : ''}
+      <dt>Alle Angebote von</dt>
+      <dd><a href="/${offer.username}">${offer.display_name}</a></dd>
     </dl>
 
     <div id="map" class="map small" ${mapAttributes()}
