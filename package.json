@@ -1,0 +1,29 @@
+{
+  "name": "kleinproduzenten",
+  "version": "0.1.0",
+  "description": "Kartenbasierte Kleinanzeigen für Lebensmittel, selbst hostbar und föderiert",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "migrate": "tsx src/migrate.ts",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^5.0.0",
+    "maplibre-gl": "^5.24.1",
+    "postgres": "^4.2.0",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

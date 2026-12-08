@@ -1,0 +1,51 @@
+// Werte eines Angebots lesbar machen, z. B. "2,50 € pro kg" oder "noch 3 Tage".
+
+import type { Offer } from './repository.ts';
+import { findCategory } from './categories.ts';
+
+const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
+const date = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+
+export function formatPrice(offer: Offer): string {
+  if (offer.price_type === 'free') return 'Zu verschenken';
+
+  const perUnit = offer.price_per_unit && offer.unit ? ` pro ${offer.unit}` : '';
+  const amount = offer.price_cents !== null ? euro.format(offer.price_cents / 100) + perUnit : '';
+
+  if (offer.price_type === 'fixed') return amount;
+  return amount ? `${amount} VB` : 'Preis VB';
+}
+
+export function formatQuantity(offer: Offer): string {
+  if (offer.quantity === null) return '';
+  return `${number.format(Number(offer.quantity))} ${offer.unit ?? ''}`.trim();
+}
+
+export function categoryLabel(key: string): string {
+  return findCategory(key)?.label ?? key;
+}
+
+export function formatDate(value: Date): string {
+  return date.format(value);
+}
+
+// "noch 3 Tage", "noch heute", "abgelaufen"
+export function formatRemaining(offer: Offer, now: Date = new Date()): string {
+  if (offer.status === 'taken') return 'vergeben';
+  const ms = offer.ends_at.getTime() - now.getTime();
+  if (ms <= 0) return 'abgelaufen';
+  const hours = ms / (60 * 60 * 1000);
+  if (hours < 12) return 'läuft heute ab';
+  // Aufrunden: Ein Angebot mit 30 Tagen Laufzeit zeigt "noch 30 Tage", nicht 29
+  const days = Math.ceil(hours / 24);
+  if (days === 1) return 'noch 1 Tag';
+  return `noch ${days} Tage`;
+}
+
+// Für "Meine Angebote": Soll gefragt werden, ob verlängert wird?
+// Ja, wenn gewünscht und das Ende in weniger als 24 Stunden ist (oder schon vorbei).
+export function needsExtensionPrompt(offer: Offer, now: Date = new Date()): boolean {
+  if (!offer.ask_before_expiry || offer.status === 'taken') return false;
+  return offer.ends_at.getTime() - now.getTime() < 24 * 60 * 60 * 1000;
+}

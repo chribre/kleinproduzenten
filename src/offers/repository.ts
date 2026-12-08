@@ -1,0 +1,171 @@
+// Datenbankzugriffe für Angebote.
+//
+// Hier steht jede SQL-Abfrage, die Angebote liest oder schreibt. Die Seiten
+// (routes.ts) rufen nur diese Funktionen auf und enthalten selbst kein SQL.
+
+import { sql } from '../db.ts';
+import { coarsen } from './location.ts';
+import type { OfferInput } from './validation.ts';
+
+// Ein Angebot, wie es die Seiten anzeigen. Der genaue Ort ist absichtlich
+// NICHT dabei, außer die Anbietenden haben ihn freigegeben.
+export type Offer = {
+  id: number;
+  user_id: number;
+  username: string;
+  display_name: string;
+  title: string;
+  description: string;
+  category: string;
+  quantity: string | null;
+  unit: string | null;
+  price_type: 'vb' | 'fixed' | 'free';
+  price_cents: number | null;
+  price_per_unit: boolean;
+  lat: number;
+  lon: number;
+  location_is_exact_public: boolean;
+  place_name: string;
+  pickup_info: string;
+  starts_at: Date;
+  ends_at: Date;
+  ask_before_expiry: boolean;
+  status: 'active' | 'taken';
+  is_active: boolean;
+  created_at: Date;
+};
+
+// Diese Spaltenliste brauchen mehrere Abfragen, deshalb steht sie einmal hier.
+// ST_Y und ST_X holen Breite und Länge aus dem gespeicherten Punkt.
+const offerColumns = sql`
+  offers.id, offers.user_id, users.username, users.display_name,
+  offers.title, offers.description, offers.category,
+  offers.quantity, offers.unit,
+  offers.price_type, offers.price_cents, offers.price_per_unit,
+  ST_Y(offers.location_public::geometry) AS lat,
+  ST_X(offers.location_public::geometry) AS lon,
+  offers.location_is_exact_public, offers.place_name, offers.pickup_info,
+  offers.starts_at, offers.ends_at, offers.ask_before_expiry, offers.status,
+  (offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()) AS is_active,
+  offers.created_at
+`;
+
+// Welcher Punkt öffentlich gezeigt wird: der genaue (nur wenn freigegeben) oder der vergröberte.
+function publicPoint(input: OfferInput) {
+  return input.locationIsExactPublic ? input.location : coarsen(input.location);
+}
+
+// PostGIS erwartet Punkte als "POINT(Länge Breite)", Länge zuerst.
+function toWkt(point: { lat: number; lon: number }): string {
+  return `SRID=4326;POINT(${point.lon} ${point.lat})`;
+}
+
+export async function createOffer(userId: number, input: OfferInput): Promise<number> {
+  const rows = await sql<{ id: number }[]>`
+    INSERT INTO offers (
+      user_id, title, description, category, quantity, unit,
+      price_type, price_cents, price_per_unit,
+      location_exact, location_public, location_is_exact_public, place_name, pickup_info,
+      ends_at, ask_before_expiry
+    ) VALUES (
+      ${userId}, ${input.title}, ${input.description}, ${input.category}, ${input.quantity}, ${input.unit},
+      ${input.priceType}, ${input.priceCents}, ${input.pricePerUnit},
+      ${toWkt(input.location)}, ${toWkt(publicPoint(input))}, ${input.locationIsExactPublic},
+      ${input.placeName}, ${input.pickupInfo},
+      now() + make_interval(days => ${input.durationDays}), ${input.askBeforeExpiry}
+    )
+    RETURNING id
+  `;
+  return rows[0]!.id;
+}
+
+// Beim Bearbeiten bleibt die Laufzeit unverändert; dafür gibt es extendOffer().
+export async function updateOffer(offerId: number, userId: number, input: OfferInput): Promise<void> {
+  await sql`
+    UPDATE offers SET
+      title = ${input.title}, description = ${input.description}, category = ${input.category},
+      quantity = ${input.quantity}, unit = ${input.unit},
+      price_type = ${input.priceType}, price_cents = ${input.priceCents}, price_per_unit = ${input.pricePerUnit},
+      location_exact = ${toWkt(input.location)}, location_public = ${toWkt(publicPoint(input))},
+      location_is_exact_public = ${input.locationIsExactPublic},
+      place_name = ${input.placeName}, pickup_info = ${input.pickupInfo},
+      ask_before_expiry = ${input.askBeforeExpiry},
+      updated_at = now()
+    WHERE id = ${offerId} AND user_id = ${userId}
+  `;
+}
+
+export async function getOffer(offerId: number): Promise<Offer | undefined> {
+  const rows = await sql<Offer[]>`
+    SELECT ${offerColumns}
+    FROM offers JOIN users ON users.id = offers.user_id
+    WHERE offers.id = ${offerId}
+  `;
+  return rows[0];
+}
+
+// Den genauen Ort bekommen nur die Anbietenden selbst zu sehen (z. B. beim Bearbeiten).
+export async function getExactLocation(offerId: number, userId: number) {
+  const rows = await sql<{ lat: number; lon: number }[]>`
+    SELECT ST_Y(location_exact::geometry) AS lat, ST_X(location_exact::geometry) AS lon
+    FROM offers WHERE id = ${offerId} AND user_id = ${userId}
+  `;
+  return rows[0];
+}
+
+export type MapFilter = {
+  // Kartenausschnitt: west, süd, ost, nord (in Grad)
+  bbox: [number, number, number, number];
+  category?: string;
+  freeOnly?: boolean;
+};
+
+// Alle aktiven Angebote im sichtbaren Kartenausschnitt.
+export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
+  const [west, south, east, north] = filter.bbox;
+  return sql<Offer[]>`
+    SELECT ${offerColumns}
+    FROM offers JOIN users ON users.id = offers.user_id
+    WHERE offers.status = 'active'
+      AND offers.starts_at <= now()
+      AND offers.ends_at > now()
+      AND offers.location_public && ST_MakeEnvelope(${west}, ${south}, ${east}, ${north}, 4326)::geography
+      ${filter.category ? sql`AND offers.category = ${filter.category}` : sql``}
+      ${filter.freeOnly ? sql`AND offers.price_type = 'free'` : sql``}
+    ORDER BY offers.created_at DESC
+    LIMIT 500
+  `;
+}
+
+// Alle Angebote eines Kontos, auch abgelaufene und vergebene.
+export async function findOffersOfUser(userId: number): Promise<Offer[]> {
+  return sql<Offer[]>`
+    SELECT ${offerColumns}
+    FROM offers JOIN users ON users.id = offers.user_id
+    WHERE offers.user_id = ${userId}
+    ORDER BY offers.ends_at DESC
+  `;
+}
+
+// Verlängern: ab jetzt (oder ab dem alten Ende, falls das noch in der Zukunft liegt).
+// Ein vergebenes Angebot wird dabei wieder aktiv.
+export async function extendOffer(offerId: number, userId: number, days: number): Promise<void> {
+  await sql`
+    UPDATE offers SET
+      ends_at = GREATEST(ends_at, now()) + make_interval(days => ${days}),
+      status = 'active',
+      updated_at = now()
+    WHERE id = ${offerId} AND user_id = ${userId}
+  `;
+}
+
+export async function markTaken(offerId: number, userId: number): Promise<void> {
+  await sql`
+    UPDATE offers SET status = 'taken', updated_at = now()
+    WHERE id = ${offerId} AND user_id = ${userId}
+  `;
+}
+
+export async function deleteOffer(offerId: number, userId: number): Promise<void> {
+  await sql`DELETE FROM offers WHERE id = ${offerId} AND user_id = ${userId}`;
+}

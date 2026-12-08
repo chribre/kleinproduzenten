@@ -1,0 +1,94 @@
+# Kleinproduzenten
+
+Kartenbasierte Kleinanzeigen für Lebensmittel: Ernteüberschüsse, Eingemachtes, Eier, Brot und mehr. Gemeinden und Gruppen betreiben ihre eigene Instanz. Später verbinden sich die Instanzen über ActivityPub, wie bei Mastodon.
+
+Stand: **Meilenstein 1 (Grundgerüst)**. Eine einzelne Instanz funktioniert: Konto anlegen, Angebote einstellen, auf der Karte finden, verlängern, als vergeben markieren. Föderation kommt in Meilenstein 3.
+
+## Was es schon kann
+
+- Konto anlegen, anmelden, abmelden. Das erste Konto wird Admin.
+- Angebote mit Titel, Kategorie, Beschreibung, Menge, Preis (VB, fest oder zu verschenken), Abholort und Abholzeiten.
+- Laufzeit beim Erstellen wählen (Vorschlag passend zur Kategorie). Auf Wunsch erscheint kurz vor Ablauf die Frage, ob verlängert werden soll.
+- Karte mit allen aktiven Angeboten, farbig nach Kategorie, zusammengefasst beim Herauszoomen, mit Liste daneben und Filtern.
+- **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.
+- „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen.
+
+## Noch nicht drin
+
+| Kommt in | Was |
+| --- | --- |
+| Meilenstein 2 | Registrierungsmodi (offen, auf Antrag, Einladung), Hausregeln und gesperrte Kategorien, Melden und Sperren, Nachrichten an Anbietende |
+| Meilenstein 3 | Föderation mit anderen Instanzen und Mastodon |
+| Später | Fotos, E-Mail-Benachrichtigungen, Ortsdaten nach 30 Tagen automatisch löschen |
+
+## Ausprobieren auf dem eigenen Rechner
+
+Du brauchst [Docker](https://docs.docker.com/get-docker/).
+
+```sh
+cp .env.example .env        # Einstellungen anlegen, dann .env öffnen und anpassen
+docker compose up -d        # App, Datenbank und Webserver starten
+```
+
+Danach läuft die Instanz unter https://localhost (der Browser warnt beim ersten Mal vor dem Zertifikat, das ist lokal normal).
+
+Für einen echten Server: In `.env` `DOMAIN` und `PUBLIC_URL` auf deine Domain setzen (z. B. `ernte.dorf-a.de` und `https://ernte.dorf-a.de`) und ein eigenes `POSTGRES_PASSWORD` wählen. Caddy holt das HTTPS-Zertifikat automatisch. Ein kleiner Server mit 2 GB RAM reicht für 50 bis 100 Nutzende.
+
+## Entwickeln ohne Docker
+
+Du brauchst Node.js 22 und PostgreSQL mit PostGIS.
+
+```sh
+npm install
+cp .env.example .env        # DATABASE_URL auf deine Datenbank setzen
+npm run dev                 # startet den Server, bei Änderungen automatisch neu
+npm test                    # Tests (Ablauftest nur mit TEST_DATABASE_URL, siehe test/app.test.ts)
+npm run typecheck           # prüft die Typen
+```
+
+## Wie der Code aufgebaut ist
+
+Jede Datei hat eine Aufgabe und erklärt oben in einem Kommentar, was sie tut. Ein guter Lesepfad:
+
+```
+src/
+  server.ts              Startpunkt: Migrationen ausführen, Server starten
+  app.ts                 Setzt alles zusammen: Sicherheit, Dateien, Seiten
+  config.ts              Einstellungen aus .env
+  db.ts                  Verbindung zur Datenbank
+  migrate.ts             Führt die SQL-Dateien in migrations/ aus
+
+  auth/
+    passwords.ts         Passwörter sicher speichern (Hash) und prüfen
+    sessions.ts          Wer ist angemeldet? (Cookie + Tabelle sessions)
+    routes.ts            Seiten: Registrieren, Anmelden, Abmelden
+
+  offers/
+    categories.ts        Liste der Kategorien mit Farbe und üblicher Laufzeit
+    location.ts          Ort vergröbern (Datenschutz)
+    validation.ts        Formular prüfen und Fehlermeldungen sammeln
+    repository.ts        Alle Datenbankabfragen für Angebote
+    format.ts            Preis, Menge, Restlaufzeit lesbar machen
+    routes.ts            Seiten und Karten-Schnittstelle für Angebote
+
+  views/
+    layout.ts            Gerüst jeder Seite (Kopfzeile, Navigation)
+    offers.ts            HTML für Karte, Angebot, Formular, Meine Angebote
+
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql)
+public/                  CSS und die drei kleinen Karten-Skripte für den Browser
+test/                    Automatische Tests
+```
+
+**Was passiert, wenn jemand ein Angebot einstellt?**
+
+1. Der Browser schickt das Formular an `POST /angebote/neu` (`src/offers/routes.ts`).
+2. `parseOfferForm` in `validation.ts` prüft alle Felder. Bei Fehlern wird das Formular mit Hinweisen erneut gezeigt.
+3. `createOffer` in `repository.ts` speichert das Angebot. Dabei berechnet `coarsen` in `location.ts` den ungefähren Ort.
+4. Die Karte auf der Startseite (`public/map.js`) fragt `GET /api/angebote` nach allen Angeboten im sichtbaren Ausschnitt und bekommt nur die ungefähren Orte.
+
+**Technik:** TypeScript, [Hono](https://hono.dev) als Webserver, PostgreSQL mit PostGIS, SQL direkt mit der Bibliothek [postgres](https://github.com/porsager/postgres), Karte mit [MapLibre](https://maplibre.org) und Kacheln von [OpenFreeMap](https://openfreemap.org). Die HTML-Seiten entstehen auf dem Server; im Browser laufen nur die Karten-Skripte. Das ist einfacher zu verstehen als eine eigene Frontend-App und reicht für den Anfang.
+
+## Lizenz
+
+AGPL-3.0-or-later. Wer eine geänderte Version als Dienst betreibt, muss den Quellcode zugänglich machen.

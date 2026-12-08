@@ -1,0 +1,67 @@
+// Grundgerüst jeder HTML-Seite: Kopfzeile, Navigation, Inhalt.
+//
+// Wir bauen HTML mit dem html`…`-Helfer von Hono. Alles, was in ${…} steht,
+// wird automatisch "escaped": Gibt jemand <script> als Titel ein, erscheint
+// es als Text und wird nicht ausgeführt. Nur raw(…) setzt Text ungeprüft ein,
+// das nutzen wir ausschließlich für eigene, feste Inhalte.
+
+import { html } from 'hono/html';
+import type { HtmlEscapedString } from 'hono/utils/html';
+import { config } from '../config.ts';
+import type { CurrentUser } from '../auth/sessions.ts';
+
+type Content = HtmlEscapedString | Promise<HtmlEscapedString>;
+
+export function layout(options: {
+  title: string;
+  user: CurrentUser | null;
+  body: Content;
+  head?: Content;
+}) {
+  const { title, user, body, head } = options;
+
+  return html`<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title} · ${config.instanceName}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  ${head ?? ''}
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">${config.instanceName}</a>
+    <nav>
+      ${user
+        ? html`
+          <a href="/angebote/neu" class="button">Angebot einstellen</a>
+          <a href="/meine-angebote">Meine Angebote</a>
+          <form method="post" action="/abmelden" class="inline">
+            <button type="submit" class="link">Abmelden (${user.display_name})</button>
+          </form>`
+        : html`
+          <a href="/anmelden">Anmelden</a>
+          <a href="/registrieren" class="button">Mitmachen</a>`}
+    </nav>
+  </header>
+  <main>
+    ${body}
+  </main>
+</body>
+</html>`;
+}
+
+// Fehlerliste über einem Formular
+export function errorList(errors: string[]) {
+  if (errors.length === 0) return '';
+  return html`<div class="errors" role="alert">
+    <p>Bitte korrigieren:</p>
+    <ul>${errors.map((error) => html`<li>${error}</li>`)}</ul>
+  </div>`;
+}
+
+export function notFound() {
+  return html`<h1>Nicht gefunden</h1>
+    <p>Dieses Angebot gibt es nicht (mehr). <a href="/">Zur Karte</a></p>`;
+}

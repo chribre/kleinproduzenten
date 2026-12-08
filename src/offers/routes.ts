@@ -1,0 +1,203 @@
+// Seiten und Schnittstellen für Angebote.
+//
+// Jede Route verbindet eine Adresse (z. B. GET /angebote/5) mit einer Funktion,
+// die die Antwort baut. GET = Seite anzeigen, POST = Formular abschicken.
+
+import { Hono } from 'hono';
+import { requireUser } from '../auth/sessions.ts';
+import { layout, notFound } from '../views/layout.ts';
+import { mapHead, mapPage, myOffers, offerDetail, offerForm, type OfferFormValues } from '../views/offers.ts';
+import { findCategory } from './categories.ts';
+import { DURATIONS, parseOfferForm } from './validation.ts';
+import { formatPrice, formatQuantity, categoryLabel, formatRemaining } from './format.ts';
+import {
+  createOffer,
+  deleteOffer,
+  extendOffer,
+  findOffersOfUser,
+  findOffersOnMap,
+  getExactLocation,
+  getOffer,
+  markTaken,
+  updateOffer,
+} from './repository.ts';
+
+export const offerRoutes = new Hono();
+
+// Startseite mit Karte
+offerRoutes.get('/', (c) => {
+  return c.html(layout({ title: 'Karte', user: c.get('user'), head: mapHead, body: mapPage() }));
+});
+
+// Schnittstelle für die Karte: liefert Angebote im Ausschnitt als GeoJSON
+// (ein Standardformat für Punkte auf Karten, das MapLibre direkt versteht).
+// Beispiel: /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst&free=1
+offerRoutes.get('/api/angebote', async (c) => {
+  const bbox = (c.req.query('bbox') ?? '').split(',').map(Number);
+  if (bbox.length !== 4 || bbox.some((n) => !Number.isFinite(n))) {
+    return c.json({ error: 'bbox fehlt oder ist ungültig' }, 400);
+  }
+
+  const category = c.req.query('category');
+  const offers = await findOffersOnMap({
+    bbox: bbox as [number, number, number, number],
+    category: category && findCategory(category) ? category : undefined,
+    freeOnly: c.req.query('free') === '1',
+  });
+
+  return c.json({
+    type: 'FeatureCollection',
+    features: offers.map((offer) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [offer.lon, offer.lat] },
+      properties: {
+        id: offer.id,
+        title: offer.title,
+        category: offer.category,
+        categoryLabel: categoryLabel(offer.category),
+        color: findCategory(offer.category)?.color ?? '#607d8b',
+        price: formatPrice(offer),
+        quantity: formatQuantity(offer),
+        remaining: formatRemaining(offer),
+        placeName: offer.place_name,
+        exact: offer.location_is_exact_public,
+      },
+    })),
+  });
+});
+
+// Formular: neues Angebot
+offerRoutes.get('/angebote/neu', requireUser, (c) => {
+  const values: OfferFormValues = { price_type: 'vb', duration_days: '7', ask_before_expiry: 'on', unit: 'kg' };
+  return c.html(
+    layout({
+      title: 'Angebot einstellen',
+      user: c.get('user'),
+      head: mapHead,
+      body: offerForm({ action: '/angebote/neu', values, errors: [], isEdit: false }),
+    }),
+  );
+});
+
+offerRoutes.post('/angebote/neu', requireUser, async (c) => {
+  const form = (await c.req.parseBody()) as Record<string, string>;
+  const result = parseOfferForm(form);
+
+  if (!result.ok) {
+    // Formular mit den eingegebenen Werten und den Fehlern erneut zeigen
+    return c.html(
+      layout({
+        title: 'Angebot einstellen',
+        user: c.get('user'),
+        head: mapHead,
+        body: offerForm({ action: '/angebote/neu', values: form, errors: result.errors, isEdit: false }),
+      }),
+      400,
+    );
+  }
+
+  const id = await createOffer(c.get('user')!.id, result.value);
+  return c.redirect(`/angebote/${id}`);
+});
+
+// Detailseite eines Angebots
+offerRoutes.get('/angebote/:id{[0-9]+}', async (c) => {
+  const offer = await getOffer(Number(c.req.param('id')));
+  const user = c.get('user');
+  const isOwner = user?.id === offer?.user_id;
+
+  // Abgelaufene oder vergebene Angebote sehen nur die Anbietenden selbst.
+  if (!offer || (!offer.is_active && !isOwner)) {
+    return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
+  }
+
+  return c.html(layout({ title: offer.title, user, head: mapHead, body: offerDetail(offer, isOwner) }));
+});
+
+// Formular: Angebot bearbeiten
+offerRoutes.get('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
+  const user = c.get('user')!;
+  const offer = await getOffer(Number(c.req.param('id')));
+  const exact = offer && (await getExactLocation(offer.id, user.id));
+  if (!offer || !exact) {
+    return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
+  }
+
+  // Gespeicherte Werte in Formularfelder umwandeln
+  const values: OfferFormValues = {
+    title: offer.title,
+    description: offer.description,
+    category: offer.category,
+    quantity: offer.quantity ? String(Number(offer.quantity)).replace('.', ',') : '',
+    unit: offer.unit ?? '',
+    price_type: offer.price_type,
+    price: offer.price_cents !== null ? (offer.price_cents / 100).toFixed(2).replace('.', ',') : '',
+    price_per_unit: offer.price_per_unit ? 'on' : '',
+    lat: String(exact.lat),
+    lon: String(exact.lon),
+    place_name: offer.place_name,
+    exact_public: offer.location_is_exact_public ? 'on' : '',
+    pickup_info: offer.pickup_info,
+    ask_before_expiry: offer.ask_before_expiry ? 'on' : '',
+  };
+
+  return c.html(
+    layout({
+      title: 'Angebot bearbeiten',
+      user,
+      head: mapHead,
+      body: offerForm({ action: `/angebote/${offer.id}/bearbeiten`, values, errors: [], isEdit: true }),
+    }),
+  );
+});
+
+offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
+  const user = c.get('user')!;
+  const offerId = Number(c.req.param('id'));
+  const form = (await c.req.parseBody()) as Record<string, string>;
+  const result = parseOfferForm(form);
+
+  if (!result.ok) {
+    return c.html(
+      layout({
+        title: 'Angebot bearbeiten',
+        user,
+        head: mapHead,
+        body: offerForm({ action: `/angebote/${offerId}/bearbeiten`, values: form, errors: result.errors, isEdit: true }),
+      }),
+      400,
+    );
+  }
+
+  // updateOffer ändert nur Angebote, die diesem Konto gehören (siehe WHERE in repository.ts)
+  await updateOffer(offerId, user.id, result.value);
+  return c.redirect(`/angebote/${offerId}`);
+});
+
+// Meine Angebote
+offerRoutes.get('/meine-angebote', requireUser, async (c) => {
+  const user = c.get('user')!;
+  const offers = await findOffersOfUser(user.id);
+  return c.html(layout({ title: 'Meine Angebote', user, body: myOffers(offers) }));
+});
+
+// Verlängern, als vergeben markieren, löschen.
+// Alle drei prüfen in der Datenbank, dass das Angebot dem angemeldeten Konto gehört.
+offerRoutes.post('/angebote/:id{[0-9]+}/verlaengern', requireUser, async (c) => {
+  const form = (await c.req.parseBody()) as Record<string, string>;
+  const days = Number(form['days']);
+  if (DURATIONS.includes(days)) {
+    await extendOffer(Number(c.req.param('id')), c.get('user')!.id, days);
+  }
+  return c.redirect('/meine-angebote');
+});
+
+offerRoutes.post('/angebote/:id{[0-9]+}/vergeben', requireUser, async (c) => {
+  await markTaken(Number(c.req.param('id')), c.get('user')!.id);
+  return c.redirect('/meine-angebote');
+});
+
+offerRoutes.post('/angebote/:id{[0-9]+}/loeschen', requireUser, async (c) => {
+  await deleteOffer(Number(c.req.param('id')), c.get('user')!.id);
+  return c.redirect('/meine-angebote');
+});
