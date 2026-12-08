@@ -154,20 +154,6 @@ filterForm.elements.q.addEventListener('input', () => {
   searchTimer = setTimeout(filtersChanged, 350);
 });
 
-// Kategorie-Chips sind Optionsfelder (nur eine Kategorie gleichzeitig).
-// Ein zweiter Klick auf die gewählte Kategorie hebt die Auswahl wieder auf.
-for (const radio of filterForm.querySelectorAll('input[name=category]')) {
-  radio.addEventListener('click', () => {
-    if (radio.dataset.wasChecked === 'yes') {
-      radio.checked = false;
-      filtersChanged();
-    }
-    for (const other of filterForm.querySelectorAll('input[name=category]')) {
-      other.dataset.wasChecked = other.checked ? 'yes' : 'no';
-    }
-  });
-}
-
 function filtersChanged() {
   if (state.mode === 'provider') switchToArea();
   else loadOffers();

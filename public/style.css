@@ -106,12 +106,6 @@ form.search input.search-input {
   align-self: stretch; /* auf dem Handy die ganze Breite, seitlich wischbar */
 }
 .chips::-webkit-scrollbar { display: none; }
-/* Rechts sanft ausblenden: zeigt, dass es weitere Chips gibt und man wischen kann */
-.chips {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-  padding-right: 40px;
-}
 form .chip, .chip {
   display: inline-flex; flex-shrink: 0; align-items: center; margin: 0; cursor: pointer;
   padding: 0.3rem 0.8rem; border-radius: 999px; background: #fff; white-space: nowrap;
@@ -119,6 +113,9 @@ form .chip, .chip {
 }
 .chip input { position: absolute; opacity: 0; pointer-events: none; } /* Häkchen unsichtbar, der Chip färbt sich */
 .chip:has(input:checked) { background: var(--green); color: #fff; }
+/* Kategorie-Auswahl sieht aus wie ein Chip; grün, sobald eine Kategorie gewählt ist */
+form select.chip { width: auto; field-sizing: content; /* so breit wie die gewählte Kategorie */ display: inline-flex; margin: 0; border: none; font: inherit; font-size: 0.9rem; appearance: none; -webkit-appearance: none; }
+form select.chip:not(:has(option[value=""]:checked)) { background: var(--green); color: #fff; }
 .chip:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
 
 /* Ergebnisliste */

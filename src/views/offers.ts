@@ -34,7 +34,7 @@ function mapAttributes() {
 // Startseite: Karte über den ganzen Bildschirm.
 //
 // Darüber schweben (wie bei Google Maps):
-//   - das Suchfeld mit Filter-Chips (Kategorien, „Zu verschenken“)
+//   - das Suchfeld mit Filtern („Zu verschenken“ und eine Auswahlliste für die Kategorie)
 //   - die Ergebnisliste: auf großen Bildschirmen links als Seitenleiste,
 //     auf dem Handy unten als Blatt, das man hochziehen kann ("Bottom Sheet")
 // Die Liste füllt public/map.js mit Inhalt.
@@ -45,9 +45,10 @@ export function mapPage() {
       <input type="search" name="q" class="search-input" placeholder="Angebote suchen, z. B. Äpfel" aria-label="Angebote suchen" maxlength="100">
       <div class="chips" aria-label="Filter">
         <label class="chip"><input type="checkbox" name="free"> Zu verschenken</label>
-        ${categories.map(
-          (c) => html`<label class="chip"><input type="radio" name="category" value="${c.key}"> ${c.label}</label>`,
-        )}
+        <select name="category" class="chip" aria-label="Kategorie">
+          <option value="">Kategorie ▾</option>
+          ${categories.map((c) => html`<option value="${c.key}">${c.label}</option>`)}
+        </select>
       </div>
     </form>
     <aside class="side-panel" id="panel" data-sheet="peek">
