@@ -72,6 +72,9 @@ offerRoutes.get('/api/angebote', async (c) => {
         quantity: formatQuantity(offer),
         remaining: formatRemaining(offer),
         placeName: offer.place_name,
+        pickupInfo: offer.pickup_info,
+        // Kurzfassung für die Seitenleiste; der volle Text steht auf der Angebotsseite
+        description: offer.description.length > 280 ? offer.description.slice(0, 277) + '…' : offer.description,
         exact: offer.location_is_exact_public,
         username: offer.username,
         displayName: offer.display_name,

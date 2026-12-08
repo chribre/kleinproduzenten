@@ -27,6 +27,7 @@ const state = {
   provider: null, // { username, displayName } im Modus provider
   features: [], // zuletzt geladene Angebote
   detailMarkers: [], // Ort-Markierungen mit Liste (nur nah dran)
+  selectedId: null, // ausgewähltes Angebot (in der Seitenleiste aufgeklappt)
   fitted: false, // wurde die Karte schon auf die Angebote des Anbieters ausgerichtet?
 };
 
@@ -47,6 +48,16 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), 'top-right');
+
+// Auf großen Bildschirmen schwebt die Seitenleiste links über der Karte.
+// Mit diesem Innenabstand rechnet die Karte beim Zentrieren und Einpassen den
+// verdeckten Teil heraus, sonst landen Angebote hinter der Seitenleiste.
+const floatingPanel = window.matchMedia('(min-width: 761px)');
+function updateMapPadding() {
+  map.setPadding({ left: floatingPanel.matches ? 400 : 0, top: 0, right: 0, bottom: 0 });
+}
+updateMapPadding();
+floatingPanel.addEventListener('change', updateMapPadding);
 
 map.on('load', () => {
   map.addSource('offers', {
@@ -273,6 +284,11 @@ function placeMarker(features, detailed) {
     const offer = feature.properties;
     const link = element('a', 'place-item');
     link.href = `/angebote/${offer.id}`;
+    // Klick zeigt die Details in der Seitenleiste, statt die Seite zu wechseln
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      selectOffer(offer.id);
+    });
     if (detailed) {
       const thumb = element('img', 'thumb');
       thumb.src = offer.image;
@@ -316,11 +332,22 @@ function renderList() {
   for (const feature of state.features) {
     listElement.append(offerCard(feature));
   }
+
+  // Das ausgewählte Angebot in den sichtbaren Bereich der Liste holen
+  const selected = listElement.querySelector('.offer-card.selected');
+  if (selected) selected.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// Angebot auswählen (oder wieder zuklappen, wenn es schon ausgewählt ist)
+function selectOffer(id) {
+  state.selectedId = state.selectedId === id ? null : id;
+  renderList();
 }
 
 function offerCard(feature) {
   const offer = feature.properties;
-  const card = element('article', 'offer-card');
+  const isSelected = offer.id === state.selectedId;
+  const card = element('article', isSelected ? 'offer-card selected' : 'offer-card');
 
   const image = element('img', 'card-image');
   image.src = offer.image;
@@ -329,30 +356,70 @@ function offerCard(feature) {
   markPlaceholder(image, offer.image);
 
   const body = element('div', 'card-body');
-  const title = element('a', 'card-title', offer.title);
-  title.href = `/angebote/${offer.id}`;
+  // Der Titel ist ein Knopf: Klick klappt die Details auf oder zu
+  const title = element('button', 'card-title', offer.title);
+  title.type = 'button';
+  title.setAttribute('aria-expanded', String(isSelected));
+  title.addEventListener('click', () => selectOffer(offer.id));
   body.append(title);
   body.append(element('span', 'meta', [offer.categoryLabel, offer.quantity].filter(Boolean).join(' · ')));
   body.append(element('span', 'price', offer.price));
   body.append(element('span', 'meta', [offer.placeName, offer.remaining].filter(Boolean).join(' · ')));
 
-  // "von …": zeigt alle Angebote dieses Anbieters
-  if (state.mode !== 'provider') {
-    const provider = element('button', 'link provider', `von ${offer.displayName}`);
-    provider.type = 'button';
-    provider.addEventListener('click', () =>
-      switchToProvider({ username: offer.username, displayName: offer.displayName }),
-    );
-    body.append(provider);
+  if (isSelected) {
+    body.append(offerDetails(feature));
+  } else if (state.mode !== 'provider') {
+    body.append(providerButton(offer, `von ${offer.displayName}`));
   }
 
-  // Klick auf das Bild: Karte zum Angebot bewegen
-  image.addEventListener('click', () => {
-    map.easeTo({ center: feature.geometry.coordinates, zoom: Math.max(map.getZoom(), DETAIL_ZOOM + 1) });
-  });
+  // Klick auf das Bild: auswählen
+  image.addEventListener('click', () => selectOffer(offer.id));
 
   card.append(image, body);
   return card;
+}
+
+// Aufgeklappte Details: Anbieter, Beschreibung, Abholzeit, Links
+function offerDetails(feature) {
+  const offer = feature.properties;
+  const details = element('div', 'card-details');
+
+  const facts = element('dl');
+  addFact(facts, 'Anbieter', offer.displayName);
+  addFact(facts, 'Menge', offer.quantity);
+  addFact(facts, 'Abholung', offer.pickupInfo);
+  addFact(facts, 'Ort', offer.exact ? `${offer.placeName} (genauer Ort)` : `${offer.placeName || 'ohne Angabe'} (ungefähr)`);
+  details.append(facts);
+
+  if (offer.description) details.append(element('p', 'description', offer.description));
+
+  const actions = element('div', 'card-actions');
+  const page = element('a', 'button small', 'Zum Angebot');
+  page.href = `/angebote/${offer.id}`;
+  const show = element('button', 'link', 'Auf der Karte zeigen');
+  show.type = 'button';
+  show.addEventListener('click', () => {
+    map.easeTo({ center: feature.geometry.coordinates, zoom: Math.max(map.getZoom(), DETAIL_ZOOM) });
+  });
+  actions.append(page, show);
+  if (state.mode !== 'provider') actions.append(providerButton(offer, 'Alle von diesem Anbieter'));
+  details.append(actions);
+  return details;
+}
+
+function addFact(list, label, value) {
+  if (!value) return;
+  list.append(element('dt', '', label), element('dd', '', value));
+}
+
+// Knopf, der alle Angebote dieses Anbieters zeigt
+function providerButton(offer, text) {
+  const button = element('button', 'link provider', text);
+  button.type = 'button';
+  button.addEventListener('click', () =>
+    switchToProvider({ username: offer.username, displayName: offer.displayName }),
+  );
+  return button;
 }
 
 // Das Platzhalterbild ganz zeigen (nicht beschneiden), echte Fotos füllen das Feld.
