@@ -492,7 +492,7 @@ function offerDetails(feature) {
   if (offer.description) details.append(element('p', 'description', offer.description));
 
   const actions = element('div', 'card-actions');
-  const page = element('a', 'button small', 'Zum Angebot');
+  const page = element('a', 'button small', 'Weitere Details');
   page.href = `/${offer.username}/${offer.id}`;
   const show = element('button', 'link', 'Auf der Karte zeigen');
   show.type = 'button';
