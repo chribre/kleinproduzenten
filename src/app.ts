@@ -13,6 +13,7 @@ import { config } from './config.ts';
 import { loadUser } from './auth/sessions.ts';
 import { authRoutes } from './auth/routes.ts';
 import { offerRoutes } from './offers/routes.ts';
+import { userRoutes } from './users/routes.ts';
 import { layout, notFound } from './views/layout.ts';
 
 export const app = new Hono();
@@ -32,6 +33,8 @@ app.use(loadUser);
 
 app.route('/', authRoutes);
 app.route('/', offerRoutes);
+// Als letztes: /benutzername passt auf fast jede Adresse (siehe users/routes.ts)
+app.route('/', userRoutes);
 
 app.notFound((c) => c.html(layout({ title: 'Nicht gefunden', user: c.get('user') ?? null, body: notFound() }), 404));
 

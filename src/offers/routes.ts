@@ -1,15 +1,15 @@
 // Seiten und Schnittstellen für Angebote.
 //
-// Jede Route verbindet eine Adresse (z. B. GET /angebote/5) mit einer Funktion,
+// Jede Route verbindet eine Adresse (z. B. GET /angebote/neu) mit einer Funktion,
 // die die Antwort baut. GET = Seite anzeigen, POST = Formular abschicken.
 
 import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
-import { mapHead, mapPage, myOffers, offerDetail, offerForm, type OfferFormValues } from '../views/offers.ts';
+import { mapHead, mapPage, myOffers, offerForm, type OfferFormValues } from '../views/offers.ts';
 import { findCategory } from './categories.ts';
 import { DURATIONS, parseOfferForm } from './validation.ts';
-import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, imageUrl } from './format.ts';
+import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, imageUrl, offerUrl } from './format.ts';
 import {
   createOffer,
   deleteOffer,
@@ -114,21 +114,14 @@ offerRoutes.post('/angebote/neu', requireUser, async (c) => {
   }
 
   const id = await createOffer(c.get('user')!.id, result.value);
-  return c.redirect(`/angebote/${id}`);
+  return c.redirect(offerUrl({ username: c.get('user')!.username, id }));
 });
 
-// Detailseite eines Angebots
+// Alte Adresse /angebote/11 leitet auf die neue Adresse /benutzername/11 weiter
 offerRoutes.get('/angebote/:id{[0-9]+}', async (c) => {
   const offer = await getOffer(Number(c.req.param('id')));
-  const user = c.get('user');
-  const isOwner = user?.id === offer?.user_id;
-
-  // Abgelaufene oder vergebene Angebote sehen nur die Anbietenden selbst.
-  if (!offer || (!offer.is_active && !isOwner)) {
-    return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
-  }
-
-  return c.html(layout({ title: offer.title, user, head: mapHead, body: offerDetail(offer, isOwner) }));
+  if (!offer) return c.html(layout({ title: 'Nicht gefunden', user: c.get('user'), body: notFound() }), 404);
+  return c.redirect(offerUrl(offer), 301);
 });
 
 // Formular: Angebot bearbeiten
@@ -188,7 +181,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
 
   // updateOffer ändert nur Angebote, die diesem Konto gehören (siehe WHERE in repository.ts)
   await updateOffer(offerId, user.id, result.value);
-  return c.redirect(`/angebote/${offerId}`);
+  return c.redirect(offerUrl({ username: user.username, id: offerId }));
 });
 
 // Meine Angebote

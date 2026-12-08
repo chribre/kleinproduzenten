@@ -160,3 +160,31 @@ dl dd { margin: 0; }
 .my-offers .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 0.5rem; }
 .my-offers .actions select { width: auto; display: inline-block; margin: 0 0.25rem 0 0; }
 .prompt { background: #fff8e1; border-radius: 6px; padding: 0.4rem 0.6rem; margin: 0.5rem 0 0; }
+
+/* Anbieterseite */
+.profile-head { display: flex; gap: 1rem; align-items: center; margin: 0.5rem 0 1rem; }
+.profile-head h1 { margin: 0; }
+.profile-head p { margin: 0.1rem 0; }
+.avatar { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.avatar.initial {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--green); color: #fff; font-size: 2.4rem; font-weight: 700;
+}
+.profile-columns { display: grid; grid-template-columns: 1fr 320px; gap: 2rem; }
+.profile-columns h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+.profile-columns aside h2 { margin-top: 0; }
+.profile-offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.75rem; }
+.offer-tile {
+  display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px;
+  overflow: hidden; text-decoration: none; color: var(--text);
+}
+.offer-tile img { width: 100%; height: 110px; object-fit: cover; }
+.offer-tile strong, .offer-tile span { padding: 0 0.6rem; }
+.offer-tile strong { padding-top: 0.4rem; }
+.offer-tile .meta { padding-bottom: 0.5rem; }
+.offer-tile:hover { border-color: var(--green); }
+@media (max-width: 760px) {
+  .profile-columns { grid-template-columns: 1fr; }
+}
+.offer-tile img.placeholder { object-fit: contain; }
+.offer-tile .price { font-weight: 600; font-size: 0.95rem; }

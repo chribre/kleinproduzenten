@@ -14,6 +14,7 @@ import {
   formatRemaining,
   imageUrl,
   needsExtensionPrompt,
+  offerUrl,
 } from '../offers/format.ts';
 import { errorList } from './layout.ts';
 
@@ -74,7 +75,7 @@ export function offerDetail(offer: Offer, isOwner: boolean) {
       </dd>
       ${offer.pickup_info ? html`<dt>Abholzeiten</dt><dd>${offer.pickup_info}</dd>` : ''}
       <dt>Angeboten von</dt>
-      <dd><a href="/?anbieter=${offer.username}">${offer.display_name}</a> (alle Angebote auf der Karte)</dd>
+      <dd><a href="/${offer.username}">${offer.display_name}</a></dd>
     </dl>
 
     <div id="map" class="map small" ${mapAttributes()}
@@ -190,7 +191,7 @@ export function myOffers(offers: Offer[]) {
     ${offers.map(
       (offer) => html`
       <li class="${offer.is_active ? '' : 'inactive'}">
-        <a href="/angebote/${offer.id}"><strong>${offer.title}</strong></a>
+        <a href="${offerUrl(offer)}"><strong>${offer.title}</strong></a>
         <span>${formatRemaining(offer)}</span>
         ${needsExtensionPrompt(offer)
           ? html`<p class="prompt">Dein Angebot läuft bald ab. Möchtest du es verlängern?</p>`

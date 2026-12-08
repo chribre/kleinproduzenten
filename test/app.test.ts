@@ -81,7 +81,7 @@ test('vom Konto bis zum Angebot auf der Karte', { skip }, async () => {
   );
   assert.equal(create.status, 302);
   const offerPath = create.headers.get('location')!;
-  assert.match(offerPath, /^\/angebote\/\d+$/);
+  assert.match(offerPath, /^\/gartenhof\/\d+$/);
 
   // 3. Auf der Karte finden – nur mit dem vergröberten Punkt
   const map = await app!.request('/api/angebote?bbox=12.3,51.3,12.5,51.4');
@@ -99,10 +99,30 @@ test('vom Konto bis zum Angebot auf der Karte', { skip }, async () => {
   assert.ok(page.includes('Zucchini aus dem Garten'));
   assert.ok(!page.includes('51.34123'));
 
-  // 5. Als vergeben markieren: verschwindet von der Karte
-  await post(`${offerPath}/vergeben`, {}, cookie);
+  // 5. Anbieterseite zeigt das Angebot; die alte Adresse leitet weiter
+  const profile = await (await app!.request('/gartenhof')).text();
+  assert.ok(profile.includes('Gartenhof Test'));
+  assert.ok(profile.includes('Zucchini aus dem Garten'));
+  const offerId = offerPath.split('/').at(-1);
+  const old = await app!.request(`/angebote/${offerId}`);
+  assert.equal(old.status, 301);
+  assert.equal(old.headers.get('location'), offerPath);
+
+  // 6. Als vergeben markieren: verschwindet von der Karte
+  await post(`/angebote/${offerId}/vergeben`, {}, cookie);
   const after = (await (await app!.request('/api/angebote?bbox=12.3,51.3,12.5,51.4')).json()) as { features: unknown[] };
   assert.equal(after.features.length, 0);
+});
+
+test('reservierte Benutzernamen werden abgelehnt', { skip }, async () => {
+  const response = await post('/registrieren', {
+    display_name: 'Test',
+    username: 'anmelden',
+    email: 'reserviert@example.org',
+    password: 'ein-langes-passwort',
+  });
+  assert.equal(response.status, 400);
+  assert.match(await response.text(), /reserviert/);
 });
 
 test('Formulare von fremden Seiten werden abgelehnt (CSRF-Schutz)', { skip }, async () => {

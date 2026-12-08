@@ -39,6 +39,7 @@ export function layout(options: {
         ? html`
           <a href="/angebote/neu" class="button">Angebot einstellen</a>
           <a href="/meine-angebote">Meine Angebote</a>
+          <a href="/${user.username}">Mein Profil</a>
           <form method="post" action="/abmelden" class="inline">
             <button type="submit" class="link">Abmelden (${user.display_name})</button>
           </form>`

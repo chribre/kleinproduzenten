@@ -9,6 +9,7 @@ import { sql } from '../db.ts';
 import { errorList, layout } from '../views/layout.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
 import { endSession, startSession } from './sessions.ts';
+import { RESERVED_USERNAMES } from '../users/reserved.ts';
 
 export const authRoutes = new Hono();
 
@@ -49,6 +50,7 @@ authRoutes.post('/registrieren', async (c) => {
   const errors: string[] = [];
   if (displayName.length < 2 || displayName.length > 60) errors.push('Bitte einen Namen mit 2 bis 60 Zeichen angeben.');
   if (!/^[a-z0-9_]{3,30}$/.test(username)) errors.push('Der Benutzername darf nur Kleinbuchstaben, Ziffern und _ enthalten (3–30 Zeichen).');
+  if (RESERVED_USERNAMES.has(username)) errors.push('Dieser Benutzername ist für die Seite reserviert. Bitte einen anderen wählen.');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push('Bitte eine gültige E-Mail-Adresse angeben.');
   if (password.length < 10) errors.push('Das Passwort muss mindestens 10 Zeichen lang sein.');
 

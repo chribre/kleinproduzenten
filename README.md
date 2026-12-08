@@ -12,6 +12,7 @@ Stand: **Meilenstein 1 (Grundgerüst)**. Eine einzelne Instanz funktioniert: Kon
 - Karte über den ganzen Bildschirm, Angebote farbig nach Kategorie, zusammengefasst beim Herauszoomen. Sind nur wenige Orte im Bild (ab Zoomstufe 11), stehen Titel und Preis direkt unter dem Punkt; ab Zoomstufe 14 eine kleine Liste mit Bildern.
 - Seitenleiste (auf großen Bildschirmen schwebend über der Karte, Reiter rechts daneben) mit drei Ansichten: alle Angebote im Kartenausschnitt (mit Filtern), alle Angebote eines Anbieters (Klick auf „von …“), Gruppe (Schaltfläche vorbereitet, Gruppen kommen später).
 - Klick auf ein Angebot (in der Liste oder auf der Karte) klappt die Details in der Seitenleiste auf: Anbieter, Menge, Abholzeit, Ort, Beschreibung.
+- Jede anbietende Person hat eine eigene Seite unter `/benutzername` mit Bild, Beschreibung, Verfügbarkeitszeiten, ungefährem Ort und allen Angeboten. Die Angebote liegen darunter, z. B. `/gartenhof/11`. Bearbeiten unter „Mein Profil“.
 - Jedes Angebot hat ein Bild. Bis es den Foto-Upload gibt, erscheint ein Platzhalter in der Farbe der Kategorie.
 - **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.
 - „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen.
@@ -77,6 +78,11 @@ src/
     sessions.ts          Wer ist angemeldet? (Cookie + Tabelle sessions)
     routes.ts            Seiten: Registrieren, Anmelden, Abmelden
 
+  users/
+    profile.ts           Anbieterprofil lesen, prüfen, speichern
+    reserved.ts          Benutzernamen, die nicht vergeben werden (z. B. "anmelden")
+    routes.ts            Seiten: Anbieterseite, Angebotsseite, Mein Profil
+
   offers/
     categories.ts        Liste der Kategorien mit Farbe und üblicher Laufzeit
     location.ts          Ort vergröbern (Datenschutz)
@@ -88,8 +94,9 @@ src/
   views/
     layout.ts            Gerüst jeder Seite (Kopfzeile, Navigation)
     offers.ts            HTML für Karte, Angebot, Formular, Meine Angebote
+    profile.ts           HTML für Anbieterseite und Profilformular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql, 002_bilder.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 003_anbieterprofil.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
                          (map.js ist die Startseite mit Seitenleiste)
 test/                    Automatische Tests

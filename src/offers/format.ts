@@ -59,3 +59,8 @@ export function imageUrl(offer: Offer): string {
 export function categoryColor(key: string): string {
   return findCategory(key)?.color ?? '#607d8b';
 }
+
+// Adresse der Angebotsseite: /benutzername/nummer (z. B. /gartenhof/11)
+export function offerUrl(offer: { username: string; id: number }): string {
+  return `/${offer.username}/${offer.id}`;
+}

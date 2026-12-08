@@ -15,6 +15,7 @@ import { sql } from './db.ts';
 import { migrate } from './migrate.ts';
 import { hashPassword } from './auth/passwords.ts';
 import { createOffer } from './offers/repository.ts';
+import { updateProfile } from './users/profile.ts';
 import type { OfferInput } from './offers/validation.ts';
 
 const PASSWORD = 'testpasswort123';
@@ -158,6 +159,14 @@ const removed = await sql`DELETE FROM users WHERE email LIKE '%@test.invalid'`;
 if (removed.count > 0) console.log(`${removed.count} alte Testkonten gelöscht.`);
 
 const passwordHash = await hashPassword(PASSWORD);
+
+const bios = [
+  'Wir bewirtschaften einen großen Garten am Ortsrand und geben ab, was wir selbst nicht schaffen.',
+  'Kleiner Nebenerwerb mit alten Obstsorten. Alles unbehandelt.',
+  'Hobbygärtner mit zu viel Ernte. Meldet euch gern!',
+  'Familienbetrieb, Direktvermarktung ab Hof.',
+];
+const availabilities = ['Sa 9–12 Uhr', 'Mo–Fr ab 17 Uhr, Sa vormittags', 'Nach Absprache', 'Hofladen: Do–Sa 10–18 Uhr'];
 let offerCount = 0;
 
 for (const provider of providers) {
@@ -166,6 +175,16 @@ for (const provider of providers) {
     VALUES (${provider.username}, ${provider.name}, ${provider.username + '@test.invalid'}, ${passwordHash})
     RETURNING id
   `;
+
+  // Profil: Beschreibung, Zeiten und Ort (Ortsmitte)
+  await updateProfile(user!.id, {
+    displayName: provider.name,
+    bio: pick(bios),
+    availability: pick(availabilities),
+    placeName: provider.town,
+    location: { lat: provider.lat, lon: provider.lon },
+    locationIsExactPublic: /Hof|Imkerei/.test(provider.name),
+  });
 
   const count = wholeBetween(1, 7);
   for (let i = 0; i < count; i++) {

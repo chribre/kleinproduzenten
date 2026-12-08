@@ -283,7 +283,7 @@ function placeMarker(features, detailed) {
   for (const feature of features.slice(0, shown)) {
     const offer = feature.properties;
     const link = element('a', 'place-item');
-    link.href = `/angebote/${offer.id}`;
+    link.href = `/${offer.username}/${offer.id}`;
     // Klick zeigt die Details in der Seitenleiste, statt die Seite zu wechseln
     link.addEventListener('click', (event) => {
       event.preventDefault();
@@ -385,7 +385,12 @@ function offerDetails(feature) {
   const details = element('div', 'card-details');
 
   const facts = element('dl');
-  addFact(facts, 'Anbieter', offer.displayName);
+  // Anbieter als Link zur Anbieterseite
+  const providerLink = element('a', '', offer.displayName);
+  providerLink.href = `/${offer.username}`;
+  const providerValue = element('dd');
+  providerValue.append(providerLink);
+  facts.append(element('dt', '', 'Anbieter'), providerValue);
   addFact(facts, 'Menge', offer.quantity);
   addFact(facts, 'Abholung', offer.pickupInfo);
   addFact(facts, 'Ort', offer.exact ? `${offer.placeName} (genauer Ort)` : `${offer.placeName || 'ohne Angabe'} (ungefähr)`);
@@ -395,7 +400,7 @@ function offerDetails(feature) {
 
   const actions = element('div', 'card-actions');
   const page = element('a', 'button small', 'Zum Angebot');
-  page.href = `/angebote/${offer.id}`;
+  page.href = `/${offer.username}/${offer.id}`;
   const show = element('button', 'link', 'Auf der Karte zeigen');
   show.type = 'button';
   show.addEventListener('click', () => {
