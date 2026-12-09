@@ -581,20 +581,12 @@ function offerCard(feature) {
   image.addEventListener('click', () => selectOffer(offer.id));
 
   const body = element('div', 'card-body');
-  // Erste Zeile: Titel und dahinter das Kategorie-Symbol (schwarzer Umriss).
-  // Der Titel ist ein Knopf: Klick klappt die Details auf oder zu.
-  const head = element('div', 'card-head');
+  // Der Titel ist ein Knopf: Klick klappt die Details auf oder zu
   const title = element('button', 'card-title', offer.title);
   title.type = 'button';
   title.setAttribute('aria-expanded', String(isSelected));
   title.addEventListener('click', () => selectOffer(offer.id));
-  const icon = element('img', 'category-icon');
-  icon.src = offer.categoryIcon;
-  icon.alt = offer.categoryLabel;
-  icon.title = offer.categoryLabel;
-  title.append(icon); // im Knopf, damit es direkt hinter dem letzten Wort steht
-  head.append(title);
-  body.append(head);
+  body.append(title);
   body.append(element('span', 'price', offer.price));
   const place = element('span', 'meta', [offer.placeName, offer.remaining].filter(Boolean).join(' · '));
   body.append(place);
@@ -627,7 +619,11 @@ function offerCard(feature) {
 
   if (isSelected) body.append(offerDetails(feature));
 
-  card.append(image, body);
+  // Schmaler Streifen am rechten Rand in der Kategoriefarbe, Name als Tooltip
+  const stripe = element('span', 'category-stripe');
+  stripe.style.background = offer.color;
+  stripe.title = offer.categoryLabel;
+  card.append(image, body, stripe);
   return card;
 }
 

@@ -6,10 +6,7 @@ dem freien Emoji-Projekt der Hochschule für Gestaltung Schwäbisch Gmünd.
 Lizenz: Creative Commons Namensnennung – Weitergabe unter gleichen Bedingungen 4.0
 (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
 
-Unverändert übernommen aus OpenMoji 17.0.0, nur umbenannt: die farbigen Symbole
-(runde Knöpfe auf der Karte) aus dem Ordner color/svg, die schwarzen Umriss-Symbole
-im Unterordner umriss/ (neben den Titeln in der Liste) aus dem Ordner black/svg.
-Beide nutzen dieselben Codes:
+Unverändert übernommen aus OpenMoji 17.0.0 (Ordner color/svg), nur umbenannt:
 
 | Datei | OpenMoji-Code | Emoji |
 | --- | --- | --- |

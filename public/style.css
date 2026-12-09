@@ -164,10 +164,9 @@ form .chip, .chip {
 
 .offer-card { flex-shrink: 0; display: flex; gap: 0.75rem; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .card-image { width: 84px; min-height: 84px; align-self: stretch; object-fit: cover; flex-shrink: 0; cursor: pointer; }
-.card-head { line-height: 1.3; }
-
-/* Kategorie-Symbol hinter dem Titel (schwarzer Umriss, siehe kategorien/umriss) */
-.category-icon { width: 1.25rem; height: 1.25rem; vertical-align: -0.15rem; margin-left: 0.3rem; }
+.card-body { flex: 1; }
+.category-stripe { width: 5px; flex-shrink: 0; align-self: stretch; margin-left: -0.75rem; }
+.offer-card.selected .category-stripe { display: none; }
 .card-provider { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
 .card-provider .provider { margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* Siegel-Logo klein neben dem Anbieternamen */

@@ -37,8 +37,3 @@ export function findCategory(key: string): Category | undefined {
 export function categoryIconUrl(key: string): string {
   return `/static/kategorien/${key}.svg`;
 }
-
-// Schwarzes Umriss-Symbol ohne Farbe (neben dem Titel in der Angebotsliste)
-export function categoryLineIconUrl(key: string): string {
-  return `/static/kategorien/umriss/${key}.svg`;
-}
