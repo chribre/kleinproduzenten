@@ -567,50 +567,57 @@ function offerCard(feature) {
   const isSelected = offer.id === state.selectedId;
   const card = element('article', isSelected ? 'offer-card selected' : 'offer-card');
 
-  // Auszeichnungen aufteilen: Die erste mit Logo (z. B. Bioland) kommt als
-  // Plakette ins Bild, von den übrigen zeigen wir höchstens zwei als Text.
+  // Auszeichnungen aufteilen: Die erste mit Logo (z. B. Bioland) steht klein
+  // neben dem Anbieternamen, von den übrigen zeigen wir höchstens zwei als Text.
   const badges = offer.badges || [];
   const seal = badges.find((badge) => badge.image);
   const textBadges = badges.filter((badge) => badge !== seal).slice(0, 2);
 
-  // Bild (mit Plakette in der Ecke, falls es ein Siegel gibt)
-  const picture = element('div', 'card-image');
-  const image = element('img');
+  const image = element('img', 'card-image');
   image.src = offer.image;
   image.alt = '';
   image.style.background = offer.color;
   markPlaceholder(image, offer.image);
-  picture.append(image);
-  if (seal) {
-    const logo = element('img', 'seal');
-    logo.src = seal.image;
-    logo.alt = seal.name;
-    logo.title = seal.name;
-    picture.append(logo);
-  }
-  picture.addEventListener('click', () => selectOffer(offer.id));
+  image.addEventListener('click', () => selectOffer(offer.id));
 
   const body = element('div', 'card-body');
-  // Erste Zeile: Kategorie-Symbol und Titel.
+  // Erste Zeile: Titel und dahinter das Kategorie-Symbol (einfarbig, per CSS).
   // Der Titel ist ein Knopf: Klick klappt die Details auf oder zu.
   const head = element('div', 'card-head');
-  const icon = element('img', 'category-icon');
-  icon.src = offer.categoryIcon;
-  icon.alt = offer.categoryLabel;
-  icon.title = offer.categoryLabel;
   const title = element('button', 'card-title', offer.title);
   title.type = 'button';
   title.setAttribute('aria-expanded', String(isSelected));
   title.addEventListener('click', () => selectOffer(offer.id));
-  head.append(icon, title);
+  const icon = element('img', 'category-icon');
+  icon.src = offer.categoryIcon;
+  icon.alt = offer.categoryLabel;
+  icon.title = offer.categoryLabel;
+  title.append(icon); // im Knopf, damit es direkt hinter dem letzten Wort steht
+  head.append(title);
   body.append(head);
   body.append(element('span', 'price', offer.price));
+  const place = element('span', 'meta', [offer.placeName, offer.remaining].filter(Boolean).join(' · '));
+  body.append(place);
 
-  // Zeile mit Anbieter-Bildchen, Ort und Restlaufzeit
-  const line = element('span', 'meta card-line');
-  if (state.mode !== 'provider') line.append(providerAvatar(offer));
-  line.append([offer.placeName, offer.remaining].filter(Boolean).join(' · '));
-  body.append(line);
+  // Siegel-Logo, klein (Name als Tooltip)
+  let logo = null;
+  if (seal) {
+    logo = element('img', 'seal');
+    logo.src = seal.image;
+    logo.alt = seal.name;
+    logo.title = seal.name;
+  }
+  if (state.mode === 'provider' || isSelected) {
+    // Liste eines einzelnen Anbieters oder aufgeklappt (Name steht dann in den
+    // Details): kein Name nötig, Siegel hinter den Ort
+    if (logo) place.append(' ', logo);
+  } else {
+    // Anbietername (Klick zeigt alle seine Angebote) mit Siegel daneben
+    const line = element('div', 'card-provider');
+    line.append(providerButton(offer, offer.displayName));
+    if (logo) line.append(logo);
+    body.append(line);
+  }
 
   if (textBadges.length > 0) {
     const list = element('ul', 'badges small');
@@ -620,29 +627,8 @@ function offerCard(feature) {
 
   if (isSelected) body.append(offerDetails(feature));
 
-  card.append(picture, body);
+  card.append(image, body);
   return card;
-}
-
-// Kleines rundes Bild des Anbieters (oder sein Anfangsbuchstabe).
-// Klick zeigt alle Angebote dieses Anbieters; der Name steht als Tooltip dran.
-function providerAvatar(offer) {
-  const button = element('button', 'mini-avatar');
-  button.type = 'button';
-  button.title = `Alle Angebote von ${offer.displayName}`;
-  button.setAttribute('aria-label', button.title);
-  if (offer.avatar) {
-    const img = element('img');
-    img.src = offer.avatar;
-    img.alt = '';
-    button.append(img);
-  } else {
-    button.textContent = offer.displayName.charAt(0).toUpperCase();
-  }
-  button.addEventListener('click', () =>
-    switchToProvider({ username: offer.username, displayName: offer.displayName }),
-  );
-  return button;
 }
 
 // Aufgeklappte Details: Anbieter, Beschreibung, Abholzeit, Links

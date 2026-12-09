@@ -104,7 +104,6 @@ offerRoutes.get('/api/angebote', async (c) => {
         exact: offer.location_is_exact_public,
         username: offer.username,
         displayName: offer.display_name,
-        avatar: offer.avatar_path ? uploadUrl(offer.avatar_path) : null,
         // Auszeichnungen von Angebot und Anbieter zusammen, jede nur einmal
         badges: [...offer.badges, ...offer.provider_badges]
           .filter((badge, i, all) => all.findIndex((b) => b.name === badge.name) === i)

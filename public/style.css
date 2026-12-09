@@ -163,22 +163,15 @@ form .chip, .chip {
 .offer-list { flex: 1; overflow-y: auto; padding: 0 1rem 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
 
 .offer-card { flex-shrink: 0; display: flex; gap: 0.75rem; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.card-image { position: relative; width: 84px; min-height: 84px; align-self: stretch; flex-shrink: 0; cursor: pointer; }
-.card-image > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.card-image > img.placeholder { object-fit: contain; }
-/* Siegel-Plakette unten links im Bild */
-.card-image .seal {
-  position: absolute; left: 5px; bottom: 5px; height: 30px; max-width: 54px; object-fit: contain;
-  background: #fff; border-radius: 5px; padding: 2px; box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
-}
-.card-head { display: flex; align-items: flex-start; gap: 0.35rem; }
-.category-icon { width: 1.35rem; height: 1.35rem; flex-shrink: 0; margin-top: 0.05rem; }
-.card-line { display: flex; align-items: center; gap: 0.35rem; }
-.mini-avatar {
-  width: 22px; height: 22px; border-radius: 50%; overflow: hidden; flex-shrink: 0; padding: 0; cursor: pointer;
-  border: none; background: var(--green); color: #fff; font-family: inherit; font-size: 0.7rem; font-weight: 700; line-height: 22px; text-align: center;
-}
-.mini-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card-image { width: 84px; min-height: 84px; align-self: stretch; object-fit: cover; flex-shrink: 0; cursor: pointer; }
+.card-head { line-height: 1.3; }
+
+/* Kategorie-Symbol hinter dem Titel: einfarbig grau, damit es ruhig bleibt */
+.category-icon { width: 1.1rem; height: 1.1rem; vertical-align: -0.15rem; margin-left: 0.3rem; filter: grayscale(1); opacity: 0.55; }
+.card-provider { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.card-provider .provider { margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* Siegel-Logo klein neben dem Anbieternamen */
+.card-body .seal { vertical-align: middle; height: 18px; max-width: 40px; object-fit: contain; flex-shrink: 0; }
 .card-body { display: flex; flex-direction: column; padding: 0.4rem 0.5rem 0.4rem 0; min-width: 0; }
 .card-title {
   font: inherit; font-weight: 600; text-align: left; color: var(--text);
@@ -188,7 +181,6 @@ form .chip, .chip {
 .offer-card.selected { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
 .offer-card.selected { flex-direction: column; gap: 0; }
 .offer-card.selected .card-image { width: 100%; height: 150px; min-height: 0; }
-.offer-card.selected .card-image .seal { height: 40px; max-width: 72px; }
 .offer-card.selected .card-body { padding: 0.6rem 0.75rem 0.75rem; }
 .card-details { margin-top: 0.4rem; font-size: 0.9rem; }
 .card-details dl { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.6rem; margin: 0 0 0.4rem; }
