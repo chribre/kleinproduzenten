@@ -5,6 +5,8 @@
 // (data-places, eine Liste von [Länge, Breite]) als kleine Punkte. Die Karte
 // zoomt dann so, dass alles zu sehen ist.
 
+// Hauptfarbe aus dem Stylesheet (--green), damit „Eigenes CSS“ im Adminpanel auch die Karte umfärbt
+const mainColor = getComputedStyle(document.documentElement).getPropertyValue('--green').trim() || '#33691e';
 const mapElement = document.getElementById('map');
 const position = [Number(mapElement.dataset.offerLon), Number(mapElement.dataset.offerLat)];
 const isExact = mapElement.dataset.exact === 'yes';
@@ -49,9 +51,9 @@ map.on('load', () => {
       // In Mitteleuropa sind das bei Zoomstufe 14 etwa 33 Pixel; pro Zoomstufe
       // verdoppelt sich die Größe. Daraus ergeben sich die Werte unten.
       'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, 2, 18, 528],
-      'circle-color': '#33691e',
+      'circle-color': mainColor,
       'circle-opacity': 0.2,
-      'circle-stroke-color': '#33691e',
+      'circle-stroke-color': mainColor,
       'circle-stroke-width': 2,
     },
   });

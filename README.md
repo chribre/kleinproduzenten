@@ -23,7 +23,7 @@ Stand: **Meilenstein 2 (Zugang und Moderation)**. Eine einzelne Instanz funktion
 - **Dauerangebote** (z. B. eigene Apfelbäume, Ziegenkäse): laufen nicht fest ab, optional mit Saison (z. B. August bis Oktober). „Meine Seite“ fragt etwa alle zwei Monate dezent „Gibt es das noch?“. Ohne Antwort wird das Angebot nach drei Monaten ausgeblendet, nicht gelöscht, und ist mit einem Klick zurück.
 - **Adminpanel** unter `/admin` (nur für Admins, Link „Admin“ im Menü), alles auf einer Seite:
   - Registrierungsmodus: offen, auf Antrag (Admins geben frei), nur mit Einladungslink, geschlossen.
-  - Hausregeln (stehen auf „Über“ und müssen bei der Registrierung bestätigt werden), Ausschlussliste (Begriffe, die in Angeboten nicht vorkommen dürfen) und Impressum (steht auf „Über“).
+  - Hausregeln (stehen auf „Über“ und müssen bei der Registrierung bestätigt werden), Ausschlussliste (Begriffe, die in Angeboten nicht vorkommen dürfen) , Impressum (steht auf „Über“) und eigenes CSS, um das Aussehen der Instanz anzupassen (z. B. `:root { --green: #6a1b9a; }` für eine andere Hauptfarbe; wird als `/instanz.css` nach dem normalen Stylesheet geladen).
   - Meldungen: Angemeldete können Angebote und Konten melden. Admins blenden Angebote aus oder sperren Konten.
   - Konten freigeben, ablehnen, sperren, entsperren.
   - Neuigkeiten schreiben und bearbeiten: Markdown, Bilder per „Bild einfügen …“. Unter „Neuigkeiten“ erscheinen sie als Kacheln, jeder Beitrag hat eine eigene Artikelseite. Bilder nur vom eigenen Server.
@@ -106,7 +106,7 @@ src/
     routes.ts            Seiten und Karten-Schnittstelle für Angebote
 
   site/
-    routes.ts            Feste Seiten: Neuigkeiten, Über (mit Hausregeln und Impressum)
+    routes.ts            Feste Seiten: Neuigkeiten, Über (mit Hausregeln und Impressum), /instanz.css
 
   news/
     markdown.ts          Markdown sicher in HTML umwandeln (marked + sanitize-html)
@@ -129,7 +129,7 @@ src/
     badges.ts            Auszeichnungen als Abzeichen und als Häkchen im Formular
     news.ts              HTML für Neuigkeiten: Kacheln, Artikel, Schreibformular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 012_filtergruppe.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 013_eigenes_css.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
                          (beispiele/ enthält die Galeriebilder der Testdaten und unter siegel/ Beispiel-Logos fremder Marken, siehe HINWEIS.md;
                           kategorien/ die Kategorie-Symbole von OpenMoji, CC BY-SA 4.0)

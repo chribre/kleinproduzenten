@@ -86,6 +86,15 @@ export function adminPage(data: {
         <textarea name="imprint" rows="6" maxlength="5000" placeholder="Name und Anschrift der Betreibenden, Kontakt">${settings.imprint}</textarea>
         <span class="hint">Steht auf der Seite „Über“.</span>
       </label>
+      <label>Eigenes CSS (freiwillig)
+        <textarea name="custom_css" rows="6" maxlength="20000" spellcheck="false" class="code"
+          placeholder=":root { --green: #6a1b9a; }">${settings.custom_css}</textarea>
+        <span class="hint">Passt das Aussehen dieser Instanz an und überschreibt die normale Gestaltung.
+          Für eine andere Hauptfarbe reicht <code>:root { --green: #6a1b9a; --green-light: #f3e5f5; }</code>.
+          Die Farbnamen stehen oben in <code>public/style.css</code>.
+          Bitte keine Schriften oder Bilder von fremden Servern einbinden (<code>url(https://…)</code>, <code>@import</code>):
+          Diese Seite lädt grundsätzlich nichts von außerhalb.</span>
+      </label>
       <button type="submit" class="button">Speichern</button>
     </form>
   </section>

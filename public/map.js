@@ -13,6 +13,8 @@
 //   mittel      ab LABEL_ZOOM, wenn nur wenige Orte im Bild sind: Punkt mit Titel und Preis darunter
 //   nah dran    ab DETAIL_ZOOM: Punkt mit einer kleinen Liste samt Bildern darunter
 
+// Hauptfarbe aus dem Stylesheet (--green), damit „Eigenes CSS“ im Adminpanel auch die Karte umfärbt
+const mainColor = getComputedStyle(document.documentElement).getPropertyValue('--green').trim() || '#33691e';
 const LABEL_ZOOM = 11;
 const DETAIL_ZOOM = 14;
 const MAX_LABELED_PLACES = 15; // mehr Orte mit Beschriftung würden die Karte zudecken
@@ -99,7 +101,7 @@ map.on('load', () => {
     type: 'circle',
     source: 'offers',
     filter: ['has', 'point_count'],
-    paint: { 'circle-color': '#33691e', 'circle-radius': 18, 'circle-opacity': 0.85 },
+    paint: { 'circle-color': mainColor, 'circle-radius': 18, 'circle-opacity': 0.85 },
   });
   map.addLayer({
     id: 'cluster-count',

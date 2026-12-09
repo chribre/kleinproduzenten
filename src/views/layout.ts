@@ -30,6 +30,7 @@ export function layout(options: {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title} · ${config.instanceName}</title>
   <link rel="stylesheet" href="${asset('style.css')}">
+  <link rel="stylesheet" href="/instanz.css">
   ${head ?? ''}
 </head>
 <body class="${fullscreen ? 'fullscreen' : ''}">

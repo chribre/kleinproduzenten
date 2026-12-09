@@ -1,7 +1,7 @@
 // Adminpanel: nur für Admins (das erste Konto einer Instanz ist automatisch Admin).
 //
 //   GET  /admin                                  alles auf einer Seite
-//   POST /admin/einstellungen                    Registrierungsmodus, Hausregeln, Ausschlussliste, Impressum
+//   POST /admin/einstellungen                    Registrierungsmodus, Hausregeln, Ausschlussliste, Impressum, eigenes CSS
 //   POST /admin/einladungen                      neuen Einladungslink erzeugen
 //   POST /admin/einladungen/:code/loeschen
 //   POST /admin/konten/:id/freigeben|ablehnen|sperren|entsperren
@@ -83,6 +83,7 @@ adminRoutes.post('/admin/einstellungen', async (c) => {
     house_rules: field('house_rules', 10000),
     imprint: field('imprint', 5000),
     blocked_terms: field('blocked_terms', 5000),
+    custom_css: field('custom_css', 20000),
   });
   return c.redirect('/admin?gespeichert#einstellungen');
 });

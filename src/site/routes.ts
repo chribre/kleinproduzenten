@@ -3,6 +3,7 @@
 //   GET /neuigkeiten       Beiträge der Instanzleitung als Kacheln (geschrieben unter /admin)
 //   GET /neuigkeiten/:id   ein Beitrag als Artikelseite (Markdown)
 //   GET /ueber         Was ist diese Seite? Mit Hausregeln und Impressum
+//   GET /instanz.css   eigenes CSS der Instanz (im Adminpanel einstellbar)
 //
 // Hausregeln und Impressum pflegen Admins im Adminpanel (/admin).
 // Mit der Föderation (Meilenstein 3) kann man die Neuigkeiten
@@ -16,6 +17,16 @@ import { newsArticle, newsList } from '../views/news.ts';
 import { getNews, getSettings, listNews } from '../admin/repository.ts';
 
 export const siteRoutes = new Hono();
+
+// Eigenes CSS aus dem Adminpanel. Jede Seite lädt es nach style.css,
+// so überschreibt es die normale Gestaltung. "no-cache": Der Browser fragt
+// jedes Mal nach, damit Änderungen sofort sichtbar sind.
+siteRoutes.get('/instanz.css', async (c) => {
+  const settings = await getSettings();
+  c.header('Content-Type', 'text/css; charset=utf-8');
+  c.header('Cache-Control', 'no-cache');
+  return c.body(settings.custom_css);
+});
 
 siteRoutes.get('/neuigkeiten', async (c) => {
   const user = c.get('user');

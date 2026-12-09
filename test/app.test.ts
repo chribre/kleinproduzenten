@@ -588,3 +588,13 @@ test('Auszeichnungen: Admin legt an, Anbieter wählt aus, Abzeichen sind sichtba
   assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Bio'), ['Bio-Möhren']);
   assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Naturnaher%20Garten'), []);
 });
+
+test('Eigenes CSS aus dem Adminpanel wird als /instanz.css ausgeliefert', { skip }, async () => {
+  const admin = await login('garten@example.org');
+  await post('/admin/einstellungen', { registration_mode: 'offen', custom_css: ':root { --green: #6a1b9a; }' }, admin.cookie);
+  const response = await app!.request('/instanz.css');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type') ?? '', /text\/css/);
+  assert.equal(await response.text(), ':root { --green: #6a1b9a; }');
+  assert.match(await (await app!.request('/ueber')).text(), /href="\/instanz.css"/);
+});

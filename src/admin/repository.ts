@@ -19,11 +19,12 @@ export type Settings = {
   house_rules: string;
   imprint: string;
   blocked_terms: string;
+  custom_css: string; // eigenes CSS, ausgeliefert als /instanz.css
 };
 
 export async function getSettings(): Promise<Settings> {
   const [row] = await sql<Settings[]>`
-    SELECT registration_mode, house_rules, imprint, blocked_terms FROM instance_settings WHERE id = 1
+    SELECT registration_mode, house_rules, imprint, blocked_terms, custom_css FROM instance_settings WHERE id = 1
   `;
   return row!;
 }
@@ -34,7 +35,8 @@ export async function updateSettings(settings: Settings): Promise<void> {
       registration_mode = ${settings.registration_mode},
       house_rules = ${settings.house_rules},
       imprint = ${settings.imprint},
-      blocked_terms = ${settings.blocked_terms}
+      blocked_terms = ${settings.blocked_terms},
+      custom_css = ${settings.custom_css}
     WHERE id = 1
   `;
 }
