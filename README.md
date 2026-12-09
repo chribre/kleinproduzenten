@@ -28,10 +28,7 @@ Stand: **Meilenstein 2 (Zugang und Moderation)**. Eine einzelne Instanz funktion
 
 ## Noch nicht drin
 
-| Kommt in | Was |
-| --- | --- |
-| Meilenstein 3 | Föderation mit anderen Instanzen und Mastodon |
-| Später | Gruppen unterhalb der Instanz, E-Mail-Benachrichtigungen, Ortsdaten nach 30 Tagen automatisch löschen |
+Was als Nächstes kommt (Meilenstein 3: Föderation) und was bewusst verschoben wurde, steht in [ROADMAP.md](ROADMAP.md).
 
 ## Ausprobieren auf dem eigenen Rechner
 

@@ -1,0 +1,33 @@
+# Was noch geplant ist
+
+Diese Liste sammelt, was als Nächstes kommt und was bewusst verschoben wurde.
+Fertiges steht in der README unter „Was es schon kann“.
+
+## Nächster Meilenstein
+
+### Meilenstein 3: Föderation (ActivityPub)
+
+Instanzen tauschen Angebote untereinander aus, ähnlich wie Mastodon-Server.
+
+- Jede Instanz hat einen eigenen Akteur, der die Angebote ihrer Mitglieder verbreitet.
+- Angebote werden als ActivityPub-Objekte veröffentlicht, mit den Feldern für Kleinanzeigen nach FEP-0837.
+- Anbietern von anderen Instanzen folgen. Die Tabelle `follows` hat dafür schon die Spalte `ap_id`.
+- Nachrichten als Direktnachrichten, die auch Mastodon versteht (`messages.ap_id` ist vorbereitet).
+- Neuigkeiten über den Instanz-Akteur verbreiten, damit man sie von Mastodon aus abonnieren kann.
+- Gesperrte Instanzen im Adminpanel (Liste von Domains).
+
+## Bewusst verschoben
+
+Diese Punkte sind besprochen, aber für den Anfang nicht nötig.
+
+| Was | Warum verschoben / Idee |
+| --- | --- |
+| Status „reserviert“ | „Vergeben“ reicht vorerst. |
+| Gesuche („Ich suche …“) | Nicht im MVP. Wenn, dann abseits der Karte. |
+| E-Mail-Benachrichtigungen | Zum Beispiel bei neuen Nachrichten oder kurz vor Ablauf eines Angebots. Braucht einen Mailserver. |
+| Tippfehler-tolerante Suche | Mit der Postgres-Erweiterung `pg_trgm` (Ähnlichkeitssuche), damit „Kürbsi“ „Kürbis“ findet. |
+| Eigene Kartenkacheln | Kacheln und Kartenstil kommen derzeit von OpenFreeMap. Mit einer eigenen PMTiles-Datei für die Region wäre die Instanz ganz unabhängig. |
+| Handy: Punkt hinter dem Listenblatt | Wählt man ein Angebot und das Blatt klappt halb auf, kann der hervorgehobene Punkt dahinter liegen. |
+| Gruppen unterhalb einer Instanz | Zum Beispiel Ortsteile oder Vereine mit eigener Ansicht. |
+| Ortsdaten automatisch löschen | Genaue Orte abgelaufener Angebote nach 30 Tagen entfernen. |
+| Vollständiger Lizenztext | `LICENSE` enthält bisher nur den AGPL-Hinweis, der volle Text fehlt noch. |
