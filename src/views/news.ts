@@ -1,5 +1,6 @@
 // HTML für die Neuigkeiten: Übersicht als Kacheln, Artikelseite, Schreibformular (Admins).
 
+import { asset } from './asset.ts';
 import { html, raw } from 'hono/html';
 import { formatDate } from '../offers/format.ts';
 import { firstImage, plainExcerpt, renderMarkdown } from '../news/markdown.ts';
@@ -67,5 +68,5 @@ export function newsForm(options: { action: string; title: string; body: string;
       <a href="/admin#neuigkeiten">Abbrechen</a>
     </p>
   </form>
-  <script src="/static/news-editor.js"></script>`;
+  <script src="${asset('news-editor.js')}"></script>`;
 }

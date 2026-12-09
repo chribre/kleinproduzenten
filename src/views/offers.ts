@@ -1,5 +1,6 @@
 // HTML für alles rund um Angebote: Karte, Detailseite, Formular, "Meine Angebote".
 
+import { asset } from './asset.ts';
 import { html } from 'hono/html';
 import { config } from '../config.ts';
 import { categories, categoryIconUrl } from '../offers/categories.ts';
@@ -75,7 +76,7 @@ export function mapPage() {
     </aside>
     <div id="map" class="map-full" ${mapAttributes()}></div>
   </div>
-  <script src="/static/map.js"></script>`;
+  <script src="${asset('map.js')}"></script>`;
 }
 
 export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean) {
@@ -119,7 +120,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
         : html`<p><a class="button" href="/anmelden">Zum Anfragen anmelden</a></p>`}
     ${isLoggedIn && !isOwner ? reportForm({ name: 'offer_id', value: String(offer.id) }, 'Angebot') : ''}
   </article>
-  <script src="/static/offer-map.js"></script>`;
+  <script src="${asset('offer-map.js')}"></script>`;
 }
 
 // Werte, mit denen das Formular vorausgefüllt wird (leer, beim Bearbeiten oder nach einem Fehler)
@@ -224,5 +225,5 @@ export function offerForm(options: {
 
     <button type="submit" class="button">${isEdit ? 'Speichern' : 'Veröffentlichen'}</button>
   </form>
-  <script src="/static/pick-location.js"></script>`;
+  <script src="${asset('pick-location.js')}"></script>`;
 }

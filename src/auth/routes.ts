@@ -7,6 +7,7 @@
 //   geschlossen  keine neuen Konten
 // Das allererste Konto einer Instanz geht immer (es wird Admin).
 
+import { asset } from '../views/asset.ts';
 import { Hono } from 'hono';
 import { html } from 'hono/html';
 import { sql } from '../db.ts';
@@ -72,7 +73,7 @@ function registerForm(values: Record<string, string>, errors: string[], settings
       : ''}
     <button type="submit" class="button">${settings.registration_mode === 'antrag' ? 'Antrag stellen' : 'Konto anlegen'}</button>
   </form>
-  <script src="/static/pick-location.js"></script>`;
+  <script src="${asset('pick-location.js')}"></script>`;
 }
 
 // Ist eine Registrierung gerade möglich? Gibt sonst den Grund zurück.

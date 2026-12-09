@@ -5,6 +5,7 @@
 // es als Text und wird nicht ausgeführt. Nur raw(…) setzt Text ungeprüft ein,
 // das nutzen wir ausschließlich für eigene, feste Inhalte.
 
+import { asset } from './asset.ts';
 import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 import { config } from '../config.ts';
@@ -28,7 +29,7 @@ export function layout(options: {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title} · ${config.instanceName}</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="${asset('style.css')}">
   ${head ?? ''}
 </head>
 <body class="${fullscreen ? 'fullscreen' : ''}">
@@ -67,7 +68,7 @@ export function layout(options: {
   <main>
     ${body}
   </main>
-  <script src="/static/menu.js"></script>
+  <script src="${asset('menu.js')}"></script>
 </body>
 </html>`;
 }

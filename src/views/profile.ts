@@ -1,5 +1,6 @@
 // HTML für Anbieterseiten (/benutzername) und das Formular „Profil bearbeiten“.
 
+import { asset } from './asset.ts';
 import { html } from 'hono/html';
 import { config } from '../config.ts';
 import { MAX_GALLERY_IMAGES, type GalleryImage, type Profile } from '../users/profile.ts';
@@ -81,7 +82,7 @@ export function profilePage(options: {
       </aside>
     </div>
   </section>
-  ${hasLocation ? html`<script src="/static/offer-map.js"></script>` : ''}`;
+  ${hasLocation ? html`<script src="${asset('offer-map.js')}"></script>` : ''}`;
 }
 
 // Bilderreihe unter dem Kopf. Ein Klick öffnet das Bild in voller Größe.
@@ -186,5 +187,5 @@ export function profileForm(
     </fieldset>
     <button type="submit" class="button">Speichern</button>
   </form>
-  <script src="/static/pick-location.js"></script>`;
+  <script src="${asset('pick-location.js')}"></script>`;
 }
