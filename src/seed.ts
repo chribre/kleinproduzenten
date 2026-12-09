@@ -75,6 +75,15 @@ const templates: Record<string, Template[]> = {
   saft: [{ title: 'Apfelsaft, naturtrüb', unit: 'Liter', min: 5, max: 20, priceMin: 1.5, priceMax: 2.5 }],
   honig: [{ title: 'Blütenhonig', unit: 'Glas', min: 3, max: 15, priceMin: 6, priceMax: 9 }],
   sonstiges: [{ title: 'Sonnenblumenkerne', unit: 'kg', min: 1, max: 3, priceMin: 4, priceMax: 6 }],
+  nuesse: [
+    { title: 'Walnüsse, getrocknet', unit: 'kg', min: 1, max: 5, priceMin: 5, priceMax: 8 },
+    { title: 'Haselnüsse aus dem Garten', unit: 'kg', min: 1, max: 3, priceMin: 0, priceMax: 0 },
+  ],
+  pilze: [{ title: 'Austernpilze aus eigener Zucht', unit: 'kg', min: 1, max: 3, priceMin: 8, priceMax: 12 }],
+  pflanzen: [
+    { title: 'Tomatenpflanzen, verschiedene Sorten', unit: 'Stück', min: 5, max: 20, priceMin: 0, priceMax: 0 },
+    { title: 'Bohnensamen zum Tauschen', unit: 'Tüte', min: 3, max: 10, priceMin: 0, priceMax: 0 },
+  ],
 };
 
 // Gewichtung: Obst und Gemüse kommen viel häufiger vor als der Rest
@@ -89,6 +98,9 @@ const categoryWeights: [string, number][] = [
   ['saft', 5],
   ['honig', 5],
   ['sonstiges', 3],
+  ['nuesse', 4],
+  ['pilze', 2],
+  ['pflanzen', 4],
 ];
 
 // ---------- Zufall mit festem Startwert ----------
@@ -327,6 +339,7 @@ await sql`
       '2. Kein Weiterverkauf von Ware aus dem Supermarkt oder Großhandel.',
       '3. Leicht verderbliche Lebensmittel mit Herkunft und Datum beschreiben.',
       '4. Freundlich bleiben. Wer eine Abholung nicht schafft, sagt ab.',
+      '5. Wurst und Fleisch nur von gewerblichen Betrieben mit Zulassung (Kontoart „gewerblich“).',
     ].join('\n')},
     blocked_terms = ${['Rohmilch', 'Hackfleisch', 'Wildpilze'].join('\n')},
     imprint = ${'BEISPIEL – bitte im Adminpanel durch die echten Angaben ersetzen.\nName der Instanzleitung\nStraße und Hausnummer\nPLZ Ort\nE-Mail-Adresse'}
@@ -463,6 +476,33 @@ for (const pro of professionals) {
   }
   console.log(`${pro.name} (${pro.town}): ${vegetables.length} Angebote`);
 }
+
+// Der Peenehof ist ein gewerblicher Betrieb und bietet auch Wurst an
+// (die Kategorie „Wurst und Fleisch“ ist nur für gewerbliche Konten wählbar)
+const [peenehof] = await sql<{ id: number; lat: number; lon: number }[]>`
+  UPDATE users SET account_type = 'gewerblich' WHERE username = 'peenehof'
+  RETURNING id, ST_Y(location_exact::geometry) AS lat, ST_X(location_exact::geometry) AS lon
+`;
+await createOffer(peenehof!.id, {
+  title: 'Bratwurst und Leberwurst aus eigener Schlachtung',
+  description: 'Von unseren Weiderindern und Schweinen, im Hofladen gekühlt. Bitte vorher Bescheid geben.',
+  category: 'fleisch',
+  quantity: 40,
+  unit: 'Stück',
+  priceType: 'fixed',
+  priceCents: 250,
+  pricePerUnit: true,
+  location: { lat: peenehof!.lat, lon: peenehof!.lon },
+  locationIsExactPublic: true,
+  placeName: 'Demmin',
+  pickupInfo: 'Hofladen Fr 14–18 Uhr, Sa 9–12 Uhr',
+  durationDays: 14,
+  askBeforeExpiry: true,
+  isPermanent: false,
+  seasonStart: null,
+  seasonEnd: null,
+});
+offerCount++;
 
 // Ein offener Antrag (Konto wartet auf Freigabe)
 await sql`

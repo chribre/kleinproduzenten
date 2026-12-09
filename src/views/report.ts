@@ -11,7 +11,7 @@ export function reportForm(target: { name: 'offer_id' | 'username'; value: strin
     <form method="post" action="/melden">
       <input type="hidden" name="${target.name}" value="${target.value}">
       <label>Was stimmt nicht? Die Meldung sieht nur die Moderation.
-        <textarea name="reason" rows="3" required maxlength="2000"></textarea>
+        <textarea name="reason" rows="3" required maxlength="1000"></textarea>
       </label>
       <button type="submit">Meldung senden</button>
     </form>

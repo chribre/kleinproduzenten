@@ -144,8 +144,9 @@ export function offerForm(options: {
   isEdit: boolean;
   currentImage?: string | null; // beim Bearbeiten: das schon hochgeladene Foto
   badges: { all: Badge[]; selected: number[] }; // Auszeichnungen zur Auswahl
+  commercial: boolean; // gewerbliches Konto? Sonst sind manche Kategorien nicht wählbar
 }) {
-  const { action, values, errors, isEdit, currentImage, badges } = options;
+  const { action, values, errors, isEdit, currentImage, badges, commercial } = options;
   const v = (name: string) => values[name] ?? '';
   const checked = (name: string) => (values[name] === 'on' ? 'checked' : '');
   const selected = (name: string, value: string) => (values[name] === value ? 'selected' : '');
@@ -163,9 +164,12 @@ export function offerForm(options: {
       <select name="category" id="category" required>
         <option value="">Bitte wählen</option>
         ${categories.map(
-          (c) => html`<option value="${c.key}" data-days="${c.defaultDays}" ${selected('category', c.key)}>${c.label}</option>`,
+          (c) => c.commercialOnly && !commercial
+            ? html`<option value="${c.key}" disabled>${c.label} (nur für gewerbliche Konten)</option>`
+            : html`<option value="${c.key}" data-days="${c.defaultDays}" data-hint="${c.hint ?? ''}" ${selected('category', c.key)}>${c.label}</option>`,
         )}
       </select>
+      <span class="hint" id="category-hint" hidden></span>
     </label>
 
     <label>Beschreibung (freiwillig)

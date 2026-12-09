@@ -15,7 +15,7 @@ const map = new maplibregl.Map({
   container: mapElement,
   style: mapElement.dataset.style,
   center: position,
-  zoom: 14,
+  zoom: 13,
 });
 
 const places = JSON.parse(mapElement.dataset.places || '[]');
@@ -34,7 +34,7 @@ map.on('load', () => {
     });
     const bounds = new maplibregl.LngLatBounds(position, position);
     for (const place of places) bounds.extend(place);
-    map.fitBounds(bounds, { padding: { top: 30, left: 30, right: 30, bottom: 50 }, maxZoom: 14, animate: false });
+    map.fitBounds(bounds, { padding: { top: 30, left: 30, right: 30, bottom: 50 }, maxZoom: 13, animate: false });
   }
 
   if (isExact) {

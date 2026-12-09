@@ -22,6 +22,7 @@ export type CurrentUser = {
   display_name: string;
   is_admin: boolean;
   is_moderator: boolean; // Moderationsrolle (Admins dürfen alles, was Moderierende dürfen)
+  account_type: 'privat' | 'gewerblich';
   unread: number; // ungelesene Nachrichten, für die Kopfzeile
 };
 
@@ -62,7 +63,7 @@ export async function loadUser(c: Context, next: Next): Promise<void> {
 
   if (token) {
     const rows = await sql<Omit<CurrentUser, 'unread'>[]>`
-      SELECT users.id, users.username, users.display_name, users.is_admin, users.is_moderator
+      SELECT users.id, users.username, users.display_name, users.is_admin, users.is_moderator, users.account_type
       FROM sessions
       JOIN users ON users.id = sessions.user_id
       WHERE sessions.token = ${token} AND sessions.expires_at > now()

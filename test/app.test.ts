@@ -638,3 +638,28 @@ test('Moderation: Rolle vom Admin, Warnungen, geprüfte Auszeichnungen', { skip 
   assert.match(page, /gewerblich/);
 });
 
+test('Meldungen: nur eine offene pro Angebot und höchstens 5 am Tag', { skip }, async () => {
+  const seller = await register('verkauf');
+  const offerIds: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const created = await post('/angebote/neu', { title: `Angebot ${i}`, category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7' }, seller);
+    offerIds.push(created.headers.get('location')!.split('/').pop()!);
+  }
+  const reporter = await register('vielmelder');
+  const report = (id: string) => post('/melden', { offer_id: id, reason: 'Stimmt nicht.' }, reporter);
+  assert.equal((await report(offerIds[0]!)).status, 200);
+  assert.equal((await report(offerIds[0]!)).status, 429); // dasselbe Angebot noch offen
+  for (const id of offerIds.slice(1, 5)) assert.equal((await report(id)).status, 200);
+  assert.equal((await report(offerIds[5]!)).status, 429); // sechste Meldung am selben Tag
+});
+
+test('Wurst und Fleisch nur für gewerbliche Konten', { skip }, async () => {
+  const cookie = await register('privatgarten');
+  const offer = { title: 'Bratwurst', category: 'fleisch', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7' };
+  const refused = await post('/angebote/neu', offer, cookie);
+  assert.equal(refused.status, 400); // Formular kommt mit Fehlermeldung zurück
+  assert.match(await refused.text(), /nur gewerbliche Konten/);
+  await sql!`UPDATE users SET account_type = 'gewerblich' WHERE username = 'privatgarten'`;
+  assert.equal((await post('/angebote/neu', offer, cookie)).status, 302);
+});
+

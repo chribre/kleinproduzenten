@@ -19,4 +19,8 @@ Unverändert übernommen aus OpenMoji 17.0.0 (Ordner color/svg), nur umbenannt:
 | eingemachtes.svg | 1FAD9 | Einmachglas |
 | saft.svg | 1F9C3 | Getränkekarton |
 | honig.svg | 1F36F | Honigtopf |
+| nuesse.svg | 1F330 | Kastanie |
+| pilze.svg | 1F344 | Pilz |
+| fleisch.svg | 1F969 | Fleischstück |
+| pflanzen.svg | 1F331 | Keimling |
 | sonstiges.svg | 1F9FA | Korb |

@@ -32,8 +32,21 @@ function setPoint(lngLat) {
 map.on('click', (event) => setPoint(event.lngLat));
 marker.on('dragend', () => setPoint(marker.getLngLat()));
 
-// Laufzeit-Vorschlag: Beim Wechsel der Kategorie die übliche Dauer auswählen
 const category = document.getElementById('category');
+
+// Hinweis zur Kategorie (z. B. bei Pilzen) unter der Auswahl zeigen
+const categoryHint = document.getElementById('category-hint');
+function showCategoryHint() {
+  const hint = category.selectedOptions[0]?.dataset.hint ?? '';
+  categoryHint.textContent = hint;
+  categoryHint.hidden = hint === '';
+}
+if (category && categoryHint) {
+  category.addEventListener('change', showCategoryHint);
+  showCategoryHint();
+}
+
+// Laufzeit-Vorschlag: Beim Wechsel der Kategorie die übliche Dauer auswählen
 const duration = document.getElementById('duration_days');
 if (category && duration) {
   category.addEventListener('change', () => {

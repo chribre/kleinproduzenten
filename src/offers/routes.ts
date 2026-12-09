@@ -5,7 +5,7 @@
 
 import { badgeIdsFrom, getOfferBadgeIds, listBadges, listFilterGroups, setOfferBadges } from '../badges/repository.ts';
 import { Hono } from 'hono';
-import { requireUser } from '../auth/sessions.ts';
+import { requireUser, type CurrentUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
 import { mapHead, mapPage, offerForm, type OfferFormValues } from '../views/offers.ts';
 import { findCategory } from './categories.ts';
@@ -123,7 +123,10 @@ offerRoutes.get('/api/angebote', async (c) => {
 // Das Angebotsformular enthält Text und (vielleicht) ein Foto.
 // Diese Funktion trennt beides, prüft die Angaben und speichert ein neues Foto.
 // Ist etwas falsch, wird ein schon gespeichertes Foto wieder gelöscht.
-async function readOfferForm(c: { req: { parseBody: (options: { all: true }) => Promise<Record<string, unknown>> } }) {
+async function readOfferForm(
+  c: { req: { parseBody: (options: { all: true }) => Promise<Record<string, unknown>> } },
+  user: CurrentUser,
+) {
   // all: true liefert mehrfach vorkommende Felder (Häkchen bei Auszeichnungen) als Liste
   const raw = await c.req.parseBody({ all: true });
   const text: Record<string, string> = {};
@@ -133,6 +136,12 @@ async function readOfferForm(c: { req: { parseBody: (options: { all: true }) => 
 
   const result = parseOfferForm(text);
   const errors = result.ok ? [] : [...result.errors];
+
+  // Manche Kategorien (Wurst und Fleisch) nur für gewerbliche Konten
+  const category = findCategory(text['category'] ?? '');
+  if (category?.commercialOnly && user.account_type !== 'gewerblich') {
+    errors.push(`„${category.label}“ können nur gewerbliche Konten anbieten (Kontoart im Profil).`);
+  }
 
   // Ausschlussliste: Begriffe, die laut Hausregeln nicht angeboten werden dürfen
   const settings = await getSettings();
@@ -171,14 +180,14 @@ offerRoutes.get('/angebote/neu', requireUser, async (c) => {
       title: 'Angebot einstellen',
       user: c.get('user'),
       head: mapHead,
-      body: offerForm({ action: '/angebote/neu', values, errors: [], isEdit: false, badges: { all: await listBadges(), selected: [] } }),
+      body: offerForm({ commercial: c.get('user')!.account_type === 'gewerblich', action: '/angebote/neu', values, errors: [], isEdit: false, badges: { all: await listBadges(), selected: [] } }),
     }),
   );
 });
 
 offerRoutes.post('/angebote/neu', requireUser, async (c) => {
   const user = c.get('user')!;
-  const { text, result, errors, newImage, badgeIds } = await readOfferForm(c);
+  const { text, result, errors, newImage, badgeIds } = await readOfferForm(c, c.get('user')!);
 
   if (!result.ok || errors.length > 0) {
     // Formular mit den eingegebenen Werten und den Fehlern erneut zeigen
@@ -187,7 +196,7 @@ offerRoutes.post('/angebote/neu', requireUser, async (c) => {
         title: 'Angebot einstellen',
         user,
         head: mapHead,
-        body: offerForm({ action: '/angebote/neu', values: text, errors, isEdit: false, badges: { all: await listBadges(), selected: badgeIds } }),
+        body: offerForm({ commercial: c.get('user')!.account_type === 'gewerblich', action: '/angebote/neu', values: text, errors, isEdit: false, badges: { all: await listBadges(), selected: badgeIds } }),
       }),
       400,
     );
@@ -241,7 +250,7 @@ offerRoutes.get('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
       title: 'Angebot bearbeiten',
       user,
       head: mapHead,
-      body: offerForm({
+      body: offerForm({ commercial: c.get('user')!.account_type === 'gewerblich',
         action: `/angebote/${offer.id}/bearbeiten`,
         values,
         errors: [],
@@ -261,7 +270,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }
 
-  const { text, result, errors, newImage, removeImage, badgeIds } = await readOfferForm(c);
+  const { text, result, errors, newImage, removeImage, badgeIds } = await readOfferForm(c, c.get('user')!);
 
   if (!result.ok || errors.length > 0) {
     return c.html(
@@ -269,7 +278,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
         title: 'Angebot bearbeiten',
         user,
         head: mapHead,
-        body: offerForm({
+        body: offerForm({ commercial: c.get('user')!.account_type === 'gewerblich',
           action: `/angebote/${offer.id}/bearbeiten`,
           values: text,
           errors,

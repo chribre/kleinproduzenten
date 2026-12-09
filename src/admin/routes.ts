@@ -15,7 +15,7 @@
 //   POST /admin/auszeichnungen/:id/loeschen
 //   POST /admin/bilder                           Bild für einen Beitrag hochladen (antwortet mit JSON)
 //
-//   POST /melden                                 Meldung an die Admins (für alle Angemeldeten)
+//   POST /melden                                 Meldung an die Moderation (für alle Angemeldeten, max. 5 pro Tag)
 
 import { createBadge, deleteBadge, listBadges } from '../badges/repository.ts';
 import { Hono } from 'hono';
@@ -33,6 +33,7 @@ import {
   REGISTRATION_MODES,
   createInvite,
   createReport,
+  reportLimits,
   createNews,
   deleteInvite,
   deleteNews,
@@ -47,6 +48,9 @@ import {
 } from './repository.ts';
 
 export const adminRoutes = new Hono();
+
+// Höchstzahl Meldungen pro Konto in 24 Stunden (Moderation und Admins ausgenommen)
+const REPORTS_PER_DAY = 5;
 
 // Alle Admin-Adressen verlangen ein Admin-Konto
 adminRoutes.use('/admin', requireAdmin);
@@ -181,19 +185,35 @@ adminRoutes.post('/admin/bilder', async (c) => {
 adminRoutes.post('/melden', requireUser, async (c) => {
   const user = c.get('user')!;
   const form = await c.req.parseBody();
-  const reason = String(form['reason'] ?? '').trim().slice(0, 2000);
+  const reason = String(form['reason'] ?? '').trim().slice(0, 1000);
   const offer = form['offer_id'] ? await getOffer(Number(form['offer_id'])) : undefined;
   const profile = form['username'] ? await getProfile(String(form['username'])) : undefined;
 
   if (!reason || (!offer && !profile)) {
     return c.text('Meldung unvollständig.', 400);
   }
-  await createReport({ reporterId: user.id, offerId: offer?.id ?? null, userId: offer ? null : profile!.id, reason });
-
+  const target = { offerId: offer?.id ?? null, userId: offer ? null : profile!.id };
   const back = offer ? `/${offer.username}/${offer.id}` : `/${profile!.username}`;
+
+  // Gegen Missbrauch (Moderation und Admins ausgenommen): pro Angebot bzw. Konto nur eine
+  // offene Meldung, und höchstens REPORTS_PER_DAY Meldungen in 24 Stunden
+  if (!user.is_admin && !user.is_moderator) {
+    const limits = await reportLimits(user.id, target.offerId, target.userId);
+    const problem = limits.open_same > 0
+      ? 'Du hast das schon gemeldet. Die Moderation schaut sich deine Meldung an.'
+      : limits.last_day >= REPORTS_PER_DAY
+        ? `Du hast in den letzten 24 Stunden schon ${REPORTS_PER_DAY} Meldungen geschickt. Bitte versuche es morgen wieder.`
+        : null;
+    if (problem) {
+      const body = html`<h1>Meldung nicht gesendet</h1><p>${problem}</p><p><a href="${back}">Zurück</a></p>`;
+      return c.html(layout({ title: 'Meldung nicht gesendet', user, body }), 429);
+    }
+  }
+  await createReport({ reporterId: user.id, ...target, reason });
+
   const body = html`
     <h1>Danke für deine Meldung</h1>
-    <p>Die Admins dieser Instanz schauen sie sich an.</p>
+    <p>Die Moderation dieser Instanz schaut sie sich an.</p>
     <p><a href="${back}">Zurück</a></p>`;
   return c.html(layout({ title: 'Meldung gesendet', user, body }));
 });

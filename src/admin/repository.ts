@@ -81,6 +81,19 @@ export async function deleteInvite(code: string): Promise<void> {
 
 // ---------- Meldungen ----------
 
+// Gegen Missbrauch: Wie viele Meldungen hat ein Konto in den letzten 24 Stunden geschickt,
+// und gibt es zum selben Angebot/Konto schon eine offene Meldung von ihm?
+export async function reportLimits(reporterId: number, offerId: number | null, userId: number | null) {
+  const [row] = await sql<{ last_day: number; open_same: number }[]>`
+    SELECT
+      count(*) FILTER (WHERE created_at > now() - interval '24 hours')::int AS last_day,
+      count(*) FILTER (WHERE resolved_at IS NULL
+        AND offer_id IS NOT DISTINCT FROM ${offerId} AND user_id IS NOT DISTINCT FROM ${userId})::int AS open_same
+    FROM reports WHERE reporter_id = ${reporterId}
+  `;
+  return row!;
+}
+
 export async function createReport(report: {
   reporterId: number;
   offerId: number | null;

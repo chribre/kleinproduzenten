@@ -28,7 +28,7 @@ export type OfferInput = {
   seasonEnd: number | null;
 };
 
-export const UNITS = ['Stück', 'kg', 'g', 'Liter', 'Glas', 'Bund', 'Kiste'];
+export const UNITS = ['Stück', 'kg', 'g', 'Liter', 'Glas', 'Bund', 'Kiste', 'Tüte'];
 export const DURATIONS = [3, 7, 14, 30];
 export const MAX_DURATION_DAYS = 60;
 
