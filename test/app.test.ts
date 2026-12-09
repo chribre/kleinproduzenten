@@ -100,6 +100,12 @@ test('vom Konto bis zum Angebot auf der Karte', { skip }, async () => {
   assert.match(data.features[0]!.properties.price, /^1,50\s€ pro kg VB$/);
   assert.notDeepEqual(data.features[0]!.geometry.coordinates, [12.38456, 51.34123]);
 
+  // Die runden Kategorie-Knöpfe zeigen, welche Kategorien es im Ausschnitt gibt,
+  // auch wenn gerade nach einer anderen Kategorie gefiltert wird
+  const filtered = (await (await app!.request('/api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst')).json()) as { features: unknown[]; categories: string[] };
+  assert.equal(filtered.features.length, 0);
+  assert.deepEqual(filtered.categories, ['gemuese']);
+
   // 4. Detailseite ist öffentlich und verrät den genauen Ort nicht
   const detail = await app!.request(offerPath);
   const page = await detail.text();

@@ -67,9 +67,9 @@ map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), 't
 const floatingPanel = window.matchMedia('(min-width: 761px)');
 function updateMapPadding() {
   if (floatingPanel.matches) {
-    map.setPadding({ left: 400, top: 60, right: 0, bottom: 0 });
+    map.setPadding({ left: 460, top: 60, right: 0, bottom: 0 });
   } else {
-    map.setPadding({ left: 0, top: 110, right: 0, bottom: 90 });
+    map.setPadding({ left: 0, top: 160, right: 0, bottom: 90 });
   }
 }
 updateMapPadding();
@@ -166,8 +166,42 @@ function updateCategoryLabel() {
   else categorySummary.textContent = `${names.length} Kategorien ▾`;
   categorySummary.classList.toggle('active', names.length > 0);
 }
-categoryMenu.addEventListener('change', updateCategoryLabel);
-filterForm.addEventListener('reset', () => setTimeout(updateCategoryLabel));
+categoryMenu.addEventListener('change', () => {
+  updateCategoryLabel();
+  updateCategoryIcons();
+});
+
+// Runde Kategorie-Knöpfe: Ein Klick setzt oder entfernt das passende Häkchen im Kategorie-Feld.
+// Sichtbar sind nur Kategorien, die es im Kartenausschnitt gibt (und gewählte, damit man sie abwählen kann).
+const categoryIcons = document.getElementById('category-icons');
+let presentCategories = [];
+
+function categoryBox(key) {
+  return categoryMenu.querySelector(`input[value="${key}"]`);
+}
+
+function updateCategoryIcons() {
+  for (const button of categoryIcons.querySelectorAll('button')) {
+    const selected = categoryBox(button.dataset.category).checked;
+    const present = presentCategories.includes(button.dataset.category);
+    button.hidden = state.mode === 'provider' || !(present || selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+}
+
+categoryIcons.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const box = categoryBox(button.dataset.category);
+  box.checked = !box.checked;
+  updateCategoryLabel();
+  updateCategoryIcons();
+  filtersChanged();
+});
+filterForm.addEventListener('reset', () => setTimeout(() => {
+  updateCategoryLabel();
+  updateCategoryIcons();
+}));
 
 document.addEventListener('click', (event) => {
   if (categoryMenu.open && !categoryMenu.contains(event.target)) categoryMenu.open = false;
@@ -233,6 +267,8 @@ async function loadOffers(options = {}) {
   if (!response.ok) return;
   const data = await response.json();
   state.features = data.features;
+  presentCategories = data.categories ?? [];
+  updateCategoryIcons();
 
   // Beim Aufruf über einen Link kennen wir zuerst nur den Benutzernamen. Den Anzeigenamen liefert das erste Angebot.
   if (state.mode === 'provider' && data.features.length > 0) {

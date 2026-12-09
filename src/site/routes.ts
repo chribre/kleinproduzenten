@@ -48,6 +48,9 @@ siteRoutes.get('/ueber', async (c) => {
     <h2>Software</h2>
     <p>Diese Seite läuft mit „Kleinproduzenten“, freier Software unter der Lizenz AGPL-3.0.
       Jede Gruppe oder Gemeinde kann eine eigene Instanz betreiben.</p>
+    <p>Die Kategorie-Symbole stammen von <a href="https://openmoji.org/">OpenMoji</a>,
+      dem freien Emoji-Projekt der HfG Schwäbisch Gmünd, unter der Lizenz
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
 
     <h2 id="impressum">Impressum</h2>
     ${settings.imprint.trim() ? html`<p class="description">${settings.imprint}</p>` : missing('Das Impressum')}`;

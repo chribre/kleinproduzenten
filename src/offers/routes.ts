@@ -44,6 +44,8 @@ offerRoutes.get('/', (c) => {
 offerRoutes.get('/api/angebote', async (c) => {
   const username = c.req.query('anbieter');
   let offers: Offer[];
+  // Kategorien, die es im Kartenausschnitt gibt (für die runden Knöpfe), unabhängig von der Kategorie-Auswahl
+  let presentCategories: string[] = [];
 
   if (username) {
     offers = await findActiveOffersOfUsername(username);
@@ -54,16 +56,21 @@ offerRoutes.get('/api/angebote', async (c) => {
     }
     // Mehrere Kategorien sind mit Komma getrennt; unbekannte werden ignoriert
     const categories = (c.req.query('category') ?? '').split(',').filter((key) => findCategory(key));
-    offers = await findOffersOnMap({
+    const filter = {
       bbox: bbox as [number, number, number, number],
-      categories,
       freeOnly: c.req.query('free') === '1',
       search: (c.req.query('q') ?? '').trim().slice(0, 100) || undefined,
-    });
+    };
+    offers = await findOffersOnMap({ ...filter, categories });
+    // Ist eine Kategorie gewählt, fragen wir ein zweites Mal ohne diese Auswahl,
+    // damit die Knöpfe der anderen Kategorien sichtbar bleiben.
+    const all = categories.length > 0 ? await findOffersOnMap(filter) : offers;
+    presentCategories = [...new Set(all.map((offer) => offer.category))];
   }
 
   return c.json({
     type: 'FeatureCollection',
+    categories: presentCategories,
     features: offers.map((offer) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [offer.lon, offer.lat] },

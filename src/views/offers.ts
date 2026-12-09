@@ -2,7 +2,7 @@
 
 import { html } from 'hono/html';
 import { config } from '../config.ts';
-import { categories } from '../offers/categories.ts';
+import { categories, categoryIconUrl } from '../offers/categories.ts';
 import type { Offer } from '../offers/repository.ts';
 import { DURATIONS, UNITS } from '../offers/validation.ts';
 import {
@@ -57,6 +57,12 @@ export function mapPage() {
         </details>
       </div>
     </form>
+    <!-- Runde Kategorie-Knöpfe. map.js zeigt nur die, die es im Kartenausschnitt gibt. -->
+    <div class="category-icons" id="category-icons" aria-label="Kategorien im Kartenausschnitt">
+      ${categories.map(
+        (c) => html`<button type="button" data-category="${c.key}" title="${c.label}" aria-label="${c.label}" aria-pressed="false" style="--color:${c.color}" hidden><img src="${categoryIconUrl(c.key)}" alt=""></button>`,
+      )}
+    </div>
     <aside class="side-panel" id="panel" data-sheet="peek">
       <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Liste größer oder kleiner ziehen"></button>
       <div class="panel-head">

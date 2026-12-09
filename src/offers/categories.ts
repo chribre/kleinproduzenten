@@ -5,6 +5,7 @@
 // - label:        Name auf der Webseite
 // - color:        Farbe des Kreises auf der Karte
 // - defaultDays:  vorgeschlagene Laufzeit beim Erstellen (Salat verdirbt schneller als Eingemachtes)
+// - Symbol:       public/kategorien/<key>.svg (OpenMoji, CC BY-SA 4.0, siehe LIZENZ.md dort)
 //
 // Welche Kategorien eine Instanz sperrt, kommt in Meilenstein 2 (Hausregeln).
 
@@ -30,4 +31,9 @@ export const categories: Category[] = [
 
 export function findCategory(key: string): Category | undefined {
   return categories.find((category) => category.key === key);
+}
+
+// Adresse des Symbols einer Kategorie (für die runden Knöpfe auf der Karte)
+export function categoryIconUrl(key: string): string {
+  return `/static/kategorien/${key}.svg`;
 }
