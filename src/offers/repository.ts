@@ -160,12 +160,38 @@ export type MapFilter = {
   search?: string;
 };
 
-// Für die Suche mit ILIKE: % und _ haben dort eine Sonderbedeutung ("beliebige
-// Zeichen"). Tippt jemand sie ein, sollen sie als normale Zeichen gelten.
+// Reihenfolge der Angebotsliste in der Seitenleiste (Wunsch von Christian):
+//   1. neue Angebote (höchstens NEW_DAYS Tage alt), neueste zuerst
+//   2. bald endende (in weniger als ENDING_DAYS Tagen), die zuerst endenden oben
+//   3. alle übrigen, neueste zuerst
+const NEW_DAYS = 3;
+const ENDING_DAYS = 3;
+
+// Gruppe 1, 2 oder 3 (siehe oben) für ein Angebot
+const listGroup = sql`CASE
+    WHEN offers.created_at > now() - make_interval(days => ${NEW_DAYS}) THEN 1
+    WHEN offers.ends_at < now() + make_interval(days => ${ENDING_DAYS}) THEN 2
+    ELSE 3
+  END`;
+
+// Innerhalb einer Gruppe: neue und übrige nach Alter, bald endende nach Ende
+const listOrder = sql`${listGroup},
+  CASE WHEN ${listGroup} = 2 THEN offers.ends_at END ASC,
+  offers.created_at DESC`;
+
 // Alle aktiven Angebote im sichtbaren Kartenausschnitt.
+//
+// Damit bei einem großen Ausschnitt nicht ein einziger Betrieb die ganze Liste
+// füllt, wird reihum sortiert: Zuerst kommt von jedem Anbieter sein bestes
+// Angebot (nach der Reihenfolge oben), dann von jedem das zweitbeste usw.
+// Sind nur wenige Anbieter im Ausschnitt, stehen dadurch automatisch
+// mehrere Angebote pro Anbieter weit oben.
+//
+// "runde" zählt dafür die Angebote je Anbieter durch (1 = sein bestes).
 export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
   return sql<Offer[]>`
-    SELECT ${offerColumns}
+    SELECT ${offerColumns},
+      row_number() OVER (PARTITION BY offers.user_id ORDER BY ${listOrder}) AS runde
     FROM offers JOIN users ON users.id = offers.user_id
     WHERE offers.status = 'active' AND NOT offers.hidden AND users.status = 'active'
       AND offers.starts_at <= now()
@@ -177,7 +203,7 @@ export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
       ${filter.categories && filter.categories.length > 0 ? sql`AND offers.category IN ${sql(filter.categories)}` : sql``}
       ${filter.freeOnly ? sql`AND offers.price_type = 'free'` : sql``}
       ${filter.search ? searchCondition(filter.search) : sql``}
-    ORDER BY offers.created_at DESC
+    ORDER BY runde, ${listOrder}
     LIMIT 500
   `;
 }
@@ -218,7 +244,7 @@ export async function findActiveOffersOfUsername(username: string): Promise<Offe
       AND offers.starts_at <= now()
       AND offers.ends_at > now()
       AND in_saison(offers.season_start, offers.season_end)
-    ORDER BY offers.created_at DESC
+    ORDER BY ${listOrder}
     LIMIT 500
   `;
 }

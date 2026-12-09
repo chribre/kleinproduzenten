@@ -470,6 +470,15 @@ await sql`
           'Ich habe einen großen Garten in Penzlin und viele Äpfel übrig.')
 `;
 
+// Damit die Sortierung der Liste (neu, bald endend, Rest) sichtbar wird:
+// Etwa ein Viertel der Testangebote bleibt "neu", die übrigen werden so
+// zurückdatiert, als wären sie vor 4 bis 20 Tagen eingestellt worden.
+await sql`
+  UPDATE offers SET created_at = now() - make_interval(days => 4 + floor(random() * 17)::int)
+  WHERE random() < 0.75
+    AND user_id IN (SELECT id FROM users WHERE email LIKE '%@test.invalid')
+`;
+
 console.log(`\nFertig: ${providers.length + professionals.length} Testkonten, ${offerCount} Angebote, 1 Konto ohne Angebote (kundin@test.invalid), 4 Beispiel-Gespräche.`);
 console.log(`Anmelden z. B. mit ${providers[0]!.username}@test.invalid und dem Passwort "${PASSWORD}".`);
 console.log(`Adminpanel: admin@test.invalid (gleiches Passwort), dann „Admin“ im Menü.`);
