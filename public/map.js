@@ -169,17 +169,14 @@ filterForm.elements.q.addEventListener('input', () => {
   searchTimer = setTimeout(filtersChanged, 350);
 });
 
-// Kategorie-Feld: Beschriftung des Chips zeigt die Auswahl; Klick außerhalb schließt das Feld
+// Kategorie-Feld: Chip wird grün, wenn etwas gewählt ist; Klick außerhalb schließt das Feld
 const categoryMenu = document.getElementById('category-menu');
 const categorySummary = document.getElementById('category-summary');
 
 function updateCategoryLabel() {
-  const checked = [...categoryMenu.querySelectorAll('input:checked')];
-  const names = checked.map((box) => box.parentElement.textContent.trim());
-  if (names.length === 0) categorySummary.textContent = 'Kategorie ▾';
-  else if (names.length <= 2) categorySummary.textContent = names.join(', ') + ' ▾';
-  else categorySummary.textContent = `${names.length} Kategorien ▾`;
-  categorySummary.classList.toggle('active', names.length > 0);
+  // Der Chip heißt immer „Kategorie“; ist etwas gewählt, wird er grün
+  const anyChecked = categoryMenu.querySelector('input:checked') !== null;
+  categorySummary.classList.toggle('active', anyChecked);
 }
 categoryMenu.addEventListener('change', () => {
   updateCategoryLabel();
