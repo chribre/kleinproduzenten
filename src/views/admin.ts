@@ -130,10 +130,11 @@ export function adminPage(data: {
             <form method="post" action="/admin/moderation/${a.id}/entziehen" class="inline"><button type="submit" class="link danger">Rolle entziehen</button></form></li>`,
         )}</ul>`}
     <form method="post" action="/admin/moderation" class="inline-form">
-      <select name="user_id" required aria-label="Konto">
-        <option value="">Konto wählen …</option>
-        ${candidates.map((a) => html`<option value="${a.id}">${a.display_name} (@${a.username})</option>`)}
-      </select>
+      <input name="account" list="moderations-kandidaten" required autocomplete="off" aria-label="Konto"
+        placeholder="Name oder @benutzername tippen …">
+      <datalist id="moderations-kandidaten">
+        ${candidates.map((a) => html`<option value="@${a.username}">${a.display_name}</option>`)}
+      </datalist>
       <button type="submit">Zur Moderation machen</button>
     </form>
   </section>

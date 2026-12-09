@@ -28,7 +28,7 @@ import { newsForm } from '../views/news.ts';
 import { uploadedImages } from '../news/markdown.ts';
 import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { adminPage } from '../views/admin.ts';
-import { setModerator } from '../moderation/repository.ts';
+import { findAccountId, setModerator } from '../moderation/repository.ts';
 import {
   REGISTRATION_MODES,
   createInvite,
@@ -100,8 +100,8 @@ adminRoutes.post('/admin/einladungen/:code/loeschen', async (c) => {
 // Moderationsrolle vergeben (Auswahl im Formular) oder entziehen
 adminRoutes.post('/admin/moderation', async (c) => {
   const field = await readForm(c);
-  const userId = Number(field('user_id', 12));
-  if (Number.isInteger(userId) && userId > 0) await setModerator(userId, true);
+  const userId = await findAccountId(field('account', 100));
+  if (userId) await setModerator(userId, true);
   return c.redirect('/admin#rollen');
 });
 

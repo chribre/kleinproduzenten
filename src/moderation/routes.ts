@@ -23,6 +23,7 @@ import {
 import {
   WARNING_REASONS,
   createWarning,
+  findAccountId,
   listBadgeClaims,
   listWarnings,
   markWarningRead,
@@ -78,11 +79,11 @@ moderationRoutes.post('/moderation/pruefen/:userId{[0-9]+}/:badgeId{[0-9]+}/:act
 
 moderationRoutes.post('/moderation/warnungen', async (c) => {
   const form = (await c.req.parseBody()) as Record<string, string>;
-  const userId = Number(form['user_id']);
+  const userId = await findAccountId(String(form['account'] ?? ''));
   const reason = (String(form['reason'] ?? '') in WARNING_REASONS ? form['reason'] : 'sonstiges') as WarningReason;
   const message = String(form['message'] ?? '').trim().slice(0, 1000);
   // Ohne Konto, oder „Sonstiges“ ohne Text: nichts verschicken
-  if (!Number.isInteger(userId) || userId <= 0 || (reason === 'sonstiges' && !message)) {
+  if (!userId || (reason === 'sonstiges' && !message)) {
     return c.redirect('/moderation#warnungen');
   }
   await createWarning(userId, c.get('user')!.id, reason, message);

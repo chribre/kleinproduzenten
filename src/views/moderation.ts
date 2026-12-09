@@ -4,6 +4,7 @@
 // Einstellungen, Auszeichnungen anlegen und Neuigkeiten bleiben im Adminpanel (/admin).
 
 import { html } from 'hono/html';
+import { asset } from './asset.ts';
 import { config } from '../config.ts';
 import type { Account, OpenReport } from '../admin/repository.ts';
 import { WARNING_REASONS, type BadgeClaim, type Warning } from '../moderation/repository.ts';
@@ -66,7 +67,8 @@ export function moderationPage(data: {
       die geprüften erhalten; neu ausgewählte sind wieder ungeprüft.</p>
     ${claims.length === 0
       ? html`<p class="meta">Noch niemand hat Auszeichnungen am Profil.</p>`
-      : html`<table class="accounts">
+      : html`<input type="search" class="table-search" data-filter="pruef-tabelle" placeholder="Anbieter oder Auszeichnung suchen …" aria-label="Auszeichnungen durchsuchen">
+        <table class="accounts" id="pruef-tabelle">
           <thead><tr><th>Anbieter</th><th>Auszeichnung</th><th>Status</th><th></th></tr></thead>
           <tbody>${claims.map(
             (c) => html`<tr>
@@ -87,11 +89,11 @@ export function moderationPage(data: {
       Für wiederholte oder schwere Verstöße gibt es weiterhin das Sperren unter „Konten“.</p>
     ${sent ? html`<p class="notice">Warnung verschickt.</p>` : ''}
     <form method="post" action="/moderation/warnungen" class="offer-form">
-      <label>An
-        <select name="user_id" required>
-          <option value="">Konto wählen …</option>
-          ${warnable.map((a) => html`<option value="${a.id}">${a.display_name} (@${a.username})</option>`)}
-        </select>
+      <label>An (Name oder @benutzername tippen, dann aus der Liste wählen)
+        <input name="account" list="warnbare-konten" required autocomplete="off" placeholder="z. B. Familie Krause">
+        <datalist id="warnbare-konten">
+          ${warnable.map((a) => html`<option value="@${a.username}">${a.display_name}</option>`)}
+        </datalist>
       </label>
       <label>Grund
         <select name="reason">
@@ -118,7 +120,8 @@ export function moderationPage(data: {
 
   <section id="konten" class="admin-section">
     <h2>Konten (${accounts.length})</h2>
-    <table class="accounts">
+    <input type="search" class="table-search" data-filter="konten-tabelle" placeholder="Name, @benutzername oder E-Mail suchen …" aria-label="Konten durchsuchen">
+    <table class="accounts" id="konten-tabelle">
       <thead><tr><th>Name</th><th>E-Mail</th><th>Rolle / Status</th><th></th></tr></thead>
       <tbody>
         ${accounts.map(
@@ -131,7 +134,8 @@ export function moderationPage(data: {
         )}
       </tbody>
     </table>
-  </section>`;
+  </section>
+  <script src="${asset('table-filter.js')}"></script>`;
 }
 
 const STATUS_LABELS = { active: 'aktiv', pending: 'Antrag offen', blocked: 'gesperrt' };

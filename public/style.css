@@ -435,3 +435,4 @@ ul.badges li.verified { border-color: var(--green); }
 .report summary { list-style: none; }
 .report summary::-webkit-details-marker { display: none; }
 .report .flag { width: 1.2em; height: 1.2em; vertical-align: -0.25em; margin-right: 0.25em; }
+.table-search { width: 100%; max-width: 420px; margin: 0.3rem 0 0.6rem; }

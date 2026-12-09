@@ -602,19 +602,18 @@ test('Eigenes CSS aus dem Adminpanel wird als /instanz.css ausgeliefert', { skip
 test('Moderation: Rolle vom Admin, Warnungen, geprüfte Auszeichnungen', { skip }, async () => {
   const admin = await login('garten@example.org');
   const modCookie = await register('mona');
-  const [mona] = await sql!`SELECT id FROM users WHERE username = 'mona'`;
   // Ohne Rolle: keine Moderationsseite
   assert.equal((await app!.request('/moderation', { headers: { cookie: modCookie } })).status, 403);
 
   // Admin vergibt die Rolle; danach Moderation ja, Instanz-Einstellungen nein
-  await post('/admin/moderation', { user_id: String(mona!['id']) }, admin.cookie);
+  await post('/admin/moderation', { account: '@mona' }, admin.cookie);
   assert.equal((await app!.request('/moderation', { headers: { cookie: modCookie } })).status, 200);
   assert.equal((await app!.request('/admin', { headers: { cookie: modCookie } })).status, 403);
 
   // Warnung an ein Konto: erscheint auf dessen „Meine Seite“, bis „Verstanden“
   const userCookie = await register('gewarnt');
   const [warned] = await sql!`SELECT id FROM users WHERE username = 'gewarnt'`;
-  await post('/moderation/warnungen', { user_id: String(warned!['id']), reason: 'kommunikation', message: 'Bitte freundlich bleiben.' }, modCookie);
+  await post('/moderation/warnungen', { account: 'Test gewarnt', reason: 'kommunikation', message: 'Bitte freundlich bleiben.' }, modCookie);
   const dashboard = async () => (await app!.request('/uebersicht', { headers: { cookie: userCookie } })).text();
   assert.match(await dashboard(), /Bitte freundlich bleiben/);
   const [warning] = await sql!`SELECT id FROM warnings`;

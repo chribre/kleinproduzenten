@@ -89,6 +89,25 @@ export async function setBadgeVerified(userId: number, badgeId: number, verified
   await sql`UPDATE user_badges SET verified = ${verified} WHERE user_id = ${userId} AND badge_id = ${badgeId}`;
 }
 
+// ---------- Konto aus einem Eingabefeld finden ----------
+
+// Die Formulare haben ein Textfeld mit Vorschlagsliste (<datalist>). Gewählt wird
+// „@benutzername“; getippt werden kann auch der Benutzername ohne @ oder der
+// genaue Anzeigename (wenn er nur einmal vorkommt). Gibt die Nummer des Kontos zurück.
+export async function findAccountId(text: string): Promise<number | null> {
+  const input = text.trim();
+  if (!input) return null;
+  const username = input.replace(/^@/, '').toLowerCase();
+  const rows = await sql<{ id: number }[]>`
+    SELECT id FROM users WHERE username = ${username}
+    UNION ALL
+    SELECT id FROM users WHERE lower(display_name) = lower(${input})
+      AND (SELECT count(*) FROM users WHERE lower(display_name) = lower(${input})) = 1
+    LIMIT 1
+  `;
+  return rows[0]?.id ?? null;
+}
+
 // ---------- Rolle vergeben (nur Admins) ----------
 
 export async function setModerator(userId: number, isModerator: boolean): Promise<void> {
