@@ -12,12 +12,12 @@ const timeFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'sh
 // nicht selbst die Empfänger sind.
 export function requestForm(
   action: string,
-  options = { label: 'Nachricht an die anbietende Person', text: 'Hallo, ist das Angebot noch verfügbar?', button: 'Anfragen' },
+  options = { label: 'Nachricht an die anbietende Person', placeholder: 'Hallo, ist das Angebot noch verfügbar?', button: 'Anfragen' },
 ) {
   return html`
   <form method="post" action="${action}" class="request-form">
     <label>${options.label}
-      <textarea name="body" rows="3" required maxlength="${MAX_MESSAGE_LENGTH}">${options.text}</textarea>
+      <textarea name="body" rows="3" required maxlength="${MAX_MESSAGE_LENGTH}" placeholder="${options.placeholder}"></textarea>
     </label>
     <button type="submit" class="button">${options.button}</button>
   </form>`;

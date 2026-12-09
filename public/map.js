@@ -499,13 +499,16 @@ function renderList() {
     listElement.append(element('p', 'empty', text));
     return;
   }
-  for (const feature of state.features) {
+  // Das ausgewählte Angebot steht immer ganz oben, der Rest in der gewohnten Reihenfolge
+  const selected = state.features.filter((feature) => feature.properties.id === state.selectedId);
+  const others = state.features.filter((feature) => feature.properties.id !== state.selectedId);
+  for (const feature of [...selected, ...others]) {
     listElement.append(offerCard(feature));
   }
 
-  // Das ausgewählte Angebot in den sichtbaren Bereich der Liste holen
-  const selected = listElement.querySelector('.offer-card.selected');
-  if (selected) selected.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  // Mit Auswahl an den Anfang der Liste springen. Bewusst nur die Liste scrollen
+  // (kein scrollIntoView): Das würde auf dem Handy auch das Listen-Blatt aufziehen.
+  if (selected.length > 0) listElement.scrollTop = 0;
 }
 
 // Angebot auswählen (oder wieder zuklappen, wenn es schon ausgewählt ist)

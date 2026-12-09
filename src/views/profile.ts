@@ -110,7 +110,7 @@ function contactBox(profile: Profile, viewer: CurrentUser | null) {
   ${viewer
     ? requestForm(`/${profile.username}/nachricht`, {
         label: `Nachricht an ${profile.display_name}`,
-        text: '',
+        placeholder: '',
         button: 'Nachricht senden',
       })
     : html`<p><a class="button" href="/anmelden">Zum Schreiben anmelden</a></p>`}`;

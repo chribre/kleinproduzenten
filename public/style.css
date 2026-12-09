@@ -137,11 +137,11 @@ form .chip, .chip {
 .search:has(details[open]) { z-index: 6; }
 .chip:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
 
-/* Runde Kategorie-Knöpfe (nur Kategorien im Kartenausschnitt).
-   Handy: waagrechte Reihe unter den Chips. Großer Bildschirm: senkrecht neben der Liste. */
+/* Runde Kategorie-Knöpfe (nur Kategorien im Kartenausschnitt), senkrecht neben der Liste.
+   Auf dem Handy ausgeblendet: dort reicht der Chip „Filter“. */
 .category-icons {
   position: absolute; z-index: 3; top: 104px; left: 10px; right: 56px;
-  display: flex; gap: 8px; overflow-x: auto; padding: 3px; scrollbar-width: none;
+  display: none; gap: 8px; overflow-x: auto; padding: 3px; scrollbar-width: none;
   pointer-events: none;
 }
 .category-icons::-webkit-scrollbar { display: none; }
@@ -153,7 +153,7 @@ form .chip, .chip {
 .category-icons button img { width: 100%; height: 100%; display: block; }
 .category-icons button[aria-pressed="true"] { border-color: var(--color); box-shadow: 0 0 0 2px var(--color); }
 @media (min-width: 761px) {
-  .category-icons { top: 70px; left: 394px; right: auto; flex-direction: column; overflow: visible; }
+  .category-icons { display: flex; top: 70px; left: 394px; right: auto; flex-direction: column; overflow: visible; }
   .category-icons button { width: 48px; height: 48px; }
 }
 
