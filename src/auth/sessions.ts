@@ -21,6 +21,7 @@ export type CurrentUser = {
   username: string;
   display_name: string;
   is_admin: boolean;
+  is_moderator: boolean; // Moderationsrolle (Admins dürfen alles, was Moderierende dürfen)
   unread: number; // ungelesene Nachrichten, für die Kopfzeile
 };
 
@@ -61,7 +62,7 @@ export async function loadUser(c: Context, next: Next): Promise<void> {
 
   if (token) {
     const rows = await sql<Omit<CurrentUser, 'unread'>[]>`
-      SELECT users.id, users.username, users.display_name, users.is_admin
+      SELECT users.id, users.username, users.display_name, users.is_admin, users.is_moderator
       FROM sessions
       JOIN users ON users.id = sessions.user_id
       WHERE sessions.token = ${token} AND sessions.expires_at > now()
@@ -85,6 +86,14 @@ export async function requireUser(c: Context, next: Next): Promise<Response | vo
 }
 
 // Middleware für das Adminpanel: nur für Admins
+// Für die Moderationsseite: Moderierende und Admins
+export async function requireModerator(c: Context, next: Next): Promise<Response | void> {
+  const user = c.get('user');
+  if (!user) return c.redirect('/anmelden');
+  if (!user.is_admin && !user.is_moderator) return c.text('Nur für die Moderation.', 403);
+  await next();
+}
+
 export async function requireAdmin(c: Context, next: Next): Promise<Response | void> {
   const user = c.get('user');
   if (!user) return c.redirect('/anmelden');

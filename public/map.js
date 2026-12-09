@@ -603,7 +603,7 @@ function offerCard(feature) {
     logo = element('img', 'seal');
     logo.src = seal.image;
     logo.alt = seal.name;
-    logo.title = seal.name;
+    logo.title = seal.verified ? `${seal.name} (von der Moderation geprüft)` : seal.name;
   }
   if (state.mode === 'provider' || isSelected) {
     // Liste eines einzelnen Anbieters oder aufgeklappt (Name steht dann in den
@@ -619,7 +619,12 @@ function offerCard(feature) {
 
   if (textBadges.length > 0) {
     const list = element('ul', 'badges small');
-    for (const badge of textBadges) list.append(element('li', '', badge.name));
+    for (const badge of textBadges) {
+      // ✓ = von der Moderation geprüft
+      const item = element('li', badge.verified ? 'verified' : '', badge.verified ? `${badge.name} ✓` : badge.name);
+      if (badge.verified) item.title = 'Von der Moderation geprüft';
+      list.append(item);
+    }
     body.append(list);
   }
 

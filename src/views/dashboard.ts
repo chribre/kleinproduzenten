@@ -1,6 +1,6 @@
 // HTML für „Meine Seite“ (/uebersicht): die persönliche Übersicht.
 //
-// Vier Bereiche:
+// Vier Bereiche (darüber, falls vorhanden, Warnungen der Moderation):
 //   - Kopf mit Profilbild und Links zur eigenen Anbieterseite und zum Bearbeiten
 //   - eigene Angebote zum Verwalten (bald ablaufende zuerst)
 //   - die neuesten Nachrichten
@@ -11,6 +11,7 @@ import type { CurrentUser } from '../auth/sessions.ts';
 import type { Offer } from '../offers/repository.ts';
 import type { ConversationSummary } from '../messages/repository.ts';
 import type { FollowedProvider } from '../users/follows.ts';
+import { WARNING_REASONS, type Warning } from '../moderation/repository.ts';
 import { DURATIONS } from '../offers/validation.ts';
 import { needsExtensionPrompt, needsStillThereQuestion } from '../offers/format.ts';
 import { inboxList } from './messages.ts';
@@ -27,11 +28,20 @@ export function dashboard(options: {
   conversations: ConversationSummary[];
   followed: FollowedProvider[];
   followedOffers: Offer[];
+  warnings: Warning[]; // ungelesene Warnungen der Moderation
 }) {
-  const { user, avatarPath, ownOffers, conversations, followed, followedOffers } = options;
+  const { user, avatarPath, ownOffers, conversations, followed, followedOffers, warnings } = options;
 
   return html`
   <section class="dashboard">
+    ${warnings.map(
+      (w) => html`<div class="warning-box">
+        <strong>Hinweis der Moderation: ${WARNING_REASONS[w.reason]}</strong>
+        ${w.message ? html`<p>${w.message}</p>` : ''}
+        <p class="meta">Bitte beachte die <a href="/ueber">Hausregeln</a>. Bei Fragen kannst du der Instanzleitung schreiben.</p>
+        <form method="post" action="/warnungen/${w.id}/verstanden"><button type="submit" class="secondary">Verstanden</button></form>
+      </div>`,
+    )}
     <header class="profile-head">
       ${avatar({ avatar_path: avatarPath, display_name: user.display_name })}
       <div>

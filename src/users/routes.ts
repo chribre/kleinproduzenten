@@ -10,6 +10,7 @@
 // Diese Routen werden in app.ts als letzte eingebunden: /benutzername passt auf
 // fast jede Adresse, deshalb kommen alle festen Seiten (/anmelden usw.) vorher dran.
 
+import { unreadWarnings } from '../moderation/repository.ts';
 import { badgeIdsFrom, getUserBadgeIds, listBadges, setUserBadges } from '../badges/repository.ts';
 import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
@@ -50,6 +51,7 @@ userRoutes.get('/uebersicht', requireUser, async (c) => {
     conversations: await listConversations(user.id),
     followed: await listFollowed(user.id),
     followedOffers: await findOffersOfFollowed(user.id),
+    warnings: await unreadWarnings(user.id),
   });
   return c.html(layout({ title: 'Meine Seite', user, body }));
 });
@@ -77,6 +79,7 @@ async function profileValues(userId: number) {
     bio: profile.bio,
     availability: profile.availability,
     website: profile.website,
+    account_type: profile.account_type,
     place_name: profile.place_name,
     lat: profile.exact_lat === null ? '' : String(profile.exact_lat),
     lon: profile.exact_lon === null ? '' : String(profile.exact_lon),

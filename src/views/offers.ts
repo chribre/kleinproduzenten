@@ -90,12 +90,16 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
   const quantity = formatQuantity(offer);
   return html`
   <article class="offer-detail">
-    <a class="offer-provider" href="/${offer.username}">
-      ${offer.avatar_path
-        ? html`<img class="avatar small" src="${uploadUrl(offer.avatar_path)}" alt="">`
-        : html`<span class="avatar small initial" aria-hidden="true">${offer.display_name.charAt(0).toUpperCase()}</span>`}
-      ${offer.display_name}
-    </a>
+    <!-- Über dem Bild: links der Anbieter, rechts „Angebot melden“ (Formular klappt darunter auf) -->
+    <div class="offer-top">
+      <a class="offer-provider" href="/${offer.username}">
+        ${offer.avatar_path
+          ? html`<img class="avatar small" src="${uploadUrl(offer.avatar_path)}" alt="">`
+          : html`<span class="avatar small initial" aria-hidden="true">${offer.display_name.charAt(0).toUpperCase()}</span>`}
+        ${offer.display_name}
+      </a>
+      ${isLoggedIn && !isOwner ? reportForm({ name: 'offer_id', value: String(offer.id) }, 'Angebot') : ''}
+    </div>
     <img class="offer-image ${offer.image_path ? '' : 'placeholder'}" src="${imageUrl(offer)}" alt="" style="background:${categoryColor(offer.category)}">
     <p class="category">${categoryLabel(offer.category)}</p>
     <h1>${offer.title}</h1>
@@ -126,7 +130,6 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
       : isLoggedIn
         ? requestForm(`/angebote/${offer.id}/anfragen`)
         : html`<p><a class="button" href="/anmelden">Zum Anfragen anmelden</a></p>`}
-    ${isLoggedIn && !isOwner ? reportForm({ name: 'offer_id', value: String(offer.id) }, 'Angebot') : ''}
   </article>
   <script src="${asset('offer-map.js')}"></script>`;
 }

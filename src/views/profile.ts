@@ -43,7 +43,7 @@ export function profilePage(options: {
       ${avatar(profile)}
       <div>
         <h1>${profile.display_name}</h1>
-        <p class="meta">@${profile.username}${profile.place_name ? html` · ${profile.place_name}` : ''}</p>
+        <p class="meta">@${profile.username}${profile.place_name ? html` · ${profile.place_name}` : ''}${profile.account_type === 'gewerblich' ? ' · gewerblich' : ''}</p>
         ${badgeList(profile.badges)}
         ${profile.website
           ? html`<p><a href="${profile.website}" rel="noopener nofollow" target="_blank">${profile.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></p>`
@@ -180,6 +180,11 @@ export function profileForm(
     <label>Verfügbarkeitszeiten
       <input name="availability" maxlength="300" value="${v('availability')}" placeholder="z. B. Sa 9–12 Uhr, sonst nach Absprache">
     </label>
+    <fieldset>
+      <legend>Kontoart</legend>
+      <label class="check"><input type="radio" name="account_type" value="privat" ${v('account_type') !== 'gewerblich' ? 'checked' : ''}> Privat (eigener Garten, Hobby)</label>
+      <label class="check"><input type="radio" name="account_type" value="gewerblich" ${v('account_type') === 'gewerblich' ? 'checked' : ''}> Gewerblich (Hof, Gärtnerei, Betrieb)</label>
+    </fieldset>
     <label>Eigene Webseite (freiwillig)
       <input name="website" maxlength="200" value="${v('website')}" placeholder="z. B. www.mein-hof.de">
     </label>

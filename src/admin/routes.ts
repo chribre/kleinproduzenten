@@ -1,11 +1,11 @@
-// Adminpanel: nur für Admins (das erste Konto einer Instanz ist automatisch Admin).
+// Instanz-Einstellungen (/admin): nur für Admins (das erste Konto einer Instanz ist automatisch Admin).
 //
 //   GET  /admin                                  alles auf einer Seite
 //   POST /admin/einstellungen                    Registrierungsmodus, Hausregeln, Ausschlussliste, Impressum, eigenes CSS
 //   POST /admin/einladungen                      neuen Einladungslink erzeugen
 //   POST /admin/einladungen/:code/loeschen
-//   POST /admin/konten/:id/freigeben|ablehnen|sperren|entsperren
-//   POST /admin/meldungen/:id/angebot-ausblenden|konto-sperren|erledigt
+//   POST /admin/moderation                       Moderationsrolle vergeben (Meldungen, Anträge, Konten: siehe /moderation)
+//   POST /admin/moderation/:id/entziehen
 //   GET  /admin/neuigkeiten/neu                  Formular für einen neuen Beitrag
 //   POST /admin/neuigkeiten                      Beitrag veröffentlichen
 //   GET  /admin/neuigkeiten/:id                  Beitrag bearbeiten
@@ -28,6 +28,7 @@ import { newsForm } from '../views/news.ts';
 import { uploadedImages } from '../news/markdown.ts';
 import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { adminPage } from '../views/admin.ts';
+import { setModerator } from '../moderation/repository.ts';
 import {
   REGISTRATION_MODES,
   createInvite,
@@ -40,11 +41,6 @@ import {
   listAccounts,
   listNews,
   listOpenInvites,
-  listOpenReports,
-  rejectApplication,
-  resolveReport,
-  setAccountStatus,
-  setOfferHidden,
   updateNews,
   updateSettings,
   type RegistrationMode,
@@ -60,13 +56,12 @@ adminRoutes.get('/admin', async (c) => {
   const body = adminPage({
     settings: await getSettings(),
     saved: c.req.query('gespeichert') !== undefined,
-    reports: await listOpenReports(),
-    accounts: await listAccounts(),
     invites: await listOpenInvites(),
     news: await listNews(),
     badges: await listBadges(),
+    accounts: await listAccounts(),
   });
-  return c.html(layout({ title: 'Adminpanel', user: c.get('user'), body }));
+  return c.html(layout({ title: 'Instanz-Einstellungen', user: c.get('user'), body }));
 });
 
 // Formulartext holen, Leerraum am Rand entfernen und auf eine Höchstlänge kürzen
@@ -98,23 +93,17 @@ adminRoutes.post('/admin/einladungen/:code/loeschen', async (c) => {
   return c.redirect('/admin#einladungen');
 });
 
-adminRoutes.post('/admin/konten/:id{[0-9]+}/:action{freigeben|ablehnen|sperren|entsperren}', async (c) => {
-  const userId = Number(c.req.param('id'));
-  const action = c.req.param('action');
-  if (action === 'ablehnen') await rejectApplication(userId);
-  else await setAccountStatus(userId, action === 'sperren' ? 'blocked' : 'active');
-  return c.redirect(action === 'freigeben' || action === 'ablehnen' ? '/admin#antraege' : '/admin#konten');
+// Moderationsrolle vergeben (Auswahl im Formular) oder entziehen
+adminRoutes.post('/admin/moderation', async (c) => {
+  const field = await readForm(c);
+  const userId = Number(field('user_id', 12));
+  if (Number.isInteger(userId) && userId > 0) await setModerator(userId, true);
+  return c.redirect('/admin#rollen');
 });
 
-adminRoutes.post('/admin/meldungen/:id{[0-9]+}/:action{angebot-ausblenden|konto-sperren|erledigt}', async (c) => {
-  const reportId = Number(c.req.param('id'));
-  const report = (await listOpenReports()).find((r) => r.id === reportId);
-  if (report) {
-    if (c.req.param('action') === 'angebot-ausblenden' && report.offer_id) await setOfferHidden(report.offer_id, true);
-    if (c.req.param('action') === 'konto-sperren') await setAccountStatus(report.account_id, 'blocked');
-    await resolveReport(reportId);
-  }
-  return c.redirect('/admin#meldungen');
+adminRoutes.post('/admin/moderation/:id{[0-9]+}/entziehen', async (c) => {
+  await setModerator(Number(c.req.param('id')), false);
+  return c.redirect('/admin#rollen');
 });
 
 adminRoutes.get('/admin/neuigkeiten/neu', (c) => {

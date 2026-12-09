@@ -107,9 +107,14 @@ offerRoutes.get('/api/angebote', async (c) => {
         username: offer.username,
         displayName: offer.display_name,
         // Auszeichnungen von Angebot und Anbieter zusammen, jede nur einmal
+        // (geprüft, wenn die Moderation sie am Profil bestätigt hat)
         badges: [...offer.badges, ...offer.provider_badges]
           .filter((badge, i, all) => all.findIndex((b) => b.name === badge.name) === i)
-          .map((badge) => ({ name: badge.name, image: badge.image ? uploadUrl(badge.image) : null })),
+          .map((badge) => ({
+            name: badge.name,
+            image: badge.image ? uploadUrl(badge.image) : null,
+            verified: offer.provider_badges.some((b) => b.name === badge.name && b.verified),
+          })),
       },
     })),
   });

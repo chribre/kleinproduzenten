@@ -10,7 +10,13 @@ import { uploadUrl } from '../uploads.ts';
 export function badgeList(badges: BadgeLabel[], small = false) {
   if (badges.length === 0) return '';
   return html`<ul class="badges ${small ? 'small' : ''}" aria-label="Auszeichnungen">${badges.map(
-    (badge) => html`<li>${badge.image ? html`<img src="${uploadUrl(badge.image)}" alt="">` : ''}${badge.name}</li>`,
+    (badge) => {
+      const logo = badge.image ? html`<img src="${uploadUrl(badge.image)}" alt="">` : '';
+      // ✓ = von der Moderation geprüft
+      return badge.verified
+        ? html`<li class="verified" title="Von der Moderation geprüft">${logo}${badge.name} ✓</li>`
+        : html`<li>${logo}${badge.name}</li>`;
+    },
   )}</ul>`;
 }
 

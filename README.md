@@ -21,11 +21,17 @@ Stand: **Meilenstein 2 (Zugang und Moderation)**. Eine einzelne Instanz funktion
 - „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen. Abgelaufene oder vergebene Angebote mit einem Klick erneut einstellen.
 - **Auszeichnungen** wie „Öko-zertifiziert“, „Bioland“ oder „Natur im Garten“: Admins legen die Liste fest, auf Wunsch mit Logo des Gütesiegels, Anbietende wählen sie für ihr Profil oder einzelne Angebote aus (Selbstauskunft). Sichtbar als kleine Abzeichen auf Anbieterseite, Angebot, Kachel und Karte. Auf der Karte findet die Suche sie (z. B. „bioland“); außerdem können Admins Auszeichnungen einer Filtergruppe zuordnen (z. B. „Bioland“ und „Öko-zertifiziert“ als „Bio“), die dann im Kartenfilter erscheint. Anbietende können außerdem ihre eigene Webseite im Profil angeben.
 - **Dauerangebote** (z. B. eigene Apfelbäume, Ziegenkäse): laufen nicht fest ab, optional mit Saison (z. B. August bis Oktober). „Meine Seite“ fragt etwa alle zwei Monate dezent „Gibt es das noch?“. Ohne Antwort wird das Angebot nach drei Monaten ausgeblendet, nicht gelöscht, und ist mit einem Klick zurück.
-- **Adminpanel** unter `/admin` (nur für Admins, Link „Admin“ im Menü), alles auf einer Seite:
-  - Registrierungsmodus: offen, auf Antrag (Admins geben frei), nur mit Einladungslink, geschlossen.
-  - Hausregeln (stehen auf „Über“ und müssen bei der Registrierung bestätigt werden), Ausschlussliste (Begriffe, die in Angeboten nicht vorkommen dürfen) , Impressum (steht auf „Über“) und eigenes CSS, um das Aussehen der Instanz anzupassen (z. B. `:root { --green: #6a1b9a; }` für eine andere Hauptfarbe; wird als `/instanz.css` nach dem normalen Stylesheet geladen).
-  - Meldungen: Angemeldete können Angebote und Konten melden. Admins blenden Angebote aus oder sperren Konten.
-  - Konten freigeben, ablehnen, sperren, entsperren.
+- **Rollen:** normale Konten (Kontoart „privat“ oder „gewerblich“, im Profil wählbar), **Moderation** und **Admin**. Die Moderationsrolle vergibt ein Admin; am besten mehrere Personen.
+- **Moderation** unter `/moderation` (für Moderierende und Admins, Link „Moderation“ im Menü):
+  - Meldungen: Angemeldete melden Angebote über „🏳 Angebot melden“ oben rechts auf der Angebotsseite. Die Moderation blendet Angebote aus, sperrt Konten oder warnt.
+  - Anträge auf ein Konto freigeben oder ablehnen; Konten sperren und entsperren.
+  - Auszeichnungen prüfen: Geprüfte bekommen ein ✓ („Von der Moderation geprüft“), sonst gelten sie als Selbstauskunft.
+  - Warnungen mit Grund (falsches Produkt, unangemessene Kommunikation oder Inhalte, Sonstiges). Die Person sieht sie auf „Meine Seite“, bis sie „Verstanden“ drückt; die Moderation sieht den Verlauf.
+- **Instanz-Einstellungen** unter `/admin` (nur für Admins, Link „Admin“ im Menü), deutlich als sensibler Bereich markiert:
+  - Rollen: Moderation vergeben und entziehen.
+  - Registrierungsmodus: offen, auf Antrag (Moderation gibt frei), nur mit Einladungslink, geschlossen.
+  - Hausregeln (stehen auf „Über“ und müssen bei der Registrierung bestätigt werden), Ausschlussliste (Begriffe, die in Angeboten nicht vorkommen dürfen), Impressum (steht auf „Über“) und eigenes CSS, um das Aussehen der Instanz anzupassen (z. B. `:root { --green: #6a1b9a; }` für eine andere Hauptfarbe; wird als `/instanz.css` nach dem normalen Stylesheet geladen).
+  - Auszeichnungen anlegen, Einladungslinks erzeugen.
   - Neuigkeiten schreiben und bearbeiten: Markdown, Bilder per „Bild einfügen …“. Unter „Neuigkeiten“ erscheinen sie als Kacheln, jeder Beitrag hat eine eigene Artikelseite. Bilder nur vom eigenen Server.
 
 ## Noch nicht drin
@@ -47,7 +53,7 @@ Für einen echten Server: In `.env` `DOMAIN` und `PUBLIC_URL` auf deine Domain s
 
 ## Testdaten
 
-Für Tests gibt es ein Skript, das 10 private Anbietende und 2 Gemüsebetriebe (z. B. „Gartenbaubetrieb Hohenwankel“ mit Bioland-Siegel, Webseite und Versand) in der Mecklenburgischen Seenplatte mit zusammen knapp 60 Angeboten anlegt (alle Kategorien, vor allem Obst und Gemüse), Auszeichnungen mit Beispiel-Logos, dazu Beispiel-Hausregeln, eine Neuigkeit, eine Meldung und einen offenen Antrag. Passwort aller Testkonten: `testpasswort123`, Adminpanel mit `admin@test.invalid`.
+Für Tests gibt es ein Skript, das 10 private Anbietende und 2 Gemüsebetriebe (z. B. „Gartenbaubetrieb Hohenwankel“ mit Bioland-Siegel, Webseite und Versand) in der Mecklenburgischen Seenplatte mit zusammen knapp 60 Angeboten anlegt (alle Kategorien, vor allem Obst und Gemüse), Auszeichnungen mit Beispiel-Logos, dazu Beispiel-Hausregeln, eine Neuigkeit, eine Meldung und einen offenen Antrag. Passwort aller Testkonten: `testpasswort123`, Instanz-Einstellungen mit `admin@test.invalid`, Moderation mit `moderation@test.invalid`.
 
 ```sh
 docker compose exec app npx tsx src/seed.ts     # mit Docker
@@ -129,7 +135,7 @@ src/
     badges.ts            Auszeichnungen als Abzeichen und als Häkchen im Formular
     news.ts              HTML für Neuigkeiten: Kacheln, Artikel, Schreibformular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 013_eigenes_css.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 014_moderation.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
                          (beispiele/ enthält die Galeriebilder der Testdaten und unter siegel/ Beispiel-Logos fremder Marken, siehe HINWEIS.md;
                           kategorien/ die Kategorie-Symbole von OpenMoji, CC BY-SA 4.0)

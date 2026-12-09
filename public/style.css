@@ -416,3 +416,22 @@ ul.badges li { display: inline-flex; align-items: center; gap: 0.3rem; }
 ul.badges li img { height: 1.4em; width: auto; max-width: 3em; object-fit: contain; }
 ul.badges.small li img { height: 1.2em; }
 .badge-logo { height: 1.4em; width: auto; vertical-align: middle; margin-right: 0.3rem; }
+
+/* Warnung der Moderation auf „Meine Seite“ */
+.warning-box { border: 1px solid #e0b252; background: #fff8e1; border-radius: 8px; padding: 0.75rem 1rem; margin: 0.5rem 0 1rem; }
+.warning-box p { margin: 0.3rem 0; }
+ul.badges li.verified { border-color: var(--green); }
+/* Instanz-Einstellungen: deutlich als heikler Bereich erkennbar */
+.sensitive-note { border-left: 4px solid var(--danger); background: #fdecea; padding: 0.6rem 0.9rem; border-radius: 4px; }
+.inline-form { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.5rem; }
+/* Angebotsseite: Anbieter links, „Angebot melden“ rechts über dem Bild */
+.offer-top { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.offer-top .report { margin-top: 0; }
+/* Das Formular klappt als Karte direkt darunter auf (über dem Bild) */
+.offer-top .report form {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 5;
+  background: #fff; border-radius: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); padding: 0.75rem 1rem;
+}
+.report summary { list-style: none; }
+.report summary::-webkit-details-marker { display: none; }
+.report .flag { width: 1.2em; height: 1.2em; vertical-align: -0.25em; margin-right: 0.25em; }

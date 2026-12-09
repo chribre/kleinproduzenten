@@ -56,6 +56,7 @@ export function layout(options: {
           <a href="/angebote/neu" class="button">Angebot einstellen</a>
           <a href="/nachrichten">Nachrichten${user.unread > 0 ? html` <span class="badge">${user.unread}</span>` : ''}</a>
           <a href="/uebersicht">Meine Seite</a>
+          ${user.is_admin || user.is_moderator ? html`<a href="/moderation">Moderation</a>` : ''}
           ${user.is_admin ? html`<a href="/admin">Admin</a>` : ''}
           <form method="post" action="/abmelden" class="inline">
             <button type="submit" class="link">Abmelden (${user.display_name})</button>

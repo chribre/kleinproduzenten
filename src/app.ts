@@ -18,6 +18,7 @@ import { userRoutes } from './users/routes.ts';
 import { messageRoutes } from './messages/routes.ts';
 import { siteRoutes } from './site/routes.ts';
 import { adminRoutes } from './admin/routes.ts';
+import { moderationRoutes } from './moderation/routes.ts';
 import { layout, notFound } from './views/layout.ts';
 
 export const app = new Hono();
@@ -46,6 +47,7 @@ app.route('/', offerRoutes);
 app.route('/', messageRoutes);
 app.route('/', siteRoutes);
 app.route('/', adminRoutes);
+app.route('/', moderationRoutes);
 // Als letztes: /benutzername passt auf fast jede Adresse (siehe users/routes.ts)
 app.route('/', userRoutes);
 

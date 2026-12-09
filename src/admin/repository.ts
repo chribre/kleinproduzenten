@@ -8,7 +8,7 @@ import { sql } from '../db.ts';
 
 export const REGISTRATION_MODES = {
   offen: 'Offen: alle können sich registrieren',
-  antrag: 'Auf Antrag: Admins geben neue Konten frei',
+  antrag: 'Auf Antrag: die Moderation gibt neue Konten frei',
   einladung: 'Nur mit Einladung: Registrierung nur mit Einladungslink',
   geschlossen: 'Geschlossen: keine neuen Konten',
 } as const;
@@ -141,13 +141,15 @@ export type Account = {
   email: string;
   status: 'active' | 'pending' | 'blocked';
   is_admin: boolean;
+  is_moderator: boolean;
+  account_type: 'privat' | 'gewerblich';
   application_text: string;
   created_at: Date;
 };
 
 export async function listAccounts(): Promise<Account[]> {
   return sql<Account[]>`
-    SELECT id, username, display_name, email, status, is_admin, application_text, created_at
+    SELECT id, username, display_name, email, status, is_admin, is_moderator, account_type, application_text, created_at
     FROM users ORDER BY status = 'pending' DESC, created_at DESC
   `;
 }

@@ -19,6 +19,7 @@ export type Profile = {
   location_is_exact_public: boolean;
   avatar_path: string | null;
   website: string;
+  account_type: 'privat' | 'gewerblich'; // Garten/Hobby oder Hof/Betrieb
   badges: BadgeLabel[]; // Auszeichnungen (siehe src/badges)
 };
 
@@ -26,7 +27,7 @@ export async function getProfile(username: string): Promise<Profile | undefined>
   const rows = await sql<Profile[]>`
     SELECT id, username, display_name, bio, availability, place_name,
            ST_Y(location_public::geometry) AS lat, ST_X(location_public::geometry) AS lon,
-           location_is_exact_public, avatar_path, website,
+           location_is_exact_public, avatar_path, website, account_type,
            ${userBadgesJson} AS badges
     FROM users WHERE username = ${username} AND status = 'active' -- gesperrte und noch nicht freigegebene Konten sind unsichtbar
   `;
@@ -39,7 +40,7 @@ export async function getOwnProfile(userId: number) {
     SELECT id, username, display_name, bio, availability, place_name,
            ST_Y(location_public::geometry) AS lat, ST_X(location_public::geometry) AS lon,
            ST_Y(location_exact::geometry) AS exact_lat, ST_X(location_exact::geometry) AS exact_lon,
-           location_is_exact_public, avatar_path, website, '[]'::json AS badges
+           location_is_exact_public, avatar_path, website, account_type, '[]'::json AS badges
     FROM users WHERE id = ${userId}
   `;
   return rows[0];
@@ -53,6 +54,7 @@ export type ProfileInput = {
   location: Point | null; // null = kein Ort (nur bei alten Konten; Formulare verlangen einen)
   locationIsExactPublic: boolean;
   website?: string; // eigene Webseite (leer = keine); fehlt das Feld, bleibt die alte
+  accountType?: 'privat' | 'gewerblich'; // fehlt das Feld, bleibt die alte
 };
 
 export function parseProfileForm(form: Record<string, string>):
@@ -89,7 +91,10 @@ export function parseProfileForm(form: Record<string, string>):
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,
-    value: { displayName, bio, availability, placeName, location, locationIsExactPublic: form['exact_public'] === 'on', website },
+    value: {
+      displayName, bio, availability, placeName, location, locationIsExactPublic: form['exact_public'] === 'on', website,
+      accountType: form['account_type'] === 'gewerblich' ? 'gewerblich' : form['account_type'] === 'privat' ? 'privat' : undefined,
+    },
   };
 }
 
@@ -108,7 +113,8 @@ export async function updateProfile(userId: number, input: ProfileInput): Promis
       location_exact = ${toWkt(exact)},
       location_public = ${toWkt(shown)},
       location_is_exact_public = ${input.locationIsExactPublic},
-      website = COALESCE(${input.website ?? null}, website)
+      website = COALESCE(${input.website ?? null}, website),
+      account_type = COALESCE(${input.accountType ?? null}, account_type)
     WHERE id = ${userId}
   `;
 }

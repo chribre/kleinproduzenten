@@ -426,8 +426,8 @@ const professionals = [
 
 for (const pro of professionals) {
   const [user] = await sql<{ id: number }[]>`
-    INSERT INTO users (username, display_name, email, password_hash)
-    VALUES (${pro.username}, ${pro.name}, ${pro.username + '@test.invalid'}, ${passwordHash})
+    INSERT INTO users (username, display_name, email, password_hash, account_type)
+    VALUES (${pro.username}, ${pro.name}, ${pro.username + '@test.invalid'}, ${passwordHash}, 'gewerblich')
     RETURNING id
   `;
   await updateProfile(user!.id, {
@@ -471,6 +471,37 @@ await sql`
           'Ich habe einen großen Garten in Penzlin und viele Äpfel übrig.')
 `;
 
+// ---------- Moderation ----------
+
+// Moderationskonto. Anmelden: moderation@test.invalid (gleiches Passwort), dann „Moderation“ im Menü
+const [moderator] = await sql<{ id: number }[]>`
+  INSERT INTO users (username, display_name, email, password_hash, is_moderator)
+  VALUES ('mona', 'Mona (Moderation)', 'moderation@test.invalid', ${passwordHash}, true)
+  RETURNING id
+`;
+await updateProfile(moderator!.id, {
+  displayName: 'Mona (Moderation)',
+  bio: 'Testkonto für die Moderation.',
+  availability: '',
+  placeName: 'Penzlin',
+  location: { lat: 53.504, lon: 13.087 },
+  locationIsExactPublic: false,
+});
+
+// Hohenwankel hat das Bioland-Zertifikat vorgezeigt: geprüft
+await sql`
+  UPDATE user_badges SET verified = true
+  WHERE user_id = (SELECT id FROM users WHERE username = 'hohenwankel')
+    AND badge_id = (SELECT id FROM badges WHERE name = 'Bioland')
+`;
+
+// Eine ungelesene Warnung, damit man sie auf „Meine Seite“ von Familie Krause sieht
+await sql`
+  INSERT INTO warnings (user_id, moderator_id, reason, message)
+  SELECT id, ${moderator!.id}, 'inhalt', 'Das Foto bei „Minze für Tee“ zeigt keine Minze. Bitte tausche es aus.'
+  FROM users WHERE username = 'familie_krause'
+`;
+
 // Damit die Sortierung der Liste (neu, bald endend, Rest) sichtbar wird:
 // Etwa ein Viertel der Testangebote bleibt "neu", die übrigen werden so
 // zurückdatiert, als wären sie vor 4 bis 20 Tagen eingestellt worden.
@@ -482,7 +513,8 @@ await sql`
 
 console.log(`\nFertig: ${providers.length + professionals.length} Testkonten, ${offerCount} Angebote, 1 Konto ohne Angebote (kundin@test.invalid), 4 Beispiel-Gespräche.`);
 console.log(`Anmelden z. B. mit ${providers[0]!.username}@test.invalid und dem Passwort "${PASSWORD}".`);
-console.log(`Adminpanel: admin@test.invalid (gleiches Passwort), dann „Admin“ im Menü.`);
+console.log(`Instanz-Einstellungen: admin@test.invalid (gleiches Passwort), dann „Admin“ im Menü.`);
+console.log(`Moderation: moderation@test.invalid (gleiches Passwort), dann „Moderation“ im Menü.`);
 console.log('Tipp: In .env MAP_CENTER=53.5,12.95,9 setzen, dann startet die Karte über der Seenplatte.');
 
 await sql.end();

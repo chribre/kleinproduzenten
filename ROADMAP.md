@@ -32,6 +32,7 @@ Diese Punkte sind besprochen, aber für den Anfang nicht nötig.
 | Ortsdaten automatisch löschen | Genaue Orte abgelaufener Angebote nach 30 Tagen entfernen. |
 | Geprüfte Auszeichnungen | Auszeichnungen sind bisher Selbstauskunft. Später könnten Admins einzelne als „geprüft“ markieren (z. B. nach Vorlage des Öko-Zertifikats). |
 | Instanzname und Logo im Adminpanel | Name kommt bisher aus `INSTANCE_NAME` in der `.env`. Später im Adminpanel änderbar, dazu ein Logo neben dem Namen. Farben gehen schon über „Eigenes CSS“. |
+| Anbindung an Warenwirtschaft | Gewerbliche Anbieter könnten Angebote später automatisch aus ihrem Warenwirtschafts- oder Kassensystem einstellen und abmelden lassen (z. B. über eine kleine API mit Zugangsschlüssel pro Konto). Die Kontoart „gewerblich“ gibt es schon. |
 | Vollständiger Lizenztext | `LICENSE` enthält bisher nur den AGPL-Hinweis, der volle Text fehlt noch. |
 
 ## Ideen

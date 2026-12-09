@@ -438,7 +438,7 @@ test('Registrierung auf Antrag: erst nach Freigabe anmelden', { skip }, async ()
 
   const admin = await login('garten@example.org');
   const [user] = await sql!`SELECT id FROM users WHERE username = 'antragsteller'`;
-  await post(`/admin/konten/${user!['id']}/freigeben`, {}, admin.cookie);
+  await post(`/moderation/konten/${user!['id']}/freigeben`, {}, admin.cookie);
   assert.equal((await login('antragsteller@example.org')).status, 302);
   await setSettings({});
 });
@@ -487,9 +487,9 @@ test('Meldung führt zum Ausblenden, Sperren beendet die Anmeldung', { skip }, a
   assert.equal((await post('/melden', { offer_id: offerId, reason: 'Das ist kein Lebensmittel.' }, reporter)).status, 200);
 
   const admin = await login('garten@example.org');
-  assert.match(await (await app!.request('/admin', { headers: { cookie: admin.cookie } })).text(), /Das ist kein Lebensmittel/);
+  assert.match(await (await app!.request('/moderation', { headers: { cookie: admin.cookie } })).text(), /Das ist kein Lebensmittel/);
   const [report] = await sql!`SELECT id FROM reports WHERE resolved_at IS NULL`;
-  await post(`/admin/meldungen/${report!['id']}/angebot-ausblenden`, {}, admin.cookie);
+  await post(`/moderation/meldungen/${report!['id']}/angebot-ausblenden`, {}, admin.cookie);
 
   // Für andere nicht mehr zu sehen, für die Anbieterin schon (mit Hinweis)
   assert.equal((await app!.request(offerPath)).status, 404);
@@ -497,7 +497,7 @@ test('Meldung führt zum Ausblenden, Sperren beendet die Anmeldung', { skip }, a
 
   // Konto sperren: die Sitzung endet, die Anbieterseite verschwindet
   const [user] = await sql!`SELECT id FROM users WHERE username = 'meldehof'`;
-  await post(`/admin/konten/${user!['id']}/sperren`, {}, admin.cookie);
+  await post(`/moderation/konten/${user!['id']}/sperren`, {}, admin.cookie);
   assert.equal((await app!.request('/uebersicht', { headers: { cookie: provider } })).status, 302);
   assert.equal((await app!.request('/meldehof')).status, 404);
 });
@@ -598,3 +598,43 @@ test('Eigenes CSS aus dem Adminpanel wird als /instanz.css ausgeliefert', { skip
   assert.equal(await response.text(), ':root { --green: #6a1b9a; }');
   assert.match(await (await app!.request('/ueber')).text(), /href="\/instanz.css"/);
 });
+
+test('Moderation: Rolle vom Admin, Warnungen, geprüfte Auszeichnungen', { skip }, async () => {
+  const admin = await login('garten@example.org');
+  const modCookie = await register('mona');
+  const [mona] = await sql!`SELECT id FROM users WHERE username = 'mona'`;
+  // Ohne Rolle: keine Moderationsseite
+  assert.equal((await app!.request('/moderation', { headers: { cookie: modCookie } })).status, 403);
+
+  // Admin vergibt die Rolle; danach Moderation ja, Instanz-Einstellungen nein
+  await post('/admin/moderation', { user_id: String(mona!['id']) }, admin.cookie);
+  assert.equal((await app!.request('/moderation', { headers: { cookie: modCookie } })).status, 200);
+  assert.equal((await app!.request('/admin', { headers: { cookie: modCookie } })).status, 403);
+
+  // Warnung an ein Konto: erscheint auf dessen „Meine Seite“, bis „Verstanden“
+  const userCookie = await register('gewarnt');
+  const [warned] = await sql!`SELECT id FROM users WHERE username = 'gewarnt'`;
+  await post('/moderation/warnungen', { user_id: String(warned!['id']), reason: 'kommunikation', message: 'Bitte freundlich bleiben.' }, modCookie);
+  const dashboard = async () => (await app!.request('/uebersicht', { headers: { cookie: userCookie } })).text();
+  assert.match(await dashboard(), /Bitte freundlich bleiben/);
+  const [warning] = await sql!`SELECT id FROM warnings`;
+  await post(`/warnungen/${warning!['id']}/verstanden`, {}, userCookie);
+  assert.doesNotMatch(await dashboard(), /Bitte freundlich bleiben/);
+
+  // Auszeichnung am Profil bestätigen; bleibt geprüft, wenn das Profil gespeichert wird
+  await post('/admin/auszeichnungen', { name: 'Bioland', description: '' }, admin.cookie);
+  const [badge] = await sql!`SELECT id FROM badges WHERE name = 'Bioland'`;
+  await sql!`INSERT INTO user_badges (user_id, badge_id) VALUES (${warned!['id']}, ${badge!['id']})`;
+  await post(`/moderation/pruefen/${warned!['id']}/${badge!['id']}/bestaetigen`, {}, modCookie);
+  const profile = new URLSearchParams({ display_name: 'Gewarnt', lat: '53.5', lon: '12.7', place_name: 'Teststadt', account_type: 'gewerblich' });
+  profile.append('badge', String(badge!['id']));
+  await app!.request('/profil', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost', cookie: userCookie },
+    body: profile.toString(),
+  });
+  const page = await (await app!.request('/gewarnt')).text();
+  assert.match(page, /Bioland ✓/);
+  assert.match(page, /gewerblich/);
+});
+
