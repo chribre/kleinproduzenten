@@ -3,6 +3,7 @@
 // Hier steht jede SQL-Abfrage, die Angebote liest oder schreibt. Die Seiten
 // (routes.ts) rufen nur diese Funktionen auf und enthalten selbst kein SQL.
 
+import { PERMANENT_DAYS } from './validation.ts';
 import { categoriesMatching, likePattern } from './search.ts';
 import { sql } from '../db.ts';
 import { coarsen } from './location.ts';
@@ -32,6 +33,10 @@ export type Offer = {
   starts_at: Date;
   ends_at: Date;
   ask_before_expiry: boolean;
+  is_permanent: boolean; // Dauerangebot (siehe migrations/009_dauerangebote.sql)
+  season_start: number | null;
+  season_end: number | null;
+  in_season: boolean;
   status: 'active' | 'taken';
   is_active: boolean;
   hidden: boolean; // von Admins ausgeblendet
@@ -50,8 +55,12 @@ export const offerColumns = sql`
   ST_X(offers.location_public::geometry) AS lon,
   offers.location_is_exact_public, offers.place_name, offers.pickup_info,
   offers.starts_at, offers.ends_at, offers.ask_before_expiry, offers.status,
+  offers.is_permanent, offers.season_start, offers.season_end,
+  in_saison(offers.season_start, offers.season_end) AS in_season,
   -- sichtbar: aktiv, im Zeitraum, nicht von Admins ausgeblendet, Konto nicht gesperrt
   (offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()
+      AND in_saison(offers.season_start, offers.season_end)
+    AND in_saison(offers.season_start, offers.season_end)
     AND NOT offers.hidden AND users.status = 'active') AS is_active,
   offers.hidden,
   offers.image_path,
@@ -74,13 +83,14 @@ export async function createOffer(userId: number, input: OfferInput): Promise<nu
       user_id, title, description, category, quantity, unit,
       price_type, price_cents, price_per_unit,
       location_exact, location_public, location_is_exact_public, place_name, pickup_info,
-      ends_at, ask_before_expiry
+      ends_at, ask_before_expiry, is_permanent, season_start, season_end
     ) VALUES (
       ${userId}, ${input.title}, ${input.description}, ${input.category}, ${input.quantity}, ${input.unit},
       ${input.priceType}, ${input.priceCents}, ${input.pricePerUnit},
       ${toWkt(input.location)}, ${toWkt(publicPoint(input))}, ${input.locationIsExactPublic},
       ${input.placeName}, ${input.pickupInfo},
-      now() + make_interval(days => ${input.durationDays}), ${input.askBeforeExpiry}
+      now() + make_interval(days => ${input.durationDays}), ${input.askBeforeExpiry},
+      ${input.isPermanent}, ${input.seasonStart}, ${input.seasonEnd}
     )
     RETURNING id
   `;
@@ -88,6 +98,7 @@ export async function createOffer(userId: number, input: OfferInput): Promise<nu
 }
 
 // Beim Bearbeiten bleibt die Laufzeit unverändert; dafür gibt es extendOffer().
+// Ausnahme Dauerangebote: Bearbeiten zählt als „gibt es noch“ und die Saison kann sich ändern.
 export async function updateOffer(offerId: number, userId: number, input: OfferInput): Promise<void> {
   await sql`
     UPDATE offers SET
@@ -98,8 +109,22 @@ export async function updateOffer(offerId: number, userId: number, input: OfferI
       location_is_exact_public = ${input.locationIsExactPublic},
       place_name = ${input.placeName}, pickup_info = ${input.pickupInfo},
       ask_before_expiry = ${input.askBeforeExpiry},
+      season_start = CASE WHEN is_permanent THEN ${input.seasonStart}::smallint END,
+      season_end = CASE WHEN is_permanent THEN ${input.seasonEnd}::smallint END,
+      ends_at = CASE WHEN is_permanent THEN now() + make_interval(days => ${PERMANENT_DAYS}) ELSE ends_at END,
       updated_at = now()
     WHERE id = ${offerId} AND user_id = ${userId}
+  `;
+}
+
+// Dauerangebot bestätigen („Gibt es noch“): wieder 90 Tage sichtbar, auch wenn es schon pausiert war
+export async function confirmPermanentOffer(offerId: number, userId: number): Promise<void> {
+  await sql`
+    UPDATE offers SET
+      ends_at = now() + make_interval(days => ${PERMANENT_DAYS}),
+      status = 'active',
+      updated_at = now()
+    WHERE id = ${offerId} AND user_id = ${userId} AND is_permanent
   `;
 }
 
@@ -140,6 +165,7 @@ export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
     WHERE offers.status = 'active' AND NOT offers.hidden AND users.status = 'active'
       AND offers.starts_at <= now()
       AND offers.ends_at > now()
+      AND in_saison(offers.season_start, offers.season_end)
       ${filter.bbox
         ? sql`AND offers.location_public && ST_MakeEnvelope(${filter.bbox[0]}, ${filter.bbox[1]}, ${filter.bbox[2]}, ${filter.bbox[3]}, 4326)::geography`
         : sql``}
@@ -186,6 +212,7 @@ export async function findActiveOffersOfUsername(username: string): Promise<Offe
       AND offers.status = 'active' AND NOT offers.hidden AND users.status = 'active'
       AND offers.starts_at <= now()
       AND offers.ends_at > now()
+      AND in_saison(offers.season_start, offers.season_end)
     ORDER BY offers.created_at DESC
     LIMIT 500
   `;

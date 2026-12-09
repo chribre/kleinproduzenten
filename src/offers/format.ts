@@ -1,5 +1,6 @@
 // Werte eines Angebots lesbar machen, z. B. "2,50 € pro kg" oder "noch 3 Tage".
 
+import { MONTHS, PERMANENT_ASK_DAYS } from './validation.ts';
 import { uploadUrl } from '../uploads.ts';
 import type { Offer } from './repository.ts';
 import { findCategory } from './categories.ts';
@@ -35,6 +36,11 @@ export function formatDate(value: Date): string {
 // "noch 3 Tage", "noch heute", "abgelaufen"
 export function formatRemaining(offer: Offer, now: Date = new Date()): string {
   if (offer.status === 'taken') return 'vergeben';
+  if (offer.is_permanent) {
+    if (!offer.in_season) return `außerhalb der Saison (${seasonLabel(offer)})`;
+    if (offer.ends_at.getTime() <= now.getTime()) return 'pausiert';
+    return offer.season_start ? `Dauerangebot, Saison ${seasonLabel(offer)}` : 'Dauerangebot';
+  }
   const ms = offer.ends_at.getTime() - now.getTime();
   if (ms <= 0) return 'abgelaufen';
   const hours = ms / (60 * 60 * 1000);
@@ -45,10 +51,24 @@ export function formatRemaining(offer: Offer, now: Date = new Date()): string {
   return `noch ${days} Tage`;
 }
 
+// Saison als Text, z. B. "Aug–Okt"
+export function seasonLabel(offer: Offer): string {
+  if (!offer.season_start || !offer.season_end) return 'ganzjährig';
+  const short = (m: number) => MONTHS[m - 1]!.slice(0, 3);
+  return `${short(offer.season_start)}–${short(offer.season_end)}`;
+}
+
+// Dauerangebot: Soll „Meine Seite“ fragen, ob es das noch gibt?
+// Ja, wenn die letzte Bestätigung lange her ist (oder es schon pausiert ist) und gerade Saison ist.
+export function needsStillThereQuestion(offer: Offer, now: Date = new Date()): boolean {
+  if (!offer.is_permanent || offer.status === 'taken' || !offer.in_season) return false;
+  return offer.ends_at.getTime() - now.getTime() < PERMANENT_ASK_DAYS * 24 * 60 * 60 * 1000;
+}
+
 // Für "Meine Angebote": Soll gefragt werden, ob verlängert wird?
 // Ja, wenn gewünscht und das Ende in weniger als 24 Stunden ist (oder schon vorbei).
 export function needsExtensionPrompt(offer: Offer, now: Date = new Date()): boolean {
-  if (!offer.ask_before_expiry || offer.status === 'taken') return false;
+  if (offer.is_permanent || !offer.ask_before_expiry || offer.status === 'taken') return false;
   return offer.ends_at.getTime() - now.getTime() < 24 * 60 * 60 * 1000;
 }
 

@@ -16,6 +16,9 @@
 body { margin: 0; }
 main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
 a { color: var(--green); }
+/* hidden soll immer verstecken, auch wenn eine Regel display setzt */
+[hidden] { display: none !important; }
+.season { display: flex; gap: 1rem; flex-wrap: wrap; }
 
 .topbar {
   display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between;

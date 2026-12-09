@@ -5,7 +5,7 @@ import { html } from 'hono/html';
 import { config } from '../config.ts';
 import { categories, categoryIconUrl } from '../offers/categories.ts';
 import type { Offer } from '../offers/repository.ts';
-import { DURATIONS, UNITS } from '../offers/validation.ts';
+import { DURATIONS, MONTHS, UNITS } from '../offers/validation.ts';
 import {
   categoryColor,
   categoryLabel,
@@ -93,7 +93,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
     <p class="category">${categoryLabel(offer.category)}</p>
     <h1>${offer.title}</h1>
     <p class="price">${formatPrice(offer)}${quantity ? html` · ${quantity}` : ''}</p>
-    <p class="remaining ${offer.is_active ? '' : 'inactive'}">${formatRemaining(offer)} (bis ${formatDate(offer.ends_at)})</p>
+    <p class="remaining ${offer.is_active ? '' : 'inactive'}">${formatRemaining(offer)}${offer.is_permanent ? '' : html` (bis ${formatDate(offer.ends_at)})`}</p>
     ${offer.hidden ? html`<p class="notice">Dieses Angebot wurde von den Admins ausgeblendet und ist für andere nicht sichtbar.</p>` : ''}
 
     ${offer.description ? html`<div class="description">${offer.description}</div>` : ''}
@@ -137,6 +137,7 @@ export function offerForm(options: {
   const v = (name: string) => values[name] ?? '';
   const checked = (name: string) => (values[name] === 'on' ? 'checked' : '');
   const selected = (name: string, value: string) => (values[name] === value ? 'selected' : '');
+  const permanent = values['duration_days'] === 'dauer';
 
   return html`
   <h1>${isEdit ? 'Angebot bearbeiten' : 'Angebot einstellen'}</h1>
@@ -212,14 +213,39 @@ export function offerForm(options: {
     <fieldset>
       <legend>Laufzeit</legend>
       ${isEdit
-        ? html`<p class="hint">Verlängern kannst du unter „Meine Seite“.</p>
-               <input type="hidden" name="duration_days" value="7">`
+        ? html`<p class="hint">${permanent
+              ? 'Dauerangebot: bleibt sichtbar, solange du es ab und zu bestätigst. Speichern zählt als Bestätigung.'
+              : 'Verlängern kannst du unter „Meine Seite“.'}</p>
+               <input type="hidden" name="duration_days" value="${permanent ? 'dauer' : '7'}">`
         : html`<label>Wie lange soll das Angebot gelten?
             <select name="duration_days" id="duration_days">
               ${DURATIONS.map((d) => html`<option value="${d}" ${selected('duration_days', String(d))}>${d} Tage</option>`)}
+              <option value="dauer" ${selected('duration_days', 'dauer')}>Dauerangebot (gibt es immer wieder)</option>
             </select>
           </label>`}
-      <label class="check"><input type="checkbox" name="ask_before_expiry" ${checked('ask_before_expiry')}>
+
+      <!-- Nur bei Dauerangeboten: Saison. pick-location.js blendet diesen Teil sonst aus. -->
+      <div id="permanent-options" ${permanent ? '' : 'hidden'}>
+        <p class="hint">Ein Dauerangebot läuft nicht ab. Etwa alle zwei Monate fragt „Meine Seite“, ob es das noch gibt.
+          Wenn du nicht antwortest, wird es nach drei Monaten ausgeblendet (nicht gelöscht).</p>
+        <div class="season">
+          <label>Saison von
+            <select name="season_start">
+              <option value="">ganzjährig</option>
+              ${MONTHS.map((m, i) => html`<option value="${i + 1}" ${selected('season_start', String(i + 1))}>${m}</option>`)}
+            </select>
+          </label>
+          <label>bis
+            <select name="season_end">
+              <option value="">ganzjährig</option>
+              ${MONTHS.map((m, i) => html`<option value="${i + 1}" ${selected('season_end', String(i + 1))}>${m}</option>`)}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <label class="check" id="ask-before-expiry" ${permanent ? 'hidden' : ''}>
+        <input type="checkbox" name="ask_before_expiry" ${checked('ask_before_expiry')}>
         Kurz vor Ablauf fragen, ob ich verlängern möchte</label>
     </fieldset>
 

@@ -18,7 +18,8 @@ Stand: **Meilenstein 2 (Zugang und Moderation)**. Eine einzelne Instanz funktion
 - **Nachrichten:** Auf jeder Angebotsseite gibt es „Anfragen“. Daraus entsteht ein Gespräch pro Angebot und anfragender Person, zu finden unter „Nachrichten“ (mit Zahl der ungelesenen). Vorerst nur innerhalb der Instanz; mit der Föderation werden Nachrichten als Direktnachrichten verschickt, die auch Mastodon versteht.
 - Angebote, Profile und Galerien können Fotos haben. Ohne Foto erscheint ein Platzhalter in der Farbe der Kategorie.
 - **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.
-- „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen.
+- „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen. Abgelaufene oder vergebene Angebote mit einem Klick erneut einstellen.
+- **Dauerangebote** (z. B. eigene Apfelbäume, Ziegenkäse): laufen nicht fest ab, optional mit Saison (z. B. August bis Oktober). „Meine Seite“ fragt etwa alle zwei Monate dezent „Gibt es das noch?“. Ohne Antwort wird das Angebot nach drei Monaten ausgeblendet, nicht gelöscht, und ist mit einem Klick zurück.
 - **Adminpanel** unter `/admin` (nur für Admins, Link „Admin“ im Menü), alles auf einer Seite:
   - Registrierungsmodus: offen, auf Antrag (Admins geben frei), nur mit Einladungslink, geschlossen.
   - Hausregeln (stehen auf „Über“ und müssen bei der Registrierung bestätigt werden), Ausschlussliste (Begriffe, die in Angeboten nicht vorkommen dürfen) und Impressum (steht auf „Über“).
@@ -123,7 +124,7 @@ src/
     report.ts            Eingeklapptes Formular „… melden“
     news.ts              HTML für Neuigkeiten: Kacheln, Artikel, Schreibformular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 008_suche.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 009_dauerangebote.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
                          (beispiele/ enthält die Galeriebilder der Testdaten,
                           kategorien/ die Kategorie-Symbole von OpenMoji, CC BY-SA 4.0)

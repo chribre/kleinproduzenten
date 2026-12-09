@@ -12,7 +12,7 @@ import type { Offer } from '../offers/repository.ts';
 import type { ConversationSummary } from '../messages/repository.ts';
 import type { FollowedProvider } from '../users/follows.ts';
 import { DURATIONS } from '../offers/validation.ts';
-import { needsExtensionPrompt } from '../offers/format.ts';
+import { needsExtensionPrompt, needsStillThereQuestion } from '../offers/format.ts';
 import { inboxList } from './messages.ts';
 import { avatar, offerTile } from './profile.ts';
 
@@ -65,22 +65,15 @@ export function dashboard(options: {
 }
 
 // Dezente Knöpfe unter einer eigenen Angebotskachel.
-// "Verlängern" ist eingeklappt (details): erst ein Klick zeigt die Laufzeit-Auswahl.
+// "Verlängern" / "Erneut einstellen" ist eingeklappt (details): erst ein Klick zeigt die Laufzeit-Auswahl.
 function ownActions(offer: Offer) {
+  const running = offer.status === 'active' && offer.ends_at.getTime() > Date.now();
   return html`
   <div class="tile-actions">
     ${needsExtensionPrompt(offer) ? html`<span class="soon">läuft bald ab</span>` : ''}
+    ${offer.is_permanent ? permanentActions(offer) : durationActions(offer, running)}
     <a href="/angebote/${offer.id}/bearbeiten">Bearbeiten</a>
-    <details>
-      <summary>Verlängern</summary>
-      <form method="post" action="/angebote/${offer.id}/verlaengern">
-        <select name="days" aria-label="Verlängern um">
-          ${DURATIONS.map((d) => html`<option value="${d}">${d} Tage</option>`)}
-        </select>
-        <button type="submit" class="link">OK</button>
-      </form>
-    </details>
-    ${offer.status === 'active'
+    ${offer.status === 'active' && (running || offer.is_permanent)
       ? html`<form method="post" action="/angebote/${offer.id}/vergeben">
           <button type="submit" class="link">Als vergeben markieren</button>
         </form>`
@@ -89,6 +82,31 @@ function ownActions(offer: Offer) {
       <button type="submit" class="link danger">Löschen</button>
     </form>
   </div>`;
+}
+
+// Angebot mit fester Laufzeit: verlängern, solange es läuft; danach mit einem Klick erneut einstellen
+function durationActions(offer: Offer, running: boolean) {
+  return html`
+    <details>
+      <summary>${running ? 'Verlängern' : 'Erneut einstellen'}</summary>
+      <form method="post" action="/angebote/${offer.id}/verlaengern">
+        <select name="days" aria-label="${running ? 'Verlängern um' : 'Laufzeit'}">
+          ${DURATIONS.map((d) => html`<option value="${d}">${d} Tage</option>`)}
+        </select>
+        <button type="submit" class="link">OK</button>
+      </form>
+    </details>`;
+}
+
+// Dauerangebot: dezent nachfragen, ob es das noch gibt; vergebene oder pausierte wieder anbieten
+function permanentActions(offer: Offer) {
+  if (offer.status === 'taken') {
+    return html`<form method="post" action="/angebote/${offer.id}/noch-da"><button type="submit" class="link">Wieder anbieten</button></form>`;
+  }
+  if (!needsStillThereQuestion(offer)) return '';
+  return html`
+    <span class="soon">Gibt es das noch?</span>
+    <form method="post" action="/angebote/${offer.id}/noch-da"><button type="submit" class="link">Ja, noch da</button></form>`;
 }
 
 // Ein gefolgter Anbieter: Name mit Profilbild, darunter seine Angebote.

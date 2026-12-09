@@ -63,15 +63,4 @@ bekommt eine Trophäe. Ein Besuch zählt über den gegenseitigen QR-Scan wie bei
 - Nur Anbietende mit festem Standort, die zugestimmt haben, kommen auf eine Route.
 - Braucht die Dauerangebote (unten), sonst stehen auf der Route Höfe ohne aktuelles Angebot.
 
-### Dauerangebote (Voraussetzung für Routen, auch allein nützlich)
-
-Manches gibt es immer wieder: Äpfel die ganze Saison über, Ziegenkäse das ganze Jahr.
-Heute muss man solche Angebote immer wieder verlängern oder neu einstellen.
-
-Vorschlag (noch nicht entschieden):
-
-- Beim Erstellen die Laufzeit „Dauerangebot“ wählen, optional mit Saison (z. B. August bis Oktober).
-- Ein Dauerangebot läuft nicht ab. Außerhalb der Saison ist es automatisch ausgeblendet und erscheint im nächsten Jahr wieder.
-- Damit keine verwaisten Angebote auf der Karte stehen, fragt die Seite etwa alle 30 Tage
-  „Gibt es das noch?“ (wie heute die Verlängerungsfrage). Ohne Antwort wird das Angebot ausgeblendet, nicht gelöscht.
-- Einfachere Alternative, falls das reicht: Abgelaufene Angebote mit einem Klick „erneut einstellen“.
+Voraussetzung dafür sind die Dauerangebote, die es seit Dezember 2026 gibt.

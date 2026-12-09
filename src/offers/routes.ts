@@ -14,6 +14,7 @@ import { getOwnProfile } from '../users/profile.ts';
 import { findBlockedTerm, getSettings } from '../admin/repository.ts';
 import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, imageUrl, offerUrl } from './format.ts';
 import {
+  confirmPermanentOffer,
   createOffer,
   deleteOffer,
   setOfferImage,
@@ -214,6 +215,9 @@ offerRoutes.get('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
     exact_public: offer.location_is_exact_public ? 'on' : '',
     pickup_info: offer.pickup_info,
     ask_before_expiry: offer.ask_before_expiry ? 'on' : '',
+    duration_days: offer.is_permanent ? 'dauer' : '7',
+    season_start: offer.season_start ? String(offer.season_start) : '',
+    season_end: offer.season_end ? String(offer.season_end) : '',
   };
 
   return c.html(
@@ -282,6 +286,12 @@ offerRoutes.post('/angebote/:id{[0-9]+}/verlaengern', requireUser, async (c) => 
   if (DURATIONS.includes(days)) {
     await extendOffer(Number(c.req.param('id')), c.get('user')!.id, days);
   }
+  return c.redirect('/uebersicht');
+});
+
+// Dauerangebot bestätigen: „Ja, noch da“ oder „Wieder anbieten“
+offerRoutes.post('/angebote/:id{[0-9]+}/noch-da', requireUser, async (c) => {
+  await confirmPermanentOffer(Number(c.req.param('id')), c.get('user')!.id);
   return c.redirect('/uebersicht');
 });
 

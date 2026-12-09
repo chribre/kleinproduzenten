@@ -501,3 +501,47 @@ test('Meldung führt zum Ausblenden, Sperren beendet die Anmeldung', { skip }, a
   assert.equal((await app!.request('/uebersicht', { headers: { cookie: provider } })).status, 302);
   assert.equal((await app!.request('/meldehof')).status, 404);
 });
+
+test('Dauerangebot: mit Saison, „noch da“ und Ausblenden nach 90 Tagen', { skip }, async () => {
+  const cookie = await register('ziegenhof');
+  const base = { category: 'milchprodukte', price_type: 'vb', lat: '53.5', lon: '12.7' };
+  const created = await post('/angebote/neu', { ...base, title: 'Ziegenkäse', duration_days: 'dauer' }, cookie);
+  const offerId = created.headers.get('location')!.split('/').at(-1)!;
+  const visible = async () =>
+    (await app!.request('/api/angebote?anbieter=ziegenhof')).json().then((d) => (d as { features: unknown[] }).features.length);
+  assert.equal(await visible(), 1);
+
+  // Nach 70 Tagen ohne Bestätigung: noch sichtbar, aber „Meine Seite“ fragt nach
+  await sql!`UPDATE offers SET ends_at = now() + interval '20 days' WHERE id = ${offerId}`;
+  assert.equal(await visible(), 1);
+  assert.match(await (await app!.request('/uebersicht', { headers: { cookie } })).text(), /Gibt es das noch\?/);
+
+  // Nach 90 Tagen: ausgeblendet (nicht gelöscht), ein Klick holt es zurück
+  await sql!`UPDATE offers SET starts_at = now() - interval '91 days', ends_at = now() - interval '1 day' WHERE id = ${offerId}`;
+  assert.equal(await visible(), 0);
+  await post(`/angebote/${offerId}/noch-da`, {}, cookie);
+  assert.equal(await visible(), 1);
+  const [row] = await sql!`SELECT ends_at > now() + interval '89 days' AS fresh FROM offers WHERE id = ${offerId}`;
+  assert.equal(row!['fresh'], true);
+
+  // Saison: außerhalb der Saison nicht sichtbar
+  const month = new Date().getMonth() + 1;
+  const other = ((month + 5) % 12) + 1; // ein Monat, der sicher nicht der aktuelle ist
+  await post('/angebote/neu', { ...base, title: 'Sommeräpfel', duration_days: 'dauer', season_start: String(other), season_end: String(other) }, cookie);
+  assert.equal(await visible(), 1);
+});
+
+test('abgelaufenes Angebot erneut einstellen', { skip }, async () => {
+  const cookie = await register('nochmalhof');
+  const created = await post(
+    '/angebote/neu',
+    { title: 'Bohnen', category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '3' },
+    cookie,
+  );
+  const offerId = created.headers.get('location')!.split('/').at(-1)!;
+  await sql!`UPDATE offers SET starts_at = now() - interval '5 days', ends_at = now() - interval '2 days' WHERE id = ${offerId}`;
+  assert.match(await (await app!.request('/uebersicht', { headers: { cookie } })).text(), /Erneut einstellen/);
+  await post(`/angebote/${offerId}/verlaengern`, { days: '7' }, cookie);
+  const [row] = await sql!`SELECT ends_at > now() + interval '6 days' AS fresh FROM offers WHERE id = ${offerId}`;
+  assert.equal(row!['fresh'], true);
+});

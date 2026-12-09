@@ -38,15 +38,27 @@ const duration = document.getElementById('duration_days');
 if (category && duration) {
   category.addEventListener('change', () => {
     const days = Number(category.selectedOptions[0]?.dataset.days);
-    if (!days) return;
+    // Ein gewähltes Dauerangebot nicht überschreiben
+    if (!days || duration.value === 'dauer') return;
     // Die kürzeste Laufzeit wählen, die mindestens so lang ist wie der Vorschlag.
-    let chosen = duration.options[duration.options.length - 1].value;
+    let chosen = duration.options[duration.options.length - 2].value; // längste Laufzeit (die letzte Option ist „Dauerangebot“)
     for (const option of duration.options) {
-      if (Number(option.value) >= days) {
+      if (option.value !== 'dauer' && Number(option.value) >= days) {
         chosen = option.value;
         break;
       }
     }
     duration.value = chosen;
+  });
+}
+
+// Dauerangebot: Saison-Auswahl zeigen, die Frage „kurz vor Ablauf“ ausblenden (gibt es dort nicht)
+const permanentOptions = document.getElementById('permanent-options');
+const askBeforeExpiry = document.getElementById('ask-before-expiry');
+if (duration && permanentOptions) {
+  duration.addEventListener('change', () => {
+    const permanent = duration.value === 'dauer';
+    permanentOptions.hidden = !permanent;
+    askBeforeExpiry.hidden = permanent;
   });
 }

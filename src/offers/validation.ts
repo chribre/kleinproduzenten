@@ -22,11 +22,22 @@ export type OfferInput = {
   pickupInfo: string;
   durationDays: number;
   askBeforeExpiry: boolean;
+  // Dauerangebot: läuft nicht fest ab, sondern bleibt nach jeder Bestätigung 90 Tage sichtbar
+  isPermanent: boolean;
+  seasonStart: number | null; // Monat 1–12, leer = ganzjährig
+  seasonEnd: number | null;
 };
 
 export const UNITS = ['Stück', 'kg', 'g', 'Liter', 'Glas', 'Bund', 'Kiste'];
 export const DURATIONS = [3, 7, 14, 30];
 export const MAX_DURATION_DAYS = 60;
+
+// Dauerangebote: nach einer Bestätigung so viele Tage sichtbar …
+export const PERMANENT_DAYS = 90;
+// … und so viele Tage vor Ablauf fragt „Meine Seite“ dezent „Gibt es das noch?“
+export const PERMANENT_ASK_DAYS = 30;
+
+export const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
 export type ValidationResult =
   | { ok: true; value: OfferInput }
@@ -100,10 +111,23 @@ export function parseOfferForm(form: Record<string, string>): ValidationResult {
     errors.push('Die Abholzeiten dürfen höchstens 300 Zeichen lang sein.');
   }
 
-  // Laufzeit: Auswahl oder eigene Zahl von Tagen
-  const durationDays = Number(text('duration_days'));
-  if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_DURATION_DAYS) {
+  // Laufzeit: Anzahl Tage oder "dauer" für ein Dauerangebot
+  const isPermanent = text('duration_days') === 'dauer';
+  const durationDays = isPermanent ? PERMANENT_DAYS : Number(text('duration_days'));
+  if (!isPermanent && (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_DURATION_DAYS)) {
     errors.push(`Die Laufzeit muss zwischen 1 und ${MAX_DURATION_DAYS} Tagen liegen.`);
+  }
+
+  // Saison (nur bei Dauerangeboten): beide Monate oder keiner
+  let seasonStart: number | null = null;
+  let seasonEnd: number | null = null;
+  if (isPermanent && (text('season_start') !== '' || text('season_end') !== '')) {
+    seasonStart = Number(text('season_start'));
+    seasonEnd = Number(text('season_end'));
+    const isMonth = (m: number) => Number.isInteger(m) && m >= 1 && m <= 12;
+    if (!isMonth(seasonStart) || !isMonth(seasonEnd)) {
+      errors.push('Für die Saison bitte beide Monate wählen (oder keinen für ganzjährig).');
+    }
   }
 
   if (errors.length > 0) {
@@ -126,7 +150,10 @@ export function parseOfferForm(form: Record<string, string>): ValidationResult {
       placeName,
       pickupInfo,
       durationDays,
-      askBeforeExpiry: form['ask_before_expiry'] === 'on',
+      askBeforeExpiry: !isPermanent && form['ask_before_expiry'] === 'on',
+      isPermanent,
+      seasonStart,
+      seasonEnd,
     },
   };
 }

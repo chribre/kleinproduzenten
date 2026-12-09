@@ -158,8 +158,13 @@ function makeOffer(provider: (typeof providers)[number], home: Point, index: num
     locationIsExactPublic: /Hof|Imkerei/.test(provider.name),
     placeName: provider.town,
     pickupInfo: pick(['', 'Sa 9–12 Uhr', 'Nach Absprache', 'Mo–Fr ab 17 Uhr', 'Am Gartentor, Kasse des Vertrauens']),
-    durationDays: pick([1, 3, 7, 7, 14, 30]),
-    askBeforeExpiry: random() < 0.7,
+    durationDays: index === 0 ? 90 : pick([1, 3, 7, 7, 14, 30]),
+    askBeforeExpiry: index !== 0 && random() < 0.7,
+    // Das erste Angebot (die Spezialität) ist ein Dauerangebot. Obst nur in der Saison August–Oktober,
+    // ist also im Winter ausgeblendet (zeigt, wie das auf „Meine Seite“ aussieht).
+    isPermanent: index === 0,
+    seasonStart: index === 0 && category === 'obst' ? 8 : null,
+    seasonEnd: index === 0 && category === 'obst' ? 10 : null,
   };
 }
 
