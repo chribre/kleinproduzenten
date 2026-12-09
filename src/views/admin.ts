@@ -105,17 +105,17 @@ export function adminPage(data: {
 
   <section id="neuigkeiten" class="admin-section">
     <h2>Neuigkeiten</h2>
-    <form method="post" action="/admin/neuigkeiten" class="offer-form">
-      <label>Titel <input name="title" required maxlength="200"></label>
-      <label>Text <textarea name="body" rows="5" maxlength="10000"></textarea></label>
-      <button type="submit" class="button">Veröffentlichen</button>
-    </form>
+    <p><a class="button" href="/admin/neuigkeiten/neu">Neuen Beitrag schreiben</a></p>
     ${news.map(
       (n) => html`<div class="admin-item">
         <strong>${n.title}</strong> <span class="meta">${dateFormat.format(n.created_at)}</span>
-        <form method="post" action="/admin/neuigkeiten/${n.id}/loeschen" class="inline" onsubmit="return confirm('Beitrag löschen?')">
-          <button type="submit" class="link danger">Löschen</button>
-        </form>
+        <div class="admin-actions">
+          <a href="/neuigkeiten/${n.id}">Ansehen</a>
+          <a href="/admin/neuigkeiten/${n.id}">Bearbeiten</a>
+          <form method="post" action="/admin/neuigkeiten/${n.id}/loeschen" onsubmit="return confirm('Beitrag löschen?')">
+            <button type="submit" class="link danger">Löschen</button>
+          </form>
+        </div>
       </div>`,
     )}
   </section>

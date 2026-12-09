@@ -170,12 +170,29 @@ export async function listNews(): Promise<News[]> {
   return sql<News[]>`
     SELECT news.id, news.title, news.body, news.created_at, users.display_name AS author_name
     FROM news LEFT JOIN users ON users.id = news.author_id
-    ORDER BY news.created_at DESC
+    ORDER BY news.created_at DESC, news.id DESC
   `;
 }
 
-export async function createNews(authorId: number, title: string, body: string): Promise<void> {
-  await sql`INSERT INTO news (author_id, title, body) VALUES (${authorId}, ${title}, ${body})`;
+export async function getNews(newsId: number): Promise<News | undefined> {
+  const rows = await sql<News[]>`
+    SELECT news.id, news.title, news.body, news.created_at, users.display_name AS author_name
+    FROM news LEFT JOIN users ON users.id = news.author_id
+    WHERE news.id = ${newsId}
+  `;
+  return rows[0];
+}
+
+// Gibt die Nummer des neuen Beitrags zurück
+export async function createNews(authorId: number, title: string, body: string): Promise<number> {
+  const [row] = await sql<{ id: number }[]>`
+    INSERT INTO news (author_id, title, body) VALUES (${authorId}, ${title}, ${body}) RETURNING id
+  `;
+  return row!.id;
+}
+
+export async function updateNews(newsId: number, title: string, body: string): Promise<void> {
+  await sql`UPDATE news SET title = ${title}, body = ${body} WHERE id = ${newsId}`;
 }
 
 export async function deleteNews(newsId: number): Promise<void> {

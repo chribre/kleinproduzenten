@@ -22,7 +22,7 @@ Stand: **Meilenstein 2 (Zugang und Moderation)**. Eine einzelne Instanz funktion
   - Hausregeln (stehen auf „Über“ und müssen bei der Registrierung bestätigt werden), Ausschlussliste (Begriffe, die in Angeboten nicht vorkommen dürfen) und Impressum (steht auf „Über“).
   - Meldungen: Angemeldete können Angebote und Konten melden. Admins blenden Angebote aus oder sperren Konten.
   - Konten freigeben, ablehnen, sperren, entsperren.
-  - Neuigkeiten schreiben (erscheinen unter „Neuigkeiten“).
+  - Neuigkeiten schreiben und bearbeiten: Markdown, Bilder per „Bild einfügen …“. Unter „Neuigkeiten“ erscheinen sie als Kacheln, jeder Beitrag hat eine eigene Artikelseite. Bilder nur vom eigenen Server.
 
 ## Noch nicht drin
 
@@ -106,6 +106,9 @@ src/
   site/
     routes.ts            Feste Seiten: Neuigkeiten, Über (mit Hausregeln und Impressum)
 
+  news/
+    markdown.ts          Markdown sicher in HTML umwandeln (marked + sanitize-html)
+
   admin/
     repository.ts        Einstellungen, Einladungen, Meldungen, Konten, Neuigkeiten in der Datenbank
     routes.ts            Adminpanel (/admin) und „Melden“ (/melden)
@@ -118,6 +121,7 @@ src/
     messages.ts          HTML für Postfach, Gespräch und Anfrage-Formular
     admin.ts             HTML für das Adminpanel
     report.ts            Eingeklapptes Formular „… melden“
+    news.ts              HTML für Neuigkeiten: Kacheln, Artikel, Schreibformular
 
 migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 007_zugang_moderation.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser

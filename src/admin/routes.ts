@@ -6,8 +6,12 @@
 //   POST /admin/einladungen/:code/loeschen
 //   POST /admin/konten/:id/freigeben|ablehnen|sperren|entsperren
 //   POST /admin/meldungen/:id/angebot-ausblenden|konto-sperren|erledigt
+//   GET  /admin/neuigkeiten/neu                  Formular für einen neuen Beitrag
 //   POST /admin/neuigkeiten                      Beitrag veröffentlichen
-//   POST /admin/neuigkeiten/:id/loeschen
+//   GET  /admin/neuigkeiten/:id                  Beitrag bearbeiten
+//   POST /admin/neuigkeiten/:id                  Änderungen speichern
+//   POST /admin/neuigkeiten/:id/loeschen         Beitrag und seine hochgeladenen Bilder löschen
+//   POST /admin/bilder                           Bild für einen Beitrag hochladen (antwortet mit JSON)
 //
 //   POST /melden                                 Meldung an die Admins (für alle Angemeldeten)
 
@@ -16,7 +20,10 @@ import { requireAdmin, requireUser } from '../auth/sessions.ts';
 import { html } from 'hono/html';
 import { getOffer } from '../offers/repository.ts';
 import { getProfile } from '../users/profile.ts';
-import { layout } from '../views/layout.ts';
+import { layout, notFound } from '../views/layout.ts';
+import { newsForm } from '../views/news.ts';
+import { uploadedImages } from '../news/markdown.ts';
+import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { adminPage } from '../views/admin.ts';
 import {
   REGISTRATION_MODES,
@@ -25,6 +32,7 @@ import {
   createNews,
   deleteInvite,
   deleteNews,
+  getNews,
   getSettings,
   listAccounts,
   listNews,
@@ -34,6 +42,7 @@ import {
   resolveReport,
   setAccountStatus,
   setOfferHidden,
+  updateNews,
   updateSettings,
   type RegistrationMode,
 } from './repository.ts';
@@ -103,16 +112,50 @@ adminRoutes.post('/admin/meldungen/:id{[0-9]+}/:action{angebot-ausblenden|konto-
   return c.redirect('/admin#meldungen');
 });
 
+adminRoutes.get('/admin/neuigkeiten/neu', (c) => {
+  const body = newsForm({ action: '/admin/neuigkeiten', title: '', body: '' });
+  return c.html(layout({ title: 'Neuer Beitrag', user: c.get('user'), body }));
+});
+
 adminRoutes.post('/admin/neuigkeiten', async (c) => {
   const field = await readForm(c);
   const title = field('title', 200);
-  if (title) await createNews(c.get('user')!.id, title, field('body', 10000));
-  return c.redirect('/admin#neuigkeiten');
+  if (!title) return c.redirect('/admin/neuigkeiten/neu');
+  const id = await createNews(c.get('user')!.id, title, field('body', 20000));
+  return c.redirect(`/neuigkeiten/${id}`);
+});
+
+adminRoutes.get('/admin/neuigkeiten/:id{[0-9]+}', async (c) => {
+  const news = await getNews(Number(c.req.param('id')));
+  if (!news) return c.html(layout({ title: 'Nicht gefunden', user: c.get('user'), body: notFound() }), 404);
+  const body = newsForm({ action: `/admin/neuigkeiten/${news.id}`, title: news.title, body: news.body, id: news.id });
+  return c.html(layout({ title: 'Beitrag bearbeiten', user: c.get('user'), body }));
+});
+
+adminRoutes.post('/admin/neuigkeiten/:id{[0-9]+}', async (c) => {
+  const id = Number(c.req.param('id'));
+  const field = await readForm(c);
+  const title = field('title', 200);
+  if (title) await updateNews(id, title, field('body', 20000));
+  return c.redirect(`/neuigkeiten/${id}`);
 });
 
 adminRoutes.post('/admin/neuigkeiten/:id{[0-9]+}/loeschen', async (c) => {
-  await deleteNews(Number(c.req.param('id')));
+  const news = await getNews(Number(c.req.param('id')));
+  if (news) {
+    await deleteNews(news.id);
+    for (const image of uploadedImages(news.body)) await deleteImage(image);
+  }
   return c.redirect('/admin#neuigkeiten');
+});
+
+// Bild hochladen. Das Skript public/news-editor.js fügt die Adresse dann in den Text ein.
+adminRoutes.post('/admin/bilder', async (c) => {
+  const file = filesFrom((await c.req.parseBody())['image'])[0];
+  if (!file) return c.json({ error: 'Kein Bild ausgewählt.' }, 400);
+  const upload = await saveImage(file);
+  if (!upload.ok) return c.json({ error: upload.error }, 400);
+  return c.json({ url: uploadUrl(upload.path) });
 });
 
 // Meldung von Angemeldeten: entweder zu einem Angebot (offer_id) oder zu einem Konto (username)

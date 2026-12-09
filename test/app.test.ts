@@ -384,9 +384,20 @@ test('Adminpanel nur für Admins, Einstellungen erscheinen auf „Über“', { s
   assert.match(about, /Nur Selbstgemachtes\./);
   assert.match(about, /Verein Beispiel e\. V\./);
 
-  // Neuigkeit veröffentlichen
-  await post('/admin/neuigkeiten', { title: 'Saisonstart', body: 'Es geht los!' }, admin.cookie);
-  assert.match(await (await app!.request('/neuigkeiten')).text(), /Saisonstart/);
+  // Neuigkeit mit Markdown veröffentlichen: Übersicht als Kachel, Artikelseite als HTML
+  const created = await post(
+    '/admin/neuigkeiten',
+    { title: 'Saisonstart', body: '## Es geht los!\n\n**Erdbeeren** gibt es ab Juni.\n\n<script>alert(1)</script>\n\n![fremd](https://example.com/t.png)' },
+    admin.cookie,
+  );
+  const articlePath = created.headers.get('location')!;
+  assert.match(articlePath, /^\/neuigkeiten\/\d+$/);
+  assert.match(await (await app!.request('/neuigkeiten')).text(), /Saisonstart[\s\S]*Erdbeeren gibt es ab Juni/);
+  const article = await (await app!.request(articlePath)).text();
+  assert.match(article, /<h2>Es geht los!<\/h2>/);
+  assert.match(article, /<strong>Erdbeeren<\/strong>/);
+  assert.doesNotMatch(article, /alert\(1\)/);
+  assert.doesNotMatch(article, /example\.com/);
   await setSettings({});
 });
 

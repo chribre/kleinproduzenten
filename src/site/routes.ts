@@ -1,6 +1,7 @@
 // Feste Seiten der Instanz: Neuigkeiten und „Über“.
 //
-//   GET /neuigkeiten   Beiträge der Instanzleitung (geschrieben unter /admin)
+//   GET /neuigkeiten       Beiträge der Instanzleitung als Kacheln (geschrieben unter /admin)
+//   GET /neuigkeiten/:id   ein Beitrag als Artikelseite (Markdown)
 //   GET /ueber         Was ist diese Seite? Mit Hausregeln und Impressum
 //
 // Hausregeln und Impressum pflegen Admins im Adminpanel (/admin).
@@ -10,27 +11,23 @@
 import { Hono } from 'hono';
 import { html } from 'hono/html';
 import { config } from '../config.ts';
-import { layout } from '../views/layout.ts';
-import { formatDate } from '../offers/format.ts';
-import { getSettings, listNews } from '../admin/repository.ts';
+import { layout, notFound } from '../views/layout.ts';
+import { newsArticle, newsList } from '../views/news.ts';
+import { getNews, getSettings, listNews } from '../admin/repository.ts';
 
 export const siteRoutes = new Hono();
 
 siteRoutes.get('/neuigkeiten', async (c) => {
-  const news = await listNews();
-  const body = html`
-    <h1>Neuigkeiten</h1>
-    ${news.length === 0
-      ? html`<p class="meta">Noch keine Beiträge.</p>`
-      : news.map(
-          (n) => html`
-            <article class="news-item">
-              <h2>${n.title}</h2>
-              <p class="meta">${formatDate(n.created_at)}${n.author_name ? html` · ${n.author_name}` : ''}</p>
-              <p class="description">${n.body}</p>
-            </article>`,
-        )}`;
-  return c.html(layout({ title: 'Neuigkeiten', user: c.get('user'), body }));
+  const user = c.get('user');
+  return c.html(layout({ title: 'Neuigkeiten', user, body: newsList(await listNews(), user?.is_admin ?? false) }));
+});
+
+// Ein einzelner Beitrag als Artikelseite
+siteRoutes.get('/neuigkeiten/:id{[0-9]+}', async (c) => {
+  const user = c.get('user');
+  const news = await getNews(Number(c.req.param('id')));
+  if (!news) return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
+  return c.html(layout({ title: news.title, user, body: newsArticle(news, user?.is_admin ?? false) }));
 });
 
 siteRoutes.get('/ueber', async (c) => {

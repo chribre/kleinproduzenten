@@ -18,9 +18,12 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@types/sanitize-html": "^2.16.2",
     "hono": "^5.0.0",
     "maplibre-gl": "^5.24.1",
+    "marked": "^18.4.1",
     "postgres": "^4.2.0",
+    "sanitize-html": "^2.18.2",
     "tsx": "^4.23.15"
   },
   "devDependencies": {

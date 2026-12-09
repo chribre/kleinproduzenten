@@ -331,7 +331,26 @@ await sql`
 await sql`DELETE FROM news WHERE author_id IS NULL`;
 await sql`
   INSERT INTO news (author_id, title, body) VALUES
-  (${admin!.id}, 'Willkommen auf der Testinstanz', ${'Hier bieten Höfe und Gärten aus der Seenplatte ihre Überschüsse an.\nSchaut euch die Hausregeln unter „Über“ an.'})
+  (${admin!.id}, 'Willkommen auf der Testinstanz', ${[
+    'Hier bieten Höfe und Gärten aus der Seenplatte ihre Überschüsse an.',
+    '',
+    '![Obstwiese im Herbst](/static/beispiele/obstwiese.svg)',
+    '',
+    '## So funktioniert es',
+    '',
+    '- Auf der **Karte** sehen, was es gerade wo gibt',
+    '- Über „Anfragen“ direkt mit den Anbietenden schreiben',
+    '- Abholen und bezahlen machen beide unter sich aus',
+    '',
+    'Bitte lest vorher die [Hausregeln](/ueber#hausregeln).',
+  ].join('\n')}),
+  (${admin!.id}, 'Treffen zum Saisonstart', ${[
+    'Wir treffen uns im Frühjahr zum Pflanzentausch. Bringt Jungpflanzen und Saatgut mit!',
+    '',
+    '![Gemüsebeet](/static/beispiele/gemuesebeet.svg)',
+    '',
+    'Ort und Datum folgen hier.',
+  ].join('\n')})
 `;
 
 // Eine offene Meldung von Kerstin zu einem Angebot, damit das Adminpanel etwas zeigt
