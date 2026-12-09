@@ -225,21 +225,9 @@ filterForm.addEventListener('reset', () => setTimeout(() => {
   updateCategoryIcons();
 }));
 
-// Siegel-Feld (gibt es nur, wenn der Admin Auszeichnungen angelegt hat):
-// Chip wird grün, wenn etwas gewählt ist
-const badgeMenu = document.getElementById('badge-menu');
-function updateBadgeLabel() {
-  if (!badgeMenu) return;
-  const anyChecked = badgeMenu.querySelector('input:checked') !== null;
-  badgeMenu.querySelector('summary').classList.toggle('active', anyChecked);
-}
-if (badgeMenu) badgeMenu.addEventListener('change', updateBadgeLabel);
-filterForm.addEventListener('reset', () => setTimeout(updateBadgeLabel));
-
-// Klick außerhalb schließt die aufgeklappten Felder
+// Klick außerhalb schließt das aufgeklappte Feld
 document.addEventListener('click', (event) => {
   if (categoryMenu.open && !categoryMenu.contains(event.target)) categoryMenu.open = false;
-  if (badgeMenu && badgeMenu.open && !badgeMenu.contains(event.target)) badgeMenu.open = false;
 });
 
 function filtersChanged() {
@@ -296,8 +284,6 @@ async function loadOffers(options = {}) {
     const filters = new FormData(filterForm);
     const chosen = filters.getAll('category');
     if (chosen.length > 0) params.set('category', chosen.join(','));
-    const seals = filters.getAll('siegel');
-    if (seals.length > 0) params.set('siegel', seals.join(','));
     if (filters.get('free')) params.set('free', '1');
     const search = filters.get('q').trim();
     if (search) params.set('q', search);

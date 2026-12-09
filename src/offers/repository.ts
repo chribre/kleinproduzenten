@@ -156,8 +156,6 @@ export type MapFilter = {
   bbox?: [number, number, number, number];
   categories?: string[]; // nur diese Kategorien (leer oder fehlend = alle)
   freeOnly?: boolean;
-  // nur Angebote mit einer dieser Auszeichnungen (am Angebot oder am Anbieter)
-  badgeIds?: number[];
   // Suchbegriff: passt zu Titel, Beschreibung, Anbietername oder Kategoriename
   search?: string;
 };
@@ -204,19 +202,10 @@ export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
         : sql``}
       ${filter.categories && filter.categories.length > 0 ? sql`AND offers.category IN ${sql(filter.categories)}` : sql``}
       ${filter.freeOnly ? sql`AND offers.price_type = 'free'` : sql``}
-      ${filter.badgeIds && filter.badgeIds.length > 0 ? badgeCondition(filter.badgeIds) : sql``}
       ${filter.search ? searchCondition(filter.search) : sql``}
     ORDER BY runde, ${listOrder}
     LIMIT 500
   `;
-}
-
-// Angebot hat eine der Auszeichnungen, selbst oder über seinen Anbieter
-function badgeCondition(badgeIds: number[]) {
-  return sql`AND (
-    EXISTS (SELECT 1 FROM offer_badges WHERE offer_id = offers.id AND badge_id IN ${sql(badgeIds)})
-    OR EXISTS (SELECT 1 FROM user_badges WHERE user_id = offers.user_id AND badge_id IN ${sql(badgeIds)})
-  )`;
 }
 
 // Suchbedingung: Titel, Beschreibung, Anbietername, Benutzername, Kategorie

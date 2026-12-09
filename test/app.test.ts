@@ -583,9 +583,4 @@ test('Auszeichnungen: Admin legt an, Anbieter wählt aus, Abzeichen sind sichtba
   const titles = async (query: string) =>
     ((await (await app!.request(`/api/angebote?${query}`)).json()) as { features: { properties: { title: string } }[] }).features.map((f) => f.properties.title);
   assert.deepEqual(await titles('q=naturnaher'), ['Bio-Möhren']);
-  // Filter „Siegel“: mit passender Auszeichnung gefunden, mit anderer nicht
-  const bbox = 'bbox=12,53,13,54';
-  assert.deepEqual(await titles(`${bbox}&siegel=${garden}`), ['Bio-Möhren']);
-  await sql!`DELETE FROM offer_badges`;
-  assert.deepEqual(await titles(`${bbox}&siegel=${eco}`), []);
 });

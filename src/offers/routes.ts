@@ -34,9 +34,8 @@ import {
 export const offerRoutes = new Hono();
 
 // Startseite mit Karte
-offerRoutes.get('/', async (c) => {
-  const badges = await listBadges();
-  return c.html(layout({ title: 'Karte', user: c.get('user'), head: mapHead, body: mapPage(badges), fullscreen: true }));
+offerRoutes.get('/', (c) => {
+  return c.html(layout({ title: 'Karte', user: c.get('user'), head: mapHead, body: mapPage(), fullscreen: true }));
 });
 
 // Schnittstelle für die Karte: liefert Angebote als GeoJSON
@@ -45,7 +44,6 @@ offerRoutes.get('/', async (c) => {
 // Drei Arten der Abfrage:
 //   /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst,gemuese&free=1   alle im Ausschnitt
 //   /api/angebote?q=apfel&category=obst&free=1                           Suche überall (ohne Ausschnitt)
-//   zusätzlich &siegel=3,5: nur Angebote mit einer dieser Auszeichnungen (Nummern aus der Tabelle badges)
 //   /api/angebote?anbieter=gartenhof                                     alle eines Anbieters
 offerRoutes.get('/api/angebote', async (c) => {
   const username = c.req.query('anbieter');
@@ -71,7 +69,6 @@ offerRoutes.get('/api/angebote', async (c) => {
     const filter = {
       bbox: search ? undefined : (bbox as [number, number, number, number]),
       freeOnly: c.req.query('free') === '1',
-      badgeIds: (c.req.query('siegel') ?? '').split(',').map(Number).filter((id) => Number.isInteger(id) && id > 0),
       search: search || undefined,
     };
     offers = await findOffersOnMap({ ...filter, categories });
