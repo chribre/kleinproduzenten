@@ -399,6 +399,23 @@ table.accounts tr.inactive { color: var(--muted); }
 .news-article { max-width: 42rem; }
 .news-article .markdown img { max-width: 100%; height: auto; border-radius: 6px; }
 .news-article .markdown { font-size: 1.05rem; }
+/* Erweitertes Markdown: Tabellen, Zitate, Code, Aufgabenlisten */
+.markdown table { border-collapse: collapse; margin: 1rem 0; display: block; overflow-x: auto; max-width: 100%; }
+.markdown th, .markdown td { border: 1px solid #ddd; padding: 0.35rem 0.7rem; }
+.markdown th { background: #f4f4f1; text-align: left; }
+.markdown th[align=right], .markdown td[align=right] { text-align: right; }
+.markdown th[align=center], .markdown td[align=center] { text-align: center; }
+.markdown blockquote { margin: 1rem 0; padding: 0.2rem 1rem; border-left: 4px solid var(--green); background: #f6f8f4; color: #444; }
+.markdown code { background: #f1f1ee; padding: 0.1rem 0.3rem; border-radius: 4px; font-size: 0.92em; }
+.markdown pre { background: #f1f1ee; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+.markdown pre code { background: none; padding: 0; }
+.markdown li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.3rem; }
+.markdown input[type=checkbox] { margin: 0 0.4rem 0 0; vertical-align: middle; }
+.markdown h1[id], .markdown h2[id], .markdown h3[id], .markdown h4[id] { scroll-margin-top: 4rem; }
+.markdown-help { margin-top: 0.4rem; }
+.markdown-help table { border-collapse: collapse; font-size: 0.9rem; margin-top: 0.4rem; }
+.markdown-help td { border-top: 1px solid #e5e5e5; padding: 0.3rem 0.6rem 0.3rem 0; vertical-align: top; }
+.markdown-help pre { margin: 0; font-size: 0.85rem; white-space: pre; }
 .news-form textarea { font-family: ui-monospace, monospace; font-size: 0.95rem; }
 .news-form input[type=file][hidden] { display: none; }
 /* Suche: passende Anbieter über der Trefferliste */

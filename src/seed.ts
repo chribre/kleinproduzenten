@@ -368,6 +368,18 @@ await sql`
     '![Gemüsebeet](/static/beispiele/gemuesebeet.svg)',
     '',
     'Ort und Datum folgen hier.',
+    '',
+    '## Was wir schon wissen',
+    '',
+    '| Was | Wer bringt es mit | Menge |',
+    '|-----|-------------------|------:|',
+    '| Tomatenpflanzen | Familie Krause | 20 |',
+    '| Kürbissaatgut | ~~noch offen~~ Hof Peene | 5 Tüten |',
+    '',
+    '- [x] Raum angefragt',
+    '- [ ] Termin festlegen',
+    '',
+    '> Tauschen statt kaufen: Jede Pflanze findet ein Beet.',
   ].join('\n')})
 `;
 

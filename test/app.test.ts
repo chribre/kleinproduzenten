@@ -412,7 +412,7 @@ test('Adminpanel nur für Admins, Einstellungen erscheinen auf „Über“', { s
   assert.match(articlePath, /^\/neuigkeiten\/\d+$/);
   assert.match(await (await app!.request('/neuigkeiten')).text(), /Saisonstart[\s\S]*Erdbeeren gibt es ab Juni/);
   const article = await (await app!.request(articlePath)).text();
-  assert.match(article, /<h2>Es geht los!<\/h2>/);
+  assert.match(article, /<h2 id="es-geht-los">Es geht los!<\/h2>/);
   assert.match(article, /<strong>Erdbeeren<\/strong>/);
   assert.doesNotMatch(article, /alert\(1\)/);
   assert.doesNotMatch(article, /example\.com/);

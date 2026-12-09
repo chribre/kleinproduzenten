@@ -53,10 +53,30 @@ export function newsForm(options: { action: string; title: string; body: string;
     <label>Titel <input name="title" required maxlength="200" value="${options.title}"></label>
     <label>Text
       <textarea id="news-body" name="body" rows="18" maxlength="20000">${options.body}</textarea>
-      <span class="hint">Formatierung mit Markdown: <code>## Zwischenüberschrift</code>, <code>**fett**</code>,
-        <code>*kursiv*</code>, <code>- Aufzählung</code>, <code>[Linktext](https://…)</code>.
-        Das erste Bild im Text erscheint auch auf der Kachel in der Übersicht.</span>
+      <span class="hint">Formatierung mit Markdown. Das erste Bild im Text erscheint auch auf der Kachel in der Übersicht.</span>
     </label>
+    <details class="markdown-help">
+      <summary>Markdown-Hilfe</summary>
+      <table>
+        <tr><td><pre>## Zwischenüberschrift</pre></td><td>Überschrift (### kleiner)</td></tr>
+        <tr><td><pre>**fett**  *kursiv*  ~~durchgestrichen~~</pre></td><td>Hervorhebungen</td></tr>
+        <tr><td><pre>- Punkt
+1. Nummer
+- [x] erledigt
+- [ ] offen</pre></td><td>Listen und Aufgabenlisten</td></tr>
+        <tr><td><pre>[Linktext](https://…)</pre></td><td>Link (fremde Seiten öffnen in neuem Tab)</td></tr>
+        <tr><td><pre>[zum Abschnitt](#zwischenueberschrift)</pre></td><td>Sprung zu einer Überschrift (klein, Umlaute als ae/oe/ue, Leerzeichen als -)</td></tr>
+        <tr><td><pre>![Beschreibung](/uploads/…)</pre></td><td>Bild – am einfachsten über „Bild einfügen“. Nur Bilder von dieser Seite.</td></tr>
+        <tr><td><pre>| Sorte | Preis |
+|-------|------:|
+| Äpfel | 2 €   |</pre></td><td>Tabelle (Doppelpunkt rechts = rechtsbündig)</td></tr>
+        <tr><td><pre>&gt; Zitat</pre></td><td>Zitat</td></tr>
+        <tr><td><pre>\`\`\`
+Code-Block
+\`\`\`</pre></td><td>unformatierter Block, \`so\` im Satz</td></tr>
+        <tr><td><pre>---</pre></td><td>Trennlinie</td></tr>
+      </table>
+    </details>
     <p>
       <label class="button secondary" for="news-image">Bild einfügen …</label>
       <input type="file" id="news-image" accept="image/jpeg,image/png,image/webp" hidden>
