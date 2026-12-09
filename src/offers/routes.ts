@@ -21,6 +21,7 @@ import {
   findActiveOffersOfUsername,
   findOffersOfUser,
   findOffersOnMap,
+  findProvidersMatching,
   getExactLocation,
   getOffer,
   markTaken,
@@ -38,39 +39,48 @@ offerRoutes.get('/', (c) => {
 // Schnittstelle für die Karte: liefert Angebote als GeoJSON
 // (ein Standardformat für Punkte auf Karten, das MapLibre direkt versteht).
 //
-// Zwei Arten der Abfrage:
-//   /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst,gemuese&free=1&q=apfel   alle im Ausschnitt
-//   /api/angebote?anbieter=gartenhof                              alle eines Anbieters
+// Drei Arten der Abfrage:
+//   /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst,gemuese&free=1   alle im Ausschnitt
+//   /api/angebote?q=apfel&category=obst&free=1                           Suche überall (ohne Ausschnitt)
+//   /api/angebote?anbieter=gartenhof                                     alle eines Anbieters
 offerRoutes.get('/api/angebote', async (c) => {
   const username = c.req.query('anbieter');
   let offers: Offer[];
   // Kategorien, die es im Kartenausschnitt gibt (für die runden Knöpfe), unabhängig von der Kategorie-Auswahl
   let presentCategories: string[] = [];
 
+  // Anbieter, deren Name zur Suche passt (nur bei einer Suche)
+  let providers: { username: string; display_name: string }[] = [];
+
   if (username) {
     offers = await findActiveOffersOfUsername(username);
   } else {
+    const search = (c.req.query('q') ?? '').trim().slice(0, 100);
     const bbox = (c.req.query('bbox') ?? '').split(',').map(Number);
-    if (bbox.length !== 4 || bbox.some((n) => !Number.isFinite(n))) {
-      return c.json({ error: 'bbox oder anbieter fehlt' }, 400);
+    const hasBbox = bbox.length === 4 && bbox.every((n) => Number.isFinite(n));
+    // Mit Suchbegriff wird überall gesucht, sonst nur im Kartenausschnitt
+    if (!search && !hasBbox) {
+      return c.json({ error: 'bbox, q oder anbieter fehlt' }, 400);
     }
     // Mehrere Kategorien sind mit Komma getrennt; unbekannte werden ignoriert
     const categories = (c.req.query('category') ?? '').split(',').filter((key) => findCategory(key));
     const filter = {
-      bbox: bbox as [number, number, number, number],
+      bbox: search ? undefined : (bbox as [number, number, number, number]),
       freeOnly: c.req.query('free') === '1',
-      search: (c.req.query('q') ?? '').trim().slice(0, 100) || undefined,
+      search: search || undefined,
     };
     offers = await findOffersOnMap({ ...filter, categories });
     // Ist eine Kategorie gewählt, fragen wir ein zweites Mal ohne diese Auswahl,
     // damit die Knöpfe der anderen Kategorien sichtbar bleiben.
     const all = categories.length > 0 ? await findOffersOnMap(filter) : offers;
     presentCategories = [...new Set(all.map((offer) => offer.category))];
+    if (search) providers = await findProvidersMatching(search);
   }
 
   return c.json({
     type: 'FeatureCollection',
     categories: presentCategories,
+    providers: providers.map((p) => ({ username: p.username, displayName: p.display_name })),
     features: offers.map((offer) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [offer.lon, offer.lat] },

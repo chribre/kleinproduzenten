@@ -3,6 +3,7 @@
 // Hier steht jede SQL-Abfrage, die Angebote liest oder schreibt. Die Seiten
 // (routes.ts) rufen nur diese Funktionen auf und enthalten selbst kein SQL.
 
+import { categoriesMatching, likePattern } from './search.ts';
 import { sql } from '../db.ts';
 import { coarsen } from './location.ts';
 import type { OfferInput } from './validation.ts';
@@ -121,36 +122,58 @@ export async function getExactLocation(offerId: number, userId: number) {
 }
 
 export type MapFilter = {
-  // Kartenausschnitt: west, süd, ost, nord (in Grad)
-  bbox: [number, number, number, number];
+  // Kartenausschnitt: west, süd, ost, nord (in Grad). Fehlt er, wird überall gesucht.
+  bbox?: [number, number, number, number];
   categories?: string[]; // nur diese Kategorien (leer oder fehlend = alle)
   freeOnly?: boolean;
-  search?: string; // Suchbegriff: muss in Titel oder Beschreibung vorkommen
+  // Suchbegriff: passt zu Titel, Beschreibung, Anbietername oder Kategoriename
+  search?: string;
 };
 
 // Für die Suche mit ILIKE: % und _ haben dort eine Sonderbedeutung ("beliebige
 // Zeichen"). Tippt jemand sie ein, sollen sie als normale Zeichen gelten.
-function likePattern(text: string): string {
-  return '%' + text.replace(/[\\%_]/g, (char) => '\\' + char) + '%';
-}
-
 // Alle aktiven Angebote im sichtbaren Kartenausschnitt.
 export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
-  const [west, south, east, north] = filter.bbox;
   return sql<Offer[]>`
     SELECT ${offerColumns}
     FROM offers JOIN users ON users.id = offers.user_id
     WHERE offers.status = 'active' AND NOT offers.hidden AND users.status = 'active'
       AND offers.starts_at <= now()
       AND offers.ends_at > now()
-      AND offers.location_public && ST_MakeEnvelope(${west}, ${south}, ${east}, ${north}, 4326)::geography
+      ${filter.bbox
+        ? sql`AND offers.location_public && ST_MakeEnvelope(${filter.bbox[0]}, ${filter.bbox[1]}, ${filter.bbox[2]}, ${filter.bbox[3]}, 4326)::geography`
+        : sql``}
       ${filter.categories && filter.categories.length > 0 ? sql`AND offers.category IN ${sql(filter.categories)}` : sql``}
       ${filter.freeOnly ? sql`AND offers.price_type = 'free'` : sql``}
-      ${filter.search
-        ? sql`AND (offers.title ILIKE ${likePattern(filter.search)} OR offers.description ILIKE ${likePattern(filter.search)})`
-        : sql``}
+      ${filter.search ? searchCondition(filter.search) : sql``}
     ORDER BY offers.created_at DESC
     LIMIT 500
+  `;
+}
+
+// Suchbedingung: Titel, Beschreibung, Anbietername, Benutzername oder Kategorie passt.
+// suchform() (migrations/008_suche.sql) macht die Suche tolerant bei Umlauten.
+function searchCondition(search: string) {
+  const pattern = likePattern(search);
+  const matchingCategories = categoriesMatching(search);
+  return sql`AND (
+    suchform(offers.title) LIKE suchform(${pattern})
+    OR suchform(offers.description) LIKE suchform(${pattern})
+    OR suchform(users.display_name) LIKE suchform(${pattern})
+    OR suchform(users.username) LIKE suchform(${pattern})
+    ${matchingCategories.length > 0 ? sql`OR offers.category IN ${sql(matchingCategories)}` : sql``}
+  )`;
+}
+
+// Anbieter, deren Name zum Suchbegriff passt (für die Trefferliste über den Angeboten)
+export async function findProvidersMatching(search: string) {
+  const pattern = likePattern(search);
+  return sql<{ username: string; display_name: string }[]>`
+    SELECT username, display_name FROM users
+    WHERE status = 'active'
+      AND (suchform(display_name) LIKE suchform(${pattern}) OR suchform(username) LIKE suchform(${pattern}))
+    ORDER BY display_name
+    LIMIT 5
   `;
 }
 

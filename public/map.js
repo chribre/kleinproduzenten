@@ -34,7 +34,14 @@ const state = {
   detailMarkers: [], // Ort-Markierungen mit Liste (nur nah dran)
   selectedId: null, // ausgewähltes Angebot (in der Seitenleiste aufgeklappt)
   fitted: false, // wurde die Karte schon auf die Angebote des Anbieters ausgerichtet?
+  providers: [], // Anbieter, deren Name zur Suche passt
+  lastSearch: '', // zuletzt gesuchter Begriff (bei neuem Begriff wird die Karte auf die Treffer ausgerichtet)
 };
+
+// Ist gerade ein Suchbegriff eingegeben? Dann wird überall gesucht, nicht nur im Ausschnitt.
+function searchTerm() {
+  return state.mode === 'area' ? filterForm.elements.q.value.trim() : '';
+}
 
 // Wurde die Seite mit ?anbieter=… aufgerufen (Link von einer Angebotsseite)?
 const startProvider = new URLSearchParams(location.search).get('anbieter');
@@ -75,7 +82,9 @@ function updateMapPadding() {
 updateMapPadding();
 floatingPanel.addEventListener('change', updateMapPadding);
 
+let mapReady = false;
 map.on('load', () => {
+  mapReady = true;
   map.addSource('offers', {
     type: 'geojson',
     data: { type: 'FeatureCollection', features: [] },
@@ -154,7 +163,8 @@ map.on('load', () => {
 map.on('moveend', () => {
   const center = map.getCenter();
   sessionStorage.setItem('kartenansicht', JSON.stringify({ center: [center.lng, center.lat], zoom: map.getZoom() }));
-  if (state.mode === 'area') loadOffers();
+  // Bei einer Suche bleiben die Treffer gleich, egal wohin man die Karte schiebt
+  if (state.mode === 'area' && !searchTerm()) loadOffers();
   else renderPlaceMarkers();
 });
 
@@ -266,7 +276,10 @@ async function loadOffers(options = {}) {
     params.set('anbieter', state.provider.username);
   } else {
     const bounds = map.getBounds();
-    params.set('bbox', [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].join(','));
+    // Mit Suchbegriff sucht der Server überall und ignoriert den Ausschnitt
+    if (!searchTerm()) {
+      params.set('bbox', [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].join(','));
+    }
     const filters = new FormData(filterForm);
     const chosen = filters.getAll('category');
     if (chosen.length > 0) params.set('category', chosen.join(','));
@@ -280,6 +293,7 @@ async function loadOffers(options = {}) {
   const data = await response.json();
   state.features = data.features;
   presentCategories = data.categories ?? [];
+  state.providers = data.providers ?? [];
   updateCategoryIcons();
 
   // Beim Aufruf über einen Link kennen wir zuerst nur den Benutzernamen. Den Anzeigenamen liefert das erste Angebot.
@@ -290,6 +304,11 @@ async function loadOffers(options = {}) {
 
   renderList();
   showOnMap(state.features);
+
+  // Neuer Suchbegriff: Karte auf alle Treffer ausrichten
+  const search = searchTerm();
+  if (search && search !== state.lastSearch) options.fitMap = true;
+  state.lastSearch = search;
 
   if (options.fitMap) {
     fitMapTo(state.features, true);
@@ -344,7 +363,8 @@ function bringIntoView(feature) {
 function fitMapTo(features, animate) {
   if (features.length === 0) return;
   // Die Karte kann erst ausgerichtet werden, wenn sie fertig geladen ist
-  if (!map.isStyleLoaded()) {
+  // (isStyleLoaded() taugt dafür nicht: es ist auch kurz nach neuen Daten false)
+  if (!mapReady) {
     map.once('load', () => fitMapTo(features, animate));
     return;
   }
@@ -448,15 +468,28 @@ function renderList() {
   const count = state.features.length;
   if (state.mode === 'provider') {
     headingElement.textContent = `${count} ${count === 1 ? 'Angebot' : 'Angebote'} von ${state.provider.displayName}`;
+  } else if (searchTerm()) {
+    headingElement.textContent = `${count} Treffer für „${searchTerm()}“ (überall)`;
   } else {
     headingElement.textContent = `${count} ${count === 1 ? 'Angebot' : 'Angebote'} im Kartenausschnitt`;
   }
 
   listElement.replaceChildren();
+
+  // Bei einer Suche: passende Anbieter über den Angeboten
+  if (searchTerm() && state.providers.length > 0) {
+    const box = element('div', 'provider-hits');
+    box.append(element('span', 'meta', 'Anbieter:'));
+    for (const provider of state.providers) box.append(providerButton(provider, provider.displayName));
+    listElement.append(box);
+  }
+
   if (count === 0) {
-    const text = state.mode === 'area'
-      ? 'Hier gibt es gerade nichts Passendes. Verschiebe die Karte, zoome heraus oder ändere die Suche.'
-      : 'Keine aktiven Angebote.';
+    const text = state.mode !== 'area'
+      ? 'Keine aktiven Angebote.'
+      : searchTerm()
+        ? 'Keine Angebote gefunden. Versuche einen anderen Begriff.'
+        : 'Hier gibt es gerade nichts Passendes. Verschiebe die Karte, zoome heraus oder ändere die Suche.';
     listElement.append(element('p', 'empty', text));
     return;
   }

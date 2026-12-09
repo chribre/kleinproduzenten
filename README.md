@@ -9,6 +9,7 @@ Stand: **Meilenstein 2 (Zugang und Moderation)**. Eine einzelne Instanz funktion
 - Konto anlegen, anmelden, abmelden. Das erste Konto wird Admin.
 - Angebote mit Titel, Kategorie, Beschreibung, Menge, Preis (VB, fest oder zu verschenken), Abholort und Abholzeiten.
 - Laufzeit beim Erstellen wählen (Vorschlag passend zur Kategorie). Auf Wunsch erscheint kurz vor Ablauf die Frage, ob verlängert werden soll.
+- **Suche** durchsucht alle Angebote (nicht nur den Ausschnitt): Titel, Beschreibung, Anbietername und Kategorie, tolerant bei Umlauten („kase“ findet „Käse“). Passende Anbieter stehen über den Treffern, die Karte richtet sich auf die Treffer aus.
 - Runde Kategorie-Knöpfe neben der Liste (auf dem Handy als Reihe unter der Suche): nur Kategorien, die es im Kartenausschnitt gibt. Ein Klick filtert. Symbole von [OpenMoji](https://openmoji.org/) (CC BY-SA 4.0), selbst ausgeliefert.
 - Karte über den ganzen Bildschirm, Angebote farbig nach Kategorie, zusammengefasst beim Herauszoomen. Sind nur wenige Orte im Bild (ab Zoomstufe 11), stehen Titel und Preis direkt unter dem Punkt; ab Zoomstufe 14 eine kleine Liste mit Bildern.
 - Seitenleiste (auf großen Bildschirmen schwebend über der Karte, Reiter rechts daneben) mit drei Ansichten: alle Angebote im Kartenausschnitt (mit Filtern), alle Angebote eines Anbieters (Klick auf „von …“), Gruppe (Schaltfläche vorbereitet, Gruppen kommen später).
@@ -102,6 +103,7 @@ src/
     validation.ts        Formular prüfen und Fehlermeldungen sammeln
     repository.ts        Alle Datenbankabfragen für Angebote
     format.ts            Preis, Menge, Restlaufzeit lesbar machen
+    search.ts            Suche: Umlaute vereinheitlichen, Kategorienamen finden
     routes.ts            Seiten und Karten-Schnittstelle für Angebote
 
   site/
@@ -124,7 +126,7 @@ src/
     report.ts            Eingeklapptes Formular „… melden“
     news.ts              HTML für Neuigkeiten: Kacheln, Artikel, Schreibformular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 007_zugang_moderation.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 008_suche.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
                          (beispiele/ enthält die Galeriebilder der Testdaten,
                           kategorien/ die Kategorie-Symbole von OpenMoji, CC BY-SA 4.0)

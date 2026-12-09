@@ -387,3 +387,5 @@ table.accounts tr.inactive { color: var(--muted); }
 .news-article .markdown { font-size: 1.05rem; }
 .news-form textarea { font-family: ui-monospace, monospace; font-size: 0.95rem; }
 .news-form input[type=file][hidden] { display: none; }
+/* Suche: passende Anbieter über der Trefferliste */
+.provider-hits { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; align-items: baseline; margin: 0 0 0.6rem; }

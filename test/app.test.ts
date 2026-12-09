@@ -106,6 +106,18 @@ test('vom Konto bis zum Angebot auf der Karte', { skip }, async () => {
   assert.equal(filtered.features.length, 0);
   assert.deepEqual(filtered.categories, ['gemuese']);
 
+  // Suche: überall (ohne Ausschnitt), tolerant bei Umlauten, findet auch Kategorie und Anbieter
+  type SearchResult = { features: { properties: { title: string } }[]; providers: { username: string }[] };
+  const search = async (q: string) =>
+    (await (await app!.request(`/api/angebote?q=${encodeURIComponent(q)}`)).json()) as SearchResult;
+  assert.equal((await search('ZUCCHINI')).features.length, 1);
+  assert.equal((await search('gemuse')).features.length, 1); // Kategorie „Gemüse“
+  assert.equal((await search('Gemuese')).features.length, 1);
+  const byProvider = await search('gartenhof');
+  assert.equal(byProvider.features.length, 1);
+  assert.deepEqual(byProvider.providers.map((p) => p.username), ['gartenhof']);
+  assert.equal((await search('Kürbis')).features.length, 0);
+
   // 4. Detailseite ist öffentlich und verrät den genauen Ort nicht
   const detail = await app!.request(offerPath);
   const page = await detail.text();
