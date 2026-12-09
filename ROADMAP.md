@@ -61,6 +61,4 @@ bekommt eine Trophäe. Ein Besuch zählt über den gegenseitigen QR-Scan wie bei
 - Routen legen Admins an (später vielleicht auch Mitglieder), als Liste von Anbietenden in einer Reihenfolge.
 - Auf der Karte als Linie zwischen den Höfen, mit Häkchen an den schon besuchten.
 - Nur Anbietende mit festem Standort, die zugestimmt haben, kommen auf eine Route.
-- Braucht die Dauerangebote (unten), sonst stehen auf der Route Höfe ohne aktuelles Angebot.
-
-Voraussetzung dafür sind die Dauerangebote, die es seit Dezember 2026 gibt.
+- Nutzt die Dauerangebote, damit auf der Route keine Höfe ohne aktuelles Angebot stehen.
