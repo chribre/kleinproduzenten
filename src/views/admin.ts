@@ -114,7 +114,7 @@ export function adminPage(data: {
     ${badges.length === 0
       ? html`<p class="meta">Noch keine Auszeichnungen.</p>`
       : html`<ul class="invite-list">${badges.map(
-          (b) => html`<li>${b.image_path ? html`<img class="badge-logo" src="${uploadUrl(b.image_path)}" alt="">` : ''}<strong>${b.name}</strong>${b.description ? html` <span class="meta">– ${b.description}</span>` : ''}
+          (b) => html`<li>${b.image_path ? html`<img class="badge-logo" src="${uploadUrl(b.image_path)}" alt="">` : ''}<strong>${b.name}</strong>${b.description ? html` <span class="meta">– ${b.description}</span>` : ''}${b.filter_group ? html` <span class="meta">(im Filter als „${b.filter_group}“)</span>` : ''}
             <form method="post" action="/admin/auszeichnungen/${b.id}/loeschen" class="inline"
               onsubmit="return confirm('Auszeichnung löschen? Sie verschwindet auch bei allen Profilen und Angeboten.')">
               <button type="submit" class="link danger">Löschen</button>
@@ -123,6 +123,10 @@ export function adminPage(data: {
     <form method="post" action="/admin/auszeichnungen" class="offer-form" enctype="multipart/form-data">
       <label>Name <input name="name" required minlength="2" maxlength="40" placeholder="z. B. Naturnaher Garten"></label>
       <label>Kurze Erklärung (freiwillig) <input name="description" maxlength="200" placeholder="z. B. ausgezeichnet von der Aktion „Natur im Garten“"></label>
+      <label>Im Kartenfilter anbieten als (freiwillig)
+        <input name="filter_group" maxlength="40" placeholder="z. B. Bio"></label>
+      <p class="hint">Gleicher Name bei mehreren Auszeichnungen fasst sie im Filter zusammen,
+        z. B. „Bioland“ und „Öko-zertifiziert“ beide als „Bio“. Leer lassen, wenn sie nicht im Filter stehen soll.</p>
       <label>Bild, z. B. Logo eines Gütesiegels (freiwillig, JPEG, PNG oder WebP)
         <input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
       <button type="submit" class="button">Hinzufügen</button>

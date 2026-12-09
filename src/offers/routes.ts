@@ -3,7 +3,7 @@
 // Jede Route verbindet eine Adresse (z. B. GET /angebote/neu) mit einer Funktion,
 // die die Antwort baut. GET = Seite anzeigen, POST = Formular abschicken.
 
-import { badgeIdsFrom, getOfferBadgeIds, listBadges, setOfferBadges } from '../badges/repository.ts';
+import { badgeIdsFrom, getOfferBadgeIds, listBadges, listFilterGroups, setOfferBadges } from '../badges/repository.ts';
 import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
@@ -34,8 +34,9 @@ import {
 export const offerRoutes = new Hono();
 
 // Startseite mit Karte
-offerRoutes.get('/', (c) => {
-  return c.html(layout({ title: 'Karte', user: c.get('user'), head: mapHead, body: mapPage(), fullscreen: true }));
+offerRoutes.get('/', async (c) => {
+  const groups = await listFilterGroups();
+  return c.html(layout({ title: 'Karte', user: c.get('user'), head: mapHead, body: mapPage(groups), fullscreen: true }));
 });
 
 // Schnittstelle für die Karte: liefert Angebote als GeoJSON
@@ -44,6 +45,7 @@ offerRoutes.get('/', (c) => {
 // Drei Arten der Abfrage:
 //   /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst,gemuese&free=1   alle im Ausschnitt
 //   /api/angebote?q=apfel&category=obst&free=1                           Suche überall (ohne Ausschnitt)
+//   zusätzlich &gruppe=Bio,Naturnaher%20Garten: nur Angebote mit Auszeichnung aus diesen Filtergruppen
 //   /api/angebote?anbieter=gartenhof                                     alle eines Anbieters
 offerRoutes.get('/api/angebote', async (c) => {
   const username = c.req.query('anbieter');
@@ -69,6 +71,7 @@ offerRoutes.get('/api/angebote', async (c) => {
     const filter = {
       bbox: search ? undefined : (bbox as [number, number, number, number]),
       freeOnly: c.req.query('free') === '1',
+      filterGroups: (c.req.query('gruppe') ?? '').split(',').map((g) => g.trim()).filter(Boolean).slice(0, 20),
       search: search || undefined,
     };
     offers = await findOffersOnMap({ ...filter, categories });

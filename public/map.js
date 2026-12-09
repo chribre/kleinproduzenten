@@ -179,12 +179,13 @@ filterForm.elements.q.addEventListener('input', () => {
   searchTimer = setTimeout(filtersChanged, 350);
 });
 
-// Kategorie-Feld: Chip wird grün, wenn etwas gewählt ist; Klick außerhalb schließt das Feld
+// Filter-Feld (Kategorien, Siegel-Gruppen, „Zu verschenken“): Chip wird grün, wenn etwas gewählt ist;
+// Klick außerhalb schließt das Feld
 const categoryMenu = document.getElementById('category-menu');
 const categorySummary = document.getElementById('category-summary');
 
 function updateCategoryLabel() {
-  // Der Chip heißt immer „Kategorie“; ist etwas gewählt, wird er grün
+  // Der Chip heißt immer „Filter“; ist etwas gewählt, wird er grün
   const anyChecked = categoryMenu.querySelector('input:checked') !== null;
   categorySummary.classList.toggle('active', anyChecked);
 }
@@ -193,13 +194,13 @@ categoryMenu.addEventListener('change', () => {
   updateCategoryIcons();
 });
 
-// Runde Kategorie-Knöpfe: Ein Klick setzt oder entfernt das passende Häkchen im Kategorie-Feld.
+// Runde Kategorie-Knöpfe: Ein Klick setzt oder entfernt das passende Häkchen im Filter-Feld.
 // Sichtbar sind nur Kategorien, die es im Kartenausschnitt gibt (und gewählte, damit man sie abwählen kann).
 const categoryIcons = document.getElementById('category-icons');
 let presentCategories = [];
 
 function categoryBox(key) {
-  return categoryMenu.querySelector(`input[value="${key}"]`);
+  return categoryMenu.querySelector(`input[name="category"][value="${key}"]`);
 }
 
 function updateCategoryIcons() {
@@ -284,6 +285,8 @@ async function loadOffers(options = {}) {
     const filters = new FormData(filterForm);
     const chosen = filters.getAll('category');
     if (chosen.length > 0) params.set('category', chosen.join(','));
+    const groups = filters.getAll('gruppe');
+    if (groups.length > 0) params.set('gruppe', groups.join(','));
     if (filters.get('free')) params.set('free', '1');
     const search = filters.get('q').trim();
     if (search) params.set('q', search);

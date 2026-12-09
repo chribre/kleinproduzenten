@@ -19,7 +19,7 @@ Stand: **Meilenstein 2 (Zugang und Moderation)**. Eine einzelne Instanz funktion
 - Angebote, Profile und Galerien können Fotos haben. Ohne Foto erscheint ein Platzhalter in der Farbe der Kategorie.
 - **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.
 - „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen. Abgelaufene oder vergebene Angebote mit einem Klick erneut einstellen.
-- **Auszeichnungen** wie „Öko-zertifiziert“, „Bioland“ oder „Natur im Garten“: Admins legen die Liste fest, auf Wunsch mit Logo des Gütesiegels, Anbietende wählen sie für ihr Profil oder einzelne Angebote aus (Selbstauskunft). Sichtbar als kleine Abzeichen auf Anbieterseite, Angebot, Kachel und Karte. Auf der Karte lässt sich über die Suche danach filtern (z. B. „bioland“). Anbietende können außerdem ihre eigene Webseite im Profil angeben.
+- **Auszeichnungen** wie „Öko-zertifiziert“, „Bioland“ oder „Natur im Garten“: Admins legen die Liste fest, auf Wunsch mit Logo des Gütesiegels, Anbietende wählen sie für ihr Profil oder einzelne Angebote aus (Selbstauskunft). Sichtbar als kleine Abzeichen auf Anbieterseite, Angebot, Kachel und Karte. Auf der Karte findet die Suche sie (z. B. „bioland“); außerdem können Admins Auszeichnungen einer Filtergruppe zuordnen (z. B. „Bioland“ und „Öko-zertifiziert“ als „Bio“), die dann im Kartenfilter erscheint. Anbietende können außerdem ihre eigene Webseite im Profil angeben.
 - **Dauerangebote** (z. B. eigene Apfelbäume, Ziegenkäse): laufen nicht fest ab, optional mit Saison (z. B. August bis Oktober). „Meine Seite“ fragt etwa alle zwei Monate dezent „Gibt es das noch?“. Ohne Antwort wird das Angebot nach drei Monaten ausgeblendet, nicht gelöscht, und ist mit einem Klick zurück.
 - **Adminpanel** unter `/admin` (nur für Admins, Link „Admin“ im Menü), alles auf einer Seite:
   - Registrierungsmodus: offen, auf Antrag (Admins geben frei), nur mit Einladungslink, geschlossen.
@@ -129,7 +129,7 @@ src/
     badges.ts            Auszeichnungen als Abzeichen und als Häkchen im Formular
     news.ts              HTML für Neuigkeiten: Kacheln, Artikel, Schreibformular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 011_siegel_webseite.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 012_filtergruppe.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
                          (beispiele/ enthält die Galeriebilder der Testdaten und unter siegel/ Beispiel-Logos fremder Marken, siehe HINWEIS.md;
                           kategorien/ die Kategorie-Symbole von OpenMoji, CC BY-SA 4.0)

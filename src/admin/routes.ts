@@ -158,6 +158,7 @@ adminRoutes.post('/admin/auszeichnungen', async (c) => {
   const form = await c.req.parseBody();
   const name = String(form['name'] ?? '').trim().slice(0, 40);
   const description = String(form['description'] ?? '').trim().slice(0, 200);
+  const filterGroup = String(form['filter_group'] ?? '').trim().slice(0, 40);
   if (name.length < 2) return c.redirect('/admin#auszeichnungen');
 
   let imagePath: string | null = null;
@@ -167,7 +168,7 @@ adminRoutes.post('/admin/auszeichnungen', async (c) => {
     if (!upload.ok) return c.text(upload.error, 400);
     imagePath = upload.path;
   }
-  await createBadge(name, description, imagePath);
+  await createBadge(name, description, imagePath, filterGroup);
   return c.redirect('/admin#auszeichnungen');
 });
 

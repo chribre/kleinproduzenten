@@ -583,4 +583,8 @@ test('Auszeichnungen: Admin legt an, Anbieter wählt aus, Abzeichen sind sichtba
   const titles = async (query: string) =>
     ((await (await app!.request(`/api/angebote?${query}`)).json()) as { features: { properties: { title: string } }[] }).features.map((f) => f.properties.title);
   assert.deepEqual(await titles('q=naturnaher'), ['Bio-Möhren']);
+  // Filtergruppe: „Öko-zertifiziert“ (am Angebot) gehört zur Gruppe „Bio“
+  await sql!`UPDATE badges SET filter_group = 'Bio' WHERE name = 'Öko-zertifiziert'`;
+  assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Bio'), ['Bio-Möhren']);
+  assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Naturnaher%20Garten'), []);
 });

@@ -38,24 +38,29 @@ function mapAttributes() {
 // Startseite: Karte über den ganzen Bildschirm.
 //
 // Darüber schweben (wie bei Google Maps):
-//   - das Suchfeld mit Filtern („Zu verschenken“ und „Kategorie“ mit Häkchen zum Aufklappen)
+//   - das Suchfeld mit dem Chip „Filter“: klappt Häkchen auf für Kategorien,
+//     Filtergruppen der Auszeichnungen (z. B. „Bio“) und „Zu verschenken“
 //   - die Ergebnisliste: auf großen Bildschirmen links als Seitenleiste,
 //     auf dem Handy unten als Blatt, das man hochziehen kann ("Bottom Sheet")
 // Die Liste füllt public/map.js mit Inhalt.
-export function mapPage() {
+export function mapPage(filterGroups: string[]) {
   return html`
   <div class="map-app">
     <form class="search" id="filters" role="search" onsubmit="return false">
       <input type="search" name="q" class="search-input" placeholder="Angebote suchen, z. B. Äpfel" aria-label="Angebote suchen" maxlength="100">
       <div class="chips" aria-label="Filter">
-        <label class="chip"><input type="checkbox" name="free"> Zu verschenken</label>
-<!-- Kategorien: ein Chip, der ein kleines Feld mit Häkchen aufklappt (mehrere wählbar) -->
+<!-- Ein Chip „Filter“, der ein kleines Feld mit Häkchen aufklappt (mehrere wählbar) -->
         <details class="chip-menu" id="category-menu">
-          <summary class="chip" id="category-summary">Kategorie ▾</summary>
+          <summary class="chip" id="category-summary">Filter ▾</summary>
           <div class="chip-panel">
             ${categories.map(
               (c) => html`<label class="check"><input type="checkbox" name="category" value="${c.key}"> ${c.label}</label>`,
             )}
+            <hr>
+            ${filterGroups.map(
+              (group) => html`<label class="check"><input type="checkbox" name="gruppe" value="${group}"> ${group}</label>`,
+            )}
+            <label class="check"><input type="checkbox" name="free"> Zu verschenken</label>
           </div>
         </details>
       </div>

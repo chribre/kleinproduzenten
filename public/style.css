@@ -131,6 +131,9 @@ form .chip, .chip {
   background: #fff; border-radius: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); padding: 0.4rem 0.8rem;
 }
 .chip-panel label.check { margin: 0.35rem 0; white-space: nowrap; }
+.chip-panel hr { border: none; border-top: 1px solid var(--border); margin: 0.4rem 0; }
+/* Offenes Filter-Feld liegt über den runden Kategorie-Knöpfen und der Liste */
+.search:has(details[open]) { z-index: 6; }
 .chip:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
 
 /* Runde Kategorie-Knöpfe (nur Kategorien im Kartenausschnitt).

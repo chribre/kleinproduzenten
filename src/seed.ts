@@ -367,13 +367,14 @@ await sql`
 // Auszeichnungen: Liste der Instanz und ein paar Beispiele bei Anbietenden und Angeboten.
 // Die Logos in public/beispiele/siegel sind Marken Dritter, nur für Testdaten (siehe HINWEIS.md dort).
 await sql`
-  INSERT INTO badges (name, description, image_path) VALUES
-    ('Bioland', 'Verbandslabel für öko-zertifizierte Betriebe', 'beispiel:siegel/bioland.svg'),
-    ('Natur im Garten', 'geprüftes Zertifikat für naturnahe Privatgärten', 'beispiel:siegel/natur-im-garten.png'),
-    ('Öko-zertifiziert', 'Betrieb mit Bio-Zertifikat nach EU-Öko-Verordnung', NULL),
-    ('Ohne Spritzmittel', 'keine chemischen Pflanzenschutzmittel', NULL),
-    ('Versand möglich', 'Lieferung oder Versand nach Absprache', NULL)
-  ON CONFLICT (name) DO UPDATE SET description = EXCLUDED.description, image_path = EXCLUDED.image_path
+  INSERT INTO badges (name, description, image_path, filter_group) VALUES
+    ('Bioland', 'Verbandslabel für öko-zertifizierte Betriebe', 'beispiel:siegel/bioland.svg', 'Bio'),
+    ('Natur im Garten', 'geprüftes Zertifikat für naturnahe Privatgärten', 'beispiel:siegel/natur-im-garten.png', 'Naturnaher Garten'),
+    ('Öko-zertifiziert', 'Betrieb mit Bio-Zertifikat nach EU-Öko-Verordnung', NULL, 'Bio'),
+    ('Ohne Spritzmittel', 'keine chemischen Pflanzenschutzmittel', NULL, ''),
+    ('Versand möglich', 'Lieferung oder Versand nach Absprache', NULL, '')
+  ON CONFLICT (name) DO UPDATE SET description = EXCLUDED.description, image_path = EXCLUDED.image_path,
+    filter_group = EXCLUDED.filter_group
 `;
 // Ältere Testdaten hatten „Naturnaher Garten“, das heißt jetzt „Natur im Garten“
 await sql`DELETE FROM badges WHERE name = 'Naturnaher Garten'`;

@@ -3,7 +3,7 @@
 
 import { sql } from '../db.ts';
 
-export type Badge = { id: number; name: string; description: string; image_path: string | null };
+export type Badge = { id: number; name: string; description: string; image_path: string | null; filter_group: string };
 
 // So kommen Auszeichnungen an Profilen und Angeboten an: Name und (vielleicht) Bild
 export type BadgeLabel = { name: string; image: string | null };
@@ -20,12 +20,20 @@ export const offerBadgesJson = sql`(
 )`;
 
 export async function listBadges(): Promise<Badge[]> {
-  return sql<Badge[]>`SELECT id, name, description, image_path FROM badges ORDER BY name`;
+  return sql<Badge[]>`SELECT id, name, description, image_path, filter_group FROM badges ORDER BY name`;
 }
 
-export async function createBadge(name: string, description: string, imagePath: string | null): Promise<void> {
+// Namen für den Kartenfilter (z. B. „Bio“, „Naturnaher Garten“), jeder nur einmal
+export async function listFilterGroups(): Promise<string[]> {
+  const rows = await sql<{ filter_group: string }[]>`
+    SELECT DISTINCT filter_group FROM badges WHERE filter_group <> '' ORDER BY filter_group
+  `;
+  return rows.map((row) => row.filter_group);
+}
+
+export async function createBadge(name: string, description: string, imagePath: string | null, filterGroup: string): Promise<void> {
   await sql`
-    INSERT INTO badges (name, description, image_path) VALUES (${name}, ${description}, ${imagePath})
+    INSERT INTO badges (name, description, image_path, filter_group) VALUES (${name}, ${description}, ${imagePath}, ${filterGroup})
     ON CONFLICT (name) DO NOTHING
   `;
 }
