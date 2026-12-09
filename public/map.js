@@ -113,6 +113,21 @@ map.on('load', () => {
     },
   });
 
+  // Hervorhebung des ausgewählten Angebots: ein eigener, nicht zusammengefasster Punkt
+  // über allen anderen. So ist er auch zu sehen, wenn das Angebot in einem Sammelkreis steckt.
+  map.addSource('selected', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({
+    id: 'selected-point',
+    type: 'circle',
+    source: 'selected',
+    paint: {
+      'circle-color': ['get', 'color'],
+      'circle-radius': 12,
+      'circle-stroke-width': 5,
+      'circle-stroke-color': '#ffd600',
+    },
+  });
+
   // Klick auf einen zusammengefassten Kreis: so weit hineinzoomen,
   // dass alle darin enthaltenen Angebote nebeneinander zu sehen sind
   map.on('click', 'clusters', async (event) => {
@@ -292,6 +307,40 @@ function showOnMap(features) {
   const source = map.getSource('offers');
   if (source) source.setData({ type: 'FeatureCollection', features });
   renderPlaceMarkers();
+  highlightSelected();
+}
+
+// Das ausgewählte Angebot farbig hervorheben (gelber Ring)
+function highlightSelected() {
+  const selected = state.features.find((feature) => feature.properties.id === state.selectedId);
+  const source = map.getSource('selected');
+  if (source) source.setData({ type: 'FeatureCollection', features: selected ? [selected] : [] });
+  return selected;
+}
+
+// Liegt das ausgewählte Angebot außerhalb des sichtbaren Ausschnitts, die Karte nur so weit
+// herauszoomen, bis es mit drin ist. Kein Flug dorthin: der bisherige Ausschnitt bleibt sichtbar.
+function bringIntoView(feature) {
+  const padding = map.getPadding();
+  const canvas = map.getCanvas();
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  // Abstand zum Rand, damit der Punkt nicht an der Kante klebt. Unten mehr Platz,
+  // weil dort beim Hineinzoomen die Beschriftung unter dem Punkt hängt.
+  const margin = { top: 50, right: 60, bottom: 110, left: 60 };
+  const point = map.project(feature.geometry.coordinates);
+  const inside =
+    point.x >= padding.left + margin.left && point.x <= width - padding.right - margin.right &&
+    point.y >= padding.top + margin.top && point.y <= height - padding.bottom - margin.bottom;
+  if (inside) return;
+
+  // sichtbarer Bereich (ohne die von Liste und Suchfeld verdeckten Teile) plus der Punkt
+  const bounds = new maplibregl.LngLatBounds(
+    map.unproject([padding.left, height - padding.bottom]),
+    map.unproject([width - padding.right, padding.top]),
+  );
+  bounds.extend(feature.geometry.coordinates);
+  map.fitBounds(bounds, { padding: margin, duration: 400 });
 }
 
 // Karte so verschieben, dass alle Angebote sichtbar sind
@@ -309,7 +358,7 @@ function fitMapTo(features, animate) {
 
 // ---------- Beschriftete Orte: Punkt mit Angeboten darunter ----------
 
-const CIRCLE_LAYERS = ['clusters', 'cluster-count', 'offer-points'];
+const CIRCLE_LAYERS = ['clusters', 'cluster-count', 'offer-points', 'selected-point'];
 
 function renderPlaceMarkers() {
   for (const marker of state.detailMarkers) marker.remove();
@@ -360,6 +409,7 @@ function placeMarker(features, detailed) {
   const box = element('div', 'place-marker');
   const dot = element('span', 'place-dot');
   dot.style.background = features[0].properties.color;
+  if (features.some((feature) => feature.properties.id === state.selectedId)) box.classList.add('selected');
   box.append(dot);
 
   const list = element('div', detailed ? 'place-list' : 'place-list compact');
@@ -428,6 +478,9 @@ function selectOffer(id) {
   // Auf dem Handy das Listen-Blatt aufziehen, damit man die Details sieht
   if (state.selectedId && panel.dataset.sheet === 'peek') setSheet('half');
   renderList();
+  renderPlaceMarkers();
+  const selected = highlightSelected();
+  if (selected) bringIntoView(selected);
 }
 
 // ---------- Listen-Blatt auf dem Handy ----------

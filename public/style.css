@@ -187,6 +187,9 @@ img.placeholder { object-fit: contain; }
 /* Nah dran: Punkt mit Angebotsliste darunter */
 .place-marker { display: flex; flex-direction: column; align-items: center; }
 .place-dot { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+/* Ort mit dem ausgewählten Angebot: gelber Ring wie bei den Kreisen */
+.place-marker.selected .place-dot { width: 20px; height: 20px; border: 5px solid #ffd600; }
+.place-marker.selected { z-index: 2; }
 .place-list {
   margin-top: 6px; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.25);
   padding: 4px; display: flex; flex-direction: column; min-width: 180px; max-width: 240px;
