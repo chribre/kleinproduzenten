@@ -38,11 +38,11 @@ function mapAttributes() {
 // Startseite: Karte über den ganzen Bildschirm.
 //
 // Darüber schweben (wie bei Google Maps):
-//   - das Suchfeld mit Filtern („Zu verschenken“ und „Kategorie“ mit Häkchen zum Aufklappen)
+//   - das Suchfeld mit Filtern („Zu verschenken“, „Kategorie“ und „Siegel“ mit Häkchen zum Aufklappen)
 //   - die Ergebnisliste: auf großen Bildschirmen links als Seitenleiste,
 //     auf dem Handy unten als Blatt, das man hochziehen kann ("Bottom Sheet")
 // Die Liste füllt public/map.js mit Inhalt.
-export function mapPage() {
+export function mapPage(badges: { id: number; name: string }[]) {
   return html`
   <div class="map-app">
     <form class="search" id="filters" role="search" onsubmit="return false">
@@ -58,6 +58,15 @@ export function mapPage() {
             )}
           </div>
         </details>
+<!-- Gütesiegel und andere Auszeichnungen (vom Admin festgelegt), genauso zum Aufklappen -->
+        ${badges.length > 0
+          ? html`<details class="chip-menu" id="badge-menu">
+          <summary class="chip">Siegel ▾</summary>
+          <div class="chip-panel">
+            ${badges.map((b) => html`<label class="check"><input type="checkbox" name="siegel" value="${b.id}"> ${b.name}</label>`)}
+          </div>
+        </details>`
+          : ''}
       </div>
     </form>
     <!-- Runde Kategorie-Knöpfe. map.js zeigt nur die, die es im Kartenausschnitt gibt. -->

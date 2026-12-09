@@ -578,4 +578,14 @@ test('Auszeichnungen: Admin legt an, Anbieter wählt aus, Abzeichen sind sichtba
   // Auf der Karte stehen beide am Angebot
   const map = (await (await app!.request('/api/angebote?anbieter=naturgarten')).json()) as { features: { properties: { badges: { name: string; image: string | null }[] } }[] };
   assert.deepEqual(map.features[0]!.properties.badges.map((b) => b.name).sort(), ['Naturnaher Garten', 'Öko-zertifiziert'].sort());
+
+  // Suche nach dem Namen einer Auszeichnung (die am Anbieter hängt) findet das Angebot
+  const titles = async (query: string) =>
+    ((await (await app!.request(`/api/angebote?${query}`)).json()) as { features: { properties: { title: string } }[] }).features.map((f) => f.properties.title);
+  assert.deepEqual(await titles('q=naturnaher'), ['Bio-Möhren']);
+  // Filter „Siegel“: mit passender Auszeichnung gefunden, mit anderer nicht
+  const bbox = 'bbox=12,53,13,54';
+  assert.deepEqual(await titles(`${bbox}&siegel=${garden}`), ['Bio-Möhren']);
+  await sql!`DELETE FROM offer_badges`;
+  assert.deepEqual(await titles(`${bbox}&siegel=${eco}`), []);
 });
