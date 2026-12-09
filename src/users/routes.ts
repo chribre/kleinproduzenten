@@ -10,6 +10,7 @@
 // Diese Routen werden in app.ts als letzte eingebunden: /benutzername passt auf
 // fast jede Adresse, deshalb kommen alle festen Seiten (/anmelden usw.) vorher dran.
 
+import { badgeIdsFrom, getUserBadgeIds, listBadges, setUserBadges } from '../badges/repository.ts';
 import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
@@ -90,7 +91,8 @@ async function profileImages(userId: number) {
 
 userRoutes.get('/profil', requireUser, async (c) => {
   const user = c.get('user')!;
-  const body = profileForm(await profileValues(user.id), [], await profileImages(user.id));
+  const badges = { all: await listBadges(), selected: await getUserBadgeIds(user.id) };
+  const body = profileForm(await profileValues(user.id), [], await profileImages(user.id), badges);
   return c.html(layout({ title: 'Profil bearbeiten', user, head: mapHead, body }));
 });
 
@@ -132,12 +134,14 @@ userRoutes.post('/profil', requireUser, async (c) => {
 
   if (errors.length > 0 || !result.ok) {
     for (const path of saved) await deleteImage(path);
-    const body = profileForm(text, errors, await profileImages(user.id));
+    const badges = { all: await listBadges(), selected: badgeIdsFrom(form['badge']) };
+    const body = profileForm(text, errors, await profileImages(user.id), badges);
     return c.html(layout({ title: 'Profil bearbeiten', user, head: mapHead, body }), 400);
   }
 
   // Alles in Ordnung: Angaben speichern, dann die Bilder
   await updateProfile(user.id, result.value);
+  await setUserBadges(user.id, badgeIdsFrom(form['badge']));
 
   if (newAvatar) {
     const old = await setAvatar(user.id, saved.shift()!);

@@ -392,3 +392,11 @@ table.accounts tr.inactive { color: var(--muted); }
 .news-form input[type=file][hidden] { display: none; }
 /* Suche: passende Anbieter über der Trefferliste */
 .provider-hits { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; align-items: baseline; margin: 0 0 0.6rem; }
+
+/* Auszeichnungen als kleine Abzeichen */
+ul.badges { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0; margin: 0.3rem 0; }
+ul.badges li {
+  padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.85rem;
+  background: var(--green-light); border: 1px solid #aed581; color: var(--green);
+}
+ul.badges.small li { font-size: 0.75rem; padding: 0 0.45rem; }

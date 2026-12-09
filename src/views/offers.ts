@@ -1,5 +1,7 @@
 // HTML für alles rund um Angebote: Karte, Detailseite, Formular, "Meine Angebote".
 
+import { badgeCheckboxes, badgeList } from './badges.ts';
+import type { Badge } from '../badges/repository.ts';
 import { asset } from './asset.ts';
 import { html } from 'hono/html';
 import { config } from '../config.ts';
@@ -92,6 +94,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
     <img class="offer-image ${offer.image_path ? '' : 'placeholder'}" src="${imageUrl(offer)}" alt="" style="background:${categoryColor(offer.category)}">
     <p class="category">${categoryLabel(offer.category)}</p>
     <h1>${offer.title}</h1>
+    ${badgeList(offer.badges)}
     <p class="price">${formatPrice(offer)}${quantity ? html` · ${quantity}` : ''}</p>
     <p class="remaining ${offer.is_active ? '' : 'inactive'}">${formatRemaining(offer)}${offer.is_permanent ? '' : html` (bis ${formatDate(offer.ends_at)})`}</p>
     ${offer.hidden ? html`<p class="notice">Dieses Angebot wurde von den Admins ausgeblendet und ist für andere nicht sichtbar.</p>` : ''}
@@ -105,7 +108,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
       </dd>
       ${offer.pickup_info ? html`<dt>Abholzeiten</dt><dd>${offer.pickup_info}</dd>` : ''}
       <dt>Alle Angebote von</dt>
-      <dd><a href="/${offer.username}">${offer.display_name}</a></dd>
+      <dd><a href="/${offer.username}">${offer.display_name}</a>${badgeList(offer.provider_badges)}</dd>
     </dl>
 
     <div id="map" class="map small" ${mapAttributes()}
@@ -132,8 +135,9 @@ export function offerForm(options: {
   errors: string[];
   isEdit: boolean;
   currentImage?: string | null; // beim Bearbeiten: das schon hochgeladene Foto
+  badges: { all: Badge[]; selected: number[] }; // Auszeichnungen zur Auswahl
 }) {
-  const { action, values, errors, isEdit, currentImage } = options;
+  const { action, values, errors, isEdit, currentImage, badges } = options;
   const v = (name: string) => values[name] ?? '';
   const checked = (name: string) => (values[name] === 'on' ? 'checked' : '');
   const selected = (name: string, value: string) => (values[name] === value ? 'selected' : '');
@@ -209,6 +213,8 @@ export function offerForm(options: {
         <input name="pickup_info" maxlength="300" value="${v('pickup_info')}" placeholder="z. B. Sa 9–12 Uhr am Gartentor">
       </label>
     </fieldset>
+
+    ${badgeCheckboxes(badges.all, badges.selected)}
 
     <fieldset>
       <legend>Laufzeit</legend>

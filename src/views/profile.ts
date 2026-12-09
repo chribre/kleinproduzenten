@@ -1,5 +1,7 @@
 // HTML für Anbieterseiten (/benutzername) und das Formular „Profil bearbeiten“.
 
+import { badgeCheckboxes, badgeList } from './badges.ts';
+import type { Badge } from '../badges/repository.ts';
 import { asset } from './asset.ts';
 import { html } from 'hono/html';
 import { config } from '../config.ts';
@@ -42,6 +44,7 @@ export function profilePage(options: {
       <div>
         <h1>${profile.display_name}</h1>
         <p class="meta">@${profile.username}${profile.place_name ? html` · ${profile.place_name}` : ''}</p>
+        ${badgeList(profile.badges)}
         ${isOwn ? html`<p><a href="/profil">Profil bearbeiten</a></p>` : ''}
         ${viewer && !isOwn
           ? html`<form method="post" action="/${profile.username}/${following ? 'entfolgen' : 'folgen'}" class="inline">
@@ -119,6 +122,7 @@ export function offerTile(offer: Offer, actions: unknown = '') {
     <strong>${offer.title}</strong>
     <span class="price">${formatPrice(offer)}</span>
     <span class="meta">${quantity ? html`${quantity} · ` : ''}${formatRemaining(offer)}</span>
+    ${offer.badges.length > 0 ? html`<ul class="badges small">${offer.badges.map((name) => html`<li>${name}</li>`)}</ul>` : ''}
   </a>`;
   if (!actions) return tile;
   return html`<div class="own-tile ${offer.is_active ? '' : 'inactive'}">${tile}${actions}</div>`;
@@ -128,6 +132,7 @@ export function profileForm(
   values: Record<string, string>,
   errors: string[],
   images: { avatar: string | null; gallery: GalleryImage[] },
+  badges: { all: Badge[]; selected: number[] },
 ) {
   const v = (name: string) => values[name] ?? '';
   return html`
@@ -185,6 +190,7 @@ export function profileForm(
       <label class="check"><input type="checkbox" name="exact_public" ${v('exact_public') === 'on' ? 'checked' : ''}>
         Genauen Ort öffentlich zeigen (z. B. für Hofladen)</label>
     </fieldset>
+    ${badgeCheckboxes(badges.all, badges.selected)}
     <button type="submit" class="button">Speichern</button>
   </form>
   <script src="${asset('pick-location.js')}"></script>`;

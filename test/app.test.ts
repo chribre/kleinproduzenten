@@ -29,7 +29,7 @@ const { migrate } = databaseUrl ? await import('../src/migrate.ts') : { migrate:
 before(async () => {
   if (!sql || !migrate) return;
   await migrate();
-  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows, invites, reports, news RESTART IDENTITY CASCADE`;
+  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows, invites, reports, news, badges RESTART IDENTITY CASCADE`;
   await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = ''`;
 });
 
@@ -544,4 +544,38 @@ test('abgelaufenes Angebot erneut einstellen', { skip }, async () => {
   await post(`/angebote/${offerId}/verlaengern`, { days: '7' }, cookie);
   const [row] = await sql!`SELECT ends_at > now() + interval '6 days' AS fresh FROM offers WHERE id = ${offerId}`;
   assert.equal(row!['fresh'], true);
+});
+
+test('Auszeichnungen: Admin legt an, Anbieter wählt aus, Abzeichen sind sichtbar', { skip }, async () => {
+  const admin = await login('garten@example.org');
+  await post('/admin/auszeichnungen', { name: 'Naturnaher Garten', description: '' }, admin.cookie);
+  await post('/admin/auszeichnungen', { name: 'Öko-zertifiziert', description: '' }, admin.cookie);
+  const badges = await sql!`SELECT id, name FROM badges ORDER BY name`;
+  const garden = String(badges.find((b) => b['name'] === 'Naturnaher Garten')!['id']);
+  const eco = String(badges.find((b) => b['name'] === 'Öko-zertifiziert')!['id']);
+
+  const cookie = await register('naturgarten');
+  // Profil: Häkchen bei „Naturnaher Garten“ (Formular mit mehreren Feldern gleichen Namens)
+  const profile = new URLSearchParams({ display_name: 'Naturgarten', lat: '53.5', lon: '12.7', place_name: 'Teststadt' });
+  profile.append('badge', garden);
+  await app!.request('/profil', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost', cookie },
+    body: profile.toString(),
+  });
+  assert.match(await (await app!.request('/naturgarten')).text(), /<li>Naturnaher Garten<\/li>/);
+
+  // Angebot mit „Öko-zertifiziert“
+  const created = await post(
+    '/angebote/neu',
+    { title: 'Bio-Möhren', category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7', badge: eco },
+    cookie,
+  );
+  const page = await (await app!.request(created.headers.get('location')!)).text();
+  assert.match(page, /<li>Öko-zertifiziert<\/li>/);
+  assert.match(page, /<li>Naturnaher Garten<\/li>/); // vom Anbieter
+
+  // Auf der Karte stehen beide am Angebot
+  const map = (await (await app!.request('/api/angebote?anbieter=naturgarten')).json()) as { features: { properties: { badges: string[] } }[] };
+  assert.deepEqual(map.features[0]!.properties.badges.sort(), ['Naturnaher Garten', 'Öko-zertifiziert'].sort());
 });

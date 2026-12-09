@@ -17,13 +17,16 @@ export type Profile = {
   lon: number | null;
   location_is_exact_public: boolean;
   avatar_path: string | null;
+  badges: string[]; // Auszeichnungen (siehe src/badges)
 };
 
 export async function getProfile(username: string): Promise<Profile | undefined> {
   const rows = await sql<Profile[]>`
     SELECT id, username, display_name, bio, availability, place_name,
            ST_Y(location_public::geometry) AS lat, ST_X(location_public::geometry) AS lon,
-           location_is_exact_public, avatar_path
+           location_is_exact_public, avatar_path,
+           ARRAY(SELECT badges.name FROM user_badges JOIN badges ON badges.id = user_badges.badge_id
+                 WHERE user_badges.user_id = users.id ORDER BY badges.name) AS badges
     FROM users WHERE username = ${username} AND status = 'active' -- gesperrte und noch nicht freigegebene Konten sind unsichtbar
   `;
   return rows[0];
@@ -35,7 +38,7 @@ export async function getOwnProfile(userId: number) {
     SELECT id, username, display_name, bio, availability, place_name,
            ST_Y(location_public::geometry) AS lat, ST_X(location_public::geometry) AS lon,
            ST_Y(location_exact::geometry) AS exact_lat, ST_X(location_exact::geometry) AS exact_lon,
-           location_is_exact_public, avatar_path
+           location_is_exact_public, avatar_path, ARRAY[]::text[] AS badges
     FROM users WHERE id = ${userId}
   `;
   return rows[0];

@@ -3,6 +3,7 @@
 // Jede Route verbindet eine Adresse (z. B. GET /angebote/neu) mit einer Funktion,
 // die die Antwort baut. GET = Seite anzeigen, POST = Formular abschicken.
 
+import { badgeIdsFrom, getOfferBadgeIds, listBadges, setOfferBadges } from '../badges/repository.ts';
 import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
@@ -102,6 +103,8 @@ offerRoutes.get('/api/angebote', async (c) => {
         exact: offer.location_is_exact_public,
         username: offer.username,
         displayName: offer.display_name,
+        // Auszeichnungen von Angebot und Anbieter zusammen, jede nur einmal
+        badges: [...new Set([...offer.badges, ...offer.provider_badges])],
       },
     })),
   });
@@ -110,8 +113,9 @@ offerRoutes.get('/api/angebote', async (c) => {
 // Das Angebotsformular enthält Text und (vielleicht) ein Foto.
 // Diese Funktion trennt beides, prüft die Angaben und speichert ein neues Foto.
 // Ist etwas falsch, wird ein schon gespeichertes Foto wieder gelöscht.
-async function readOfferForm(c: { req: { parseBody: () => Promise<Record<string, unknown>> } }) {
-  const raw = await c.req.parseBody();
+async function readOfferForm(c: { req: { parseBody: (options: { all: true }) => Promise<Record<string, unknown>> } }) {
+  // all: true liefert mehrfach vorkommende Felder (Häkchen bei Auszeichnungen) als Liste
+  const raw = await c.req.parseBody({ all: true });
   const text: Record<string, string> = {};
   for (const [name, value] of Object.entries(raw)) {
     if (typeof value === 'string') text[name] = value;
@@ -135,7 +139,8 @@ async function readOfferForm(c: { req: { parseBody: () => Promise<Record<string,
     else errors.push(upload.error);
   }
 
-  return { text, result, errors, newImage, removeImage: text['remove_image'] === 'on' };
+  const badgeIds = badgeIdsFrom(raw['badge']);
+  return { text, result, errors, newImage, removeImage: text['remove_image'] === 'on', badgeIds };
 }
 
 // Formular: neues Angebot
@@ -156,14 +161,14 @@ offerRoutes.get('/angebote/neu', requireUser, async (c) => {
       title: 'Angebot einstellen',
       user: c.get('user'),
       head: mapHead,
-      body: offerForm({ action: '/angebote/neu', values, errors: [], isEdit: false }),
+      body: offerForm({ action: '/angebote/neu', values, errors: [], isEdit: false, badges: { all: await listBadges(), selected: [] } }),
     }),
   );
 });
 
 offerRoutes.post('/angebote/neu', requireUser, async (c) => {
   const user = c.get('user')!;
-  const { text, result, errors, newImage } = await readOfferForm(c);
+  const { text, result, errors, newImage, badgeIds } = await readOfferForm(c);
 
   if (!result.ok || errors.length > 0) {
     // Formular mit den eingegebenen Werten und den Fehlern erneut zeigen
@@ -172,13 +177,14 @@ offerRoutes.post('/angebote/neu', requireUser, async (c) => {
         title: 'Angebot einstellen',
         user,
         head: mapHead,
-        body: offerForm({ action: '/angebote/neu', values: text, errors, isEdit: false }),
+        body: offerForm({ action: '/angebote/neu', values: text, errors, isEdit: false, badges: { all: await listBadges(), selected: badgeIds } }),
       }),
       400,
     );
   }
 
   const id = await createOffer(user.id, result.value);
+  await setOfferBadges(id, badgeIds);
   if (newImage) await setOfferImage(id, user.id, newImage);
   return c.redirect(offerUrl({ username: user.username, id }));
 });
@@ -231,6 +237,7 @@ offerRoutes.get('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
         errors: [],
         isEdit: true,
         currentImage: offer.image_path,
+        badges: { all: await listBadges(), selected: await getOfferBadgeIds(offer.id) },
       }),
     }),
   );
@@ -244,7 +251,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }
 
-  const { text, result, errors, newImage, removeImage } = await readOfferForm(c);
+  const { text, result, errors, newImage, removeImage, badgeIds } = await readOfferForm(c);
 
   if (!result.ok || errors.length > 0) {
     return c.html(
@@ -258,6 +265,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
           errors,
           isEdit: true,
           currentImage: offer.image_path,
+          badges: { all: await listBadges(), selected: badgeIds },
         }),
       }),
       400,
@@ -266,6 +274,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
 
   // updateOffer ändert nur Angebote, die diesem Konto gehören (siehe WHERE in repository.ts)
   await updateOffer(offer.id, user.id, result.value);
+  await setOfferBadges(offer.id, badgeIds);
 
   // Foto: neues ersetzt das alte; "Foto entfernen" löscht es
   if (newImage || removeImage) {

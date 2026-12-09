@@ -583,6 +583,12 @@ function offerCard(feature) {
   body.append(element('span', 'meta', [offer.categoryLabel, offer.quantity].filter(Boolean).join(' · ')));
   body.append(element('span', 'price', offer.price));
   body.append(element('span', 'meta', [offer.placeName, offer.remaining].filter(Boolean).join(' · ')));
+  // Auszeichnungen (z. B. Öko-zertifiziert) als kleine Abzeichen
+  if (offer.badges && offer.badges.length > 0) {
+    const list = element('ul', 'badges small');
+    for (const name of offer.badges) list.append(element('li', '', name));
+    body.append(list);
+  }
 
   if (isSelected) {
     body.append(offerDetails(feature));

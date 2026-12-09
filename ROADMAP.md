@@ -30,6 +30,7 @@ Diese Punkte sind besprochen, aber für den Anfang nicht nötig.
 | Handy: Punkt hinter dem Listenblatt | Wählt man ein Angebot und das Blatt klappt halb auf, kann der hervorgehobene Punkt dahinter liegen. |
 | Gruppen unterhalb einer Instanz | Zum Beispiel Ortsteile oder Vereine mit eigener Ansicht. |
 | Ortsdaten automatisch löschen | Genaue Orte abgelaufener Angebote nach 30 Tagen entfernen. |
+| Geprüfte Auszeichnungen | Auszeichnungen sind bisher Selbstauskunft. Später könnten Admins einzelne als „geprüft“ markieren (z. B. nach Vorlage des Öko-Zertifikats). |
 | Vollständiger Lizenztext | `LICENSE` enthält bisher nur den AGPL-Hinweis, der volle Text fehlt noch. |
 
 ## Ideen

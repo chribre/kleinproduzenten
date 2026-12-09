@@ -19,6 +19,7 @@ Stand: **Meilenstein 2 (Zugang und Moderation)**. Eine einzelne Instanz funktion
 - Angebote, Profile und Galerien können Fotos haben. Ohne Foto erscheint ein Platzhalter in der Farbe der Kategorie.
 - **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.
 - „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen. Abgelaufene oder vergebene Angebote mit einem Klick erneut einstellen.
+- **Auszeichnungen** wie „Öko-zertifiziert“ oder „Naturnaher Garten“: Admins legen die Liste fest, Anbietende wählen sie für ihr Profil oder einzelne Angebote aus (Selbstauskunft). Sichtbar als kleine Abzeichen auf Anbieterseite, Angebot, Kachel und Karte.
 - **Dauerangebote** (z. B. eigene Apfelbäume, Ziegenkäse): laufen nicht fest ab, optional mit Saison (z. B. August bis Oktober). „Meine Seite“ fragt etwa alle zwei Monate dezent „Gibt es das noch?“. Ohne Antwort wird das Angebot nach drei Monaten ausgeblendet, nicht gelöscht, und ist mit einem Klick zurück.
 - **Adminpanel** unter `/admin` (nur für Admins, Link „Admin“ im Menü), alles auf einer Seite:
   - Registrierungsmodus: offen, auf Antrag (Admins geben frei), nur mit Einladungslink, geschlossen.
@@ -110,6 +111,9 @@ src/
   news/
     markdown.ts          Markdown sicher in HTML umwandeln (marked + sanitize-html)
 
+  badges/
+    repository.ts        Auszeichnungen (z. B. Öko-zertifiziert) lesen und speichern
+
   admin/
     repository.ts        Einstellungen, Einladungen, Meldungen, Konten, Neuigkeiten in der Datenbank
     routes.ts            Adminpanel (/admin) und „Melden“ (/melden)
@@ -122,9 +126,10 @@ src/
     messages.ts          HTML für Postfach, Gespräch und Anfrage-Formular
     admin.ts             HTML für das Adminpanel
     report.ts            Eingeklapptes Formular „… melden“
+    badges.ts            Auszeichnungen als Abzeichen und als Häkchen im Formular
     news.ts              HTML für Neuigkeiten: Kacheln, Artikel, Schreibformular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 009_dauerangebote.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 010_auszeichnungen.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
                          (beispiele/ enthält die Galeriebilder der Testdaten,
                           kategorien/ die Kategorie-Symbole von OpenMoji, CC BY-SA 4.0)

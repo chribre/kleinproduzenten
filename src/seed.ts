@@ -364,6 +364,29 @@ await sql`
   VALUES (${kundin!.id}, ${third.offerId}, 'Das Foto passt nicht zum Angebot, bitte einmal prüfen.')
 `;
 
+// Auszeichnungen: Liste der Instanz und ein paar Beispiele bei Anbietenden und Angeboten
+await sql`
+  INSERT INTO badges (name, description) VALUES
+    ('Öko-zertifiziert', 'Betrieb mit Bio-Zertifikat'),
+    ('Naturnaher Garten', 'ausgezeichnet als naturnaher Garten'),
+    ('Ohne Spritzmittel', 'keine chemischen Pflanzenschutzmittel')
+  ON CONFLICT (name) DO NOTHING
+`;
+await sql`
+  INSERT INTO user_badges (user_id, badge_id)
+  SELECT users.id, badges.id FROM users, badges
+  WHERE (users.username = 'peenehof' AND badges.name = 'Öko-zertifiziert')
+     OR (users.username IN ('anke_penzlin', 'inselgarten') AND badges.name = 'Naturnaher Garten')
+  ON CONFLICT DO NOTHING
+`;
+await sql`
+  INSERT INTO offer_badges (offer_id, badge_id)
+  SELECT offers.id, badges.id FROM offers JOIN users ON users.id = offers.user_id, badges
+  WHERE users.username IN ('gartenhof_lindner', 'familie_krause') AND offers.category IN ('gemuese', 'kraeuter')
+    AND badges.name = 'Ohne Spritzmittel'
+  ON CONFLICT DO NOTHING
+`;
+
 // Ein offener Antrag (Konto wartet auf Freigabe)
 await sql`
   INSERT INTO users (username, display_name, email, password_hash, status, application_text)

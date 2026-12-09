@@ -9,6 +9,7 @@ import {
   type OpenReport,
   type Settings,
 } from '../admin/repository.ts';
+import type { Badge } from '../badges/repository.ts';
 
 const dateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: config.timeZone });
 
@@ -19,8 +20,9 @@ export function adminPage(data: {
   accounts: Account[];
   invites: { code: string; created_at: Date }[];
   news: News[];
+  badges: Badge[];
 }) {
-  const { settings, saved, reports, accounts, invites, news } = data;
+  const { settings, saved, reports, accounts, invites, news, badges } = data;
   const pending = accounts.filter((a) => a.status === 'pending');
 
   return html`
@@ -30,6 +32,7 @@ export function adminPage(data: {
     <a href="#antraege">Anträge (${pending.length})</a> ·
     <a href="#einstellungen">Einstellungen</a> ·
     <a href="#einladungen">Einladungen</a> ·
+    <a href="#auszeichnungen">Auszeichnungen</a> ·
     <a href="#neuigkeiten">Neuigkeiten</a> ·
     <a href="#konten">Konten</a>
   </p>
@@ -101,6 +104,26 @@ export function adminPage(data: {
             </form>
           </li>`,
         )}</ul>`}
+  </section>
+
+  <section id="auszeichnungen" class="admin-section">
+    <h2>Auszeichnungen</h2>
+    <p class="hint">Eigenschaften, die Anbietende für ihr Profil oder einzelne Angebote auswählen können,
+      z. B. „Öko-zertifiziert“ oder „Naturnaher Garten“. Es ist eine Selbstauskunft; falsche Angaben können gemeldet werden.</p>
+    ${badges.length === 0
+      ? html`<p class="meta">Noch keine Auszeichnungen.</p>`
+      : html`<ul class="invite-list">${badges.map(
+          (b) => html`<li><strong>${b.name}</strong>${b.description ? html` <span class="meta">– ${b.description}</span>` : ''}
+            <form method="post" action="/admin/auszeichnungen/${b.id}/loeschen" class="inline"
+              onsubmit="return confirm('Auszeichnung löschen? Sie verschwindet auch bei allen Profilen und Angeboten.')">
+              <button type="submit" class="link danger">Löschen</button>
+            </form></li>`,
+        )}</ul>`}
+    <form method="post" action="/admin/auszeichnungen" class="offer-form">
+      <label>Name <input name="name" required minlength="2" maxlength="40" placeholder="z. B. Naturnaher Garten"></label>
+      <label>Kurze Erklärung (freiwillig) <input name="description" maxlength="200" placeholder="z. B. ausgezeichnet von der Aktion „Natur im Garten“"></label>
+      <button type="submit" class="button">Hinzufügen</button>
+    </form>
   </section>
 
   <section id="neuigkeiten" class="admin-section">

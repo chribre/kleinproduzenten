@@ -11,10 +11,13 @@
 //   GET  /admin/neuigkeiten/:id                  Beitrag bearbeiten
 //   POST /admin/neuigkeiten/:id                  Änderungen speichern
 //   POST /admin/neuigkeiten/:id/loeschen         Beitrag und seine hochgeladenen Bilder löschen
+//   POST /admin/auszeichnungen                   neue Auszeichnung (z. B. „Öko-zertifiziert“)
+//   POST /admin/auszeichnungen/:id/loeschen
 //   POST /admin/bilder                           Bild für einen Beitrag hochladen (antwortet mit JSON)
 //
 //   POST /melden                                 Meldung an die Admins (für alle Angemeldeten)
 
+import { createBadge, deleteBadge, listBadges } from '../badges/repository.ts';
 import { Hono } from 'hono';
 import { requireAdmin, requireUser } from '../auth/sessions.ts';
 import { html } from 'hono/html';
@@ -61,6 +64,7 @@ adminRoutes.get('/admin', async (c) => {
     accounts: await listAccounts(),
     invites: await listOpenInvites(),
     news: await listNews(),
+    badges: await listBadges(),
   });
   return c.html(layout({ title: 'Adminpanel', user: c.get('user'), body }));
 });
@@ -147,6 +151,18 @@ adminRoutes.post('/admin/neuigkeiten/:id{[0-9]+}/loeschen', async (c) => {
     for (const image of uploadedImages(news.body)) await deleteImage(image);
   }
   return c.redirect('/admin#neuigkeiten');
+});
+
+adminRoutes.post('/admin/auszeichnungen', async (c) => {
+  const field = await readForm(c);
+  const name = field('name', 40);
+  if (name.length >= 2) await createBadge(name, field('description', 200));
+  return c.redirect('/admin#auszeichnungen');
+});
+
+adminRoutes.post('/admin/auszeichnungen/:id{[0-9]+}/loeschen', async (c) => {
+  await deleteBadge(Number(c.req.param('id')));
+  return c.redirect('/admin#auszeichnungen');
 });
 
 // Bild hochladen. Das Skript public/news-editor.js fügt die Adresse dann in den Text ein.
