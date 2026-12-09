@@ -64,3 +64,19 @@ bekommt eine Trophäe. Ein Besuch zählt über den gegenseitigen QR-Scan wie bei
 - Auf der Karte als Linie zwischen den Höfen, mit Häkchen an den schon besuchten.
 - Nur Anbietende mit festem Standort, die zugestimmt haben, kommen auf eine Route.
 - Nutzt die Dauerangebote, damit auf der Route keine Höfe ohne aktuelles Angebot stehen.
+
+### Mehr als Lebensmittel
+
+Idee von Christian: Struktur und Form der Seite tragen auch andere Dinge, die man in der Nachbarschaft teilt.
+
+- **Leihgeräte und Werkzeuge** (Häcksler, Leiter, Mostpresse): passen fast ohne Änderung. Statt „vergeben“ bräuchte es „verliehen bis …“, danach ist das Angebot wieder da. Ein Leihgerät ist im Grunde ein Dauerangebot.
+- **Kleine Unterstützungsangebote** (Hilfe beim Ernten, Rasenmähen, Fahrdienst): ebenfalls wie Angebote, nur ohne Menge und meist ohne Preis.
+- **Veranstaltungen** (Pflanzentauschbörse, gemeinsames Mosten): schwieriger, weil sie einen Termin haben statt einer Laufzeit. Auf der Karte nur bis zum Ende des Termins sichtbar. In ActivityPub gibt es dafür den Typ `Event`, den z. B. Mobilizon und Gancio verstehen.
+
+Was im Datenmodell nötig wäre:
+
+- Kategorien stehen bisher fest im Code (`src/offers/categories.ts`). Sie müssten in eine Tabelle, damit Admins eigene anlegen können, z. B. eine Gruppe „Leihen“ mit eigenen Symbolen und Farben.
+- Eine Spalte „Art“ an `offers` (Lebensmittel, Leihen, Hilfe, Veranstaltung), damit Formular und Anzeige passende Felder zeigen. Menge und Einheit sind nur bei Lebensmitteln sinnvoll.
+- Für Veranstaltungen: Beginn und Ende als Datum mit Uhrzeit (`starts_at`/`ends_at` gibt es schon, sie bedeuten heute „sichtbar von/bis“).
+- Für Leihgeräte: ein Status „verliehen“ mit Rückgabedatum.
+- Die Ausschlussliste und die Hausregeln zu Lebensmitteln gelten dann nur für die Art „Lebensmittel“.
