@@ -8,7 +8,7 @@ import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
 import { mapHead, mapPage, offerForm, type OfferFormValues } from '../views/offers.ts';
-import { findCategory } from './categories.ts';
+import { categoryIconUrl, findCategory } from './categories.ts';
 import { DURATIONS, parseOfferForm } from './validation.ts';
 import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { getOwnProfile } from '../users/profile.ts';
@@ -91,6 +91,7 @@ offerRoutes.get('/api/angebote', async (c) => {
         title: offer.title,
         category: offer.category,
         categoryLabel: categoryLabel(offer.category),
+        categoryIcon: categoryIconUrl(offer.category),
         color: categoryColor(offer.category),
         image: imageUrl(offer),
         price: formatPrice(offer),
@@ -103,6 +104,7 @@ offerRoutes.get('/api/angebote', async (c) => {
         exact: offer.location_is_exact_public,
         username: offer.username,
         displayName: offer.display_name,
+        avatar: offer.avatar_path ? uploadUrl(offer.avatar_path) : null,
         // Auszeichnungen von Angebot und Anbieter zusammen, jede nur einmal
         badges: [...offer.badges, ...offer.provider_badges]
           .filter((badge, i, all) => all.findIndex((b) => b.name === badge.name) === i)
