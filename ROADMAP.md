@@ -31,3 +31,23 @@ Diese Punkte sind besprochen, aber für den Anfang nicht nötig.
 | Gruppen unterhalb einer Instanz | Zum Beispiel Ortsteile oder Vereine mit eigener Ansicht. |
 | Ortsdaten automatisch löschen | Genaue Orte abgelaufener Angebote nach 30 Tagen entfernen. |
 | Vollständiger Lizenztext | `LICENSE` enthält bisher nur den AGPL-Hinweis, der volle Text fehlt noch. |
+
+## Ideen
+
+### Sammelalbum (Gamifizierung)
+
+Idee von Christian, um die Freude am Teilen zu stärken: Jede Person hat einen eigenen QR-Code.
+Bei der Abholung scannen sich beide gegenseitig und haben die andere Person „gesammelt“.
+Im Sammelalbum gibt es Abzeichen, zum Beispiel für die ersten 5 Abholungen, 10 verschiedene Anbietende
+oder Angebote aus allen Kategorien.
+
+Datenschutz: Ein Album zeigt, wer sich mit wem getroffen hat. Daran lässt sich ablesen, wer wo
+einkauft, und über die Orte der Anbietenden auch, wo jemand unterwegs ist. Deshalb:
+
+- Mitmachen nur freiwillig, abschaltbar; ausgeschaltet wird das Album gelöscht.
+- Album standardmäßig privat. Öffentlich höchstens Zählwerte und Abzeichen („12 Abholungen“), keine Namen.
+- Ein Eintrag entsteht nur, wenn beide bestätigen (gegenseitiges Scannen), nicht durch einseitiges Scannen eines Fotos.
+- QR-Code jederzeit erneuerbar, damit ein abfotografierter Code wertlos wird.
+- Beim Scan keinen Ort und keine genaue Uhrzeit speichern, höchstens das Datum.
+- Nicht föderieren: Das Album bleibt auf der eigenen Instanz.
+- Der QR-Code wird auf dem eigenen Server erzeugt (keine externen Dienste).
