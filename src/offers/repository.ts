@@ -3,6 +3,7 @@
 // Hier steht jede SQL-Abfrage, die Angebote liest oder schreibt. Die Seiten
 // (routes.ts) rufen nur diese Funktionen auf und enthalten selbst kein SQL.
 
+import { offerBadgesJson, userBadgesJson, type BadgeLabel } from '../badges/repository.ts';
 import { PERMANENT_DAYS } from './validation.ts';
 import { categoriesMatching, likePattern } from './search.ts';
 import { sql } from '../db.ts';
@@ -37,8 +38,8 @@ export type Offer = {
   season_start: number | null;
   season_end: number | null;
   in_season: boolean;
-  badges: string[]; // Auszeichnungen des Angebots
-  provider_badges: string[]; // Auszeichnungen der anbietenden Person
+  badges: BadgeLabel[]; // Auszeichnungen des Angebots
+  provider_badges: BadgeLabel[]; // Auszeichnungen der anbietenden Person
   status: 'active' | 'taken';
   is_active: boolean;
   hidden: boolean; // von Admins ausgeblendet
@@ -59,10 +60,8 @@ export const offerColumns = sql`
   offers.starts_at, offers.ends_at, offers.ask_before_expiry, offers.status,
   offers.is_permanent, offers.season_start, offers.season_end,
   in_saison(offers.season_start, offers.season_end) AS in_season,
-  ARRAY(SELECT badges.name FROM offer_badges JOIN badges ON badges.id = offer_badges.badge_id
-        WHERE offer_badges.offer_id = offers.id ORDER BY badges.name) AS badges,
-  ARRAY(SELECT badges.name FROM user_badges JOIN badges ON badges.id = user_badges.badge_id
-        WHERE user_badges.user_id = users.id ORDER BY badges.name) AS provider_badges,
+  ${offerBadgesJson} AS badges,
+  ${userBadgesJson} AS provider_badges,
   -- sichtbar: aktiv, im Zeitraum, nicht von Admins ausgeblendet, Konto nicht gesperrt
   (offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()
       AND in_saison(offers.season_start, offers.season_end)

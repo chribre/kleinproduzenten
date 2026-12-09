@@ -364,21 +364,31 @@ await sql`
   VALUES (${kundin!.id}, ${third.offerId}, 'Das Foto passt nicht zum Angebot, bitte einmal prüfen.')
 `;
 
-// Auszeichnungen: Liste der Instanz und ein paar Beispiele bei Anbietenden und Angeboten
+// Auszeichnungen: Liste der Instanz und ein paar Beispiele bei Anbietenden und Angeboten.
+// Die Logos in public/beispiele/siegel sind Marken Dritter, nur für Testdaten (siehe HINWEIS.md dort).
 await sql`
-  INSERT INTO badges (name, description) VALUES
-    ('Öko-zertifiziert', 'Betrieb mit Bio-Zertifikat'),
-    ('Naturnaher Garten', 'ausgezeichnet als naturnaher Garten'),
-    ('Ohne Spritzmittel', 'keine chemischen Pflanzenschutzmittel')
-  ON CONFLICT (name) DO NOTHING
+  INSERT INTO badges (name, description, image_path) VALUES
+    ('Bioland', 'Verbandslabel für öko-zertifizierte Betriebe', 'beispiel:siegel/bioland.svg'),
+    ('Natur im Garten', 'geprüftes Zertifikat für naturnahe Privatgärten', 'beispiel:siegel/natur-im-garten.png'),
+    ('Öko-zertifiziert', 'Betrieb mit Bio-Zertifikat nach EU-Öko-Verordnung', NULL),
+    ('Ohne Spritzmittel', 'keine chemischen Pflanzenschutzmittel', NULL),
+    ('Versand möglich', 'Lieferung oder Versand nach Absprache', NULL)
+  ON CONFLICT (name) DO UPDATE SET description = EXCLUDED.description, image_path = EXCLUDED.image_path
 `;
-await sql`
-  INSERT INTO user_badges (user_id, badge_id)
-  SELECT users.id, badges.id FROM users, badges
-  WHERE (users.username = 'peenehof' AND badges.name = 'Öko-zertifiziert')
-     OR (users.username IN ('anke_penzlin', 'inselgarten') AND badges.name = 'Naturnaher Garten')
-  ON CONFLICT DO NOTHING
-`;
+// Ältere Testdaten hatten „Naturnaher Garten“, das heißt jetzt „Natur im Garten“
+await sql`DELETE FROM badges WHERE name = 'Naturnaher Garten'`;
+
+async function giveBadges(username: string, names: string[]) {
+  await sql`
+    INSERT INTO user_badges (user_id, badge_id)
+    SELECT users.id, badges.id FROM users, badges
+    WHERE users.username = ${username} AND badges.name IN ${sql(names)}
+    ON CONFLICT DO NOTHING
+  `;
+}
+await giveBadges('peenehof', ['Öko-zertifiziert']);
+await giveBadges('anke_penzlin', ['Natur im Garten']);
+await giveBadges('inselgarten', ['Natur im Garten']);
 await sql`
   INSERT INTO offer_badges (offer_id, badge_id)
   SELECT offers.id, badges.id FROM offers JOIN users ON users.id = offers.user_id, badges
@@ -387,6 +397,72 @@ await sql`
   ON CONFLICT DO NOTHING
 `;
 
+// Professionelle Betriebe mit größerem Gemüseangebot, Hofladen und Webseite
+const professionals = [
+  {
+    username: 'hohenwankel',
+    name: 'Gartenbaubetrieb Hohenwankel',
+    town: 'Hohenwankel',
+    home: { lat: 53.452, lon: 13.392 },
+    website: 'https://www.gartenbau-hohenwankel.invalid',
+    bio: 'Wir bewirtschaften 20 Hektar Freilandgemüse nach Bioland-Richtlinien. Eigener Hofladen; Versand und Lieferung in der Region nach Absprache.',
+    availability: 'Hofladen: Di–Fr 9–18 Uhr, Sa 8–13 Uhr',
+    badges: ['Bioland', 'Öko-zertifiziert', 'Versand möglich'],
+    offers: 8,
+  },
+  {
+    username: 'gemuesehof_kummerow',
+    name: 'Gemüsehof am Kummerower See',
+    town: 'Kummerow',
+    home: { lat: 53.763, lon: 12.858 },
+    website: 'https://www.gemuesehof-kummerow.invalid',
+    bio: 'Gemüsebau auf 6 Hektar, Gewächshäuser für Tomaten und Gurken. Wochenmarkt in Demmin und Malchin.',
+    availability: 'Hofverkauf Fr 14–18 Uhr, Sa 9–12 Uhr',
+    badges: ['Öko-zertifiziert'],
+    offers: 6,
+  },
+];
+
+for (const pro of professionals) {
+  const [user] = await sql<{ id: number }[]>`
+    INSERT INTO users (username, display_name, email, password_hash)
+    VALUES (${pro.username}, ${pro.name}, ${pro.username + '@test.invalid'}, ${passwordHash})
+    RETURNING id
+  `;
+  await updateProfile(user!.id, {
+    displayName: pro.name,
+    bio: pro.bio,
+    availability: pro.availability,
+    placeName: pro.town,
+    location: pro.home,
+    locationIsExactPublic: true, // Hofladen: genauer Ort öffentlich
+    website: pro.website,
+  });
+  await giveBadges(pro.username, pro.badges);
+  await addGalleryImage(user!.id, 'beispiel:gemuesebeet.svg');
+  await addGalleryImage(user!.id, 'beispiel:hofladen.svg');
+
+  // Größere Mengen Gemüse, alle am Hof abzuholen; das erste ist ein Dauerangebot
+  const vegetables = [...templates['gemuese']!].sort(() => random() - 0.5).slice(0, pro.offers);
+  for (const [i, template] of vegetables.entries()) {
+    const offer = makeOffer({ ...pro, specialty: 'gemuese', lat: pro.home.lat, lon: pro.home.lon, gallery: [] }, pro.home, i);
+    offer.category = 'gemuese';
+    offer.title = template.title;
+    offer.unit = template.unit;
+    offer.quantity = wholeBetween(template.max * 3, template.max * 10);
+    offer.priceType = 'fixed';
+    offer.priceCents = Math.round(between(template.priceMin, template.priceMax) * 100);
+    offer.pricePerUnit = true;
+    offer.location = pro.home;
+    offer.locationIsExactPublic = true;
+    offer.pickupInfo = pro.availability;
+    offer.description = `Aus eigenem Anbau, ${pro.badges.includes('Bioland') ? 'Bioland-zertifiziert' : 'öko-zertifiziert'}. Größere Mengen auf Anfrage.`;
+    await createOffer(user!.id, offer);
+    offerCount++;
+  }
+  console.log(`${pro.name} (${pro.town}): ${vegetables.length} Angebote`);
+}
+
 // Ein offener Antrag (Konto wartet auf Freigabe)
 await sql`
   INSERT INTO users (username, display_name, email, password_hash, status, application_text)
@@ -394,7 +470,7 @@ await sql`
           'Ich habe einen großen Garten in Penzlin und viele Äpfel übrig.')
 `;
 
-console.log(`\nFertig: ${providers.length} Testkonten, ${offerCount} Angebote, 1 Konto ohne Angebote (kundin@test.invalid), 4 Beispiel-Gespräche.`);
+console.log(`\nFertig: ${providers.length + professionals.length} Testkonten, ${offerCount} Angebote, 1 Konto ohne Angebote (kundin@test.invalid), 4 Beispiel-Gespräche.`);
 console.log(`Anmelden z. B. mit ${providers[0]!.username}@test.invalid und dem Passwort "${PASSWORD}".`);
 console.log(`Adminpanel: admin@test.invalid (gleiches Passwort), dann „Admin“ im Menü.`);
 console.log('Tipp: In .env MAP_CENTER=53.5,12.95,9 setzen, dann startet die Karte über der Seenplatte.');

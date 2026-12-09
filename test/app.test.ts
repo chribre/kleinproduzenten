@@ -576,6 +576,6 @@ test('Auszeichnungen: Admin legt an, Anbieter wählt aus, Abzeichen sind sichtba
   assert.match(page, /<li>Naturnaher Garten<\/li>/); // vom Anbieter
 
   // Auf der Karte stehen beide am Angebot
-  const map = (await (await app!.request('/api/angebote?anbieter=naturgarten')).json()) as { features: { properties: { badges: string[] } }[] };
-  assert.deepEqual(map.features[0]!.properties.badges.sort(), ['Naturnaher Garten', 'Öko-zertifiziert'].sort());
+  const map = (await (await app!.request('/api/angebote?anbieter=naturgarten')).json()) as { features: { properties: { badges: { name: string; image: string | null }[] } }[] };
+  assert.deepEqual(map.features[0]!.properties.badges.map((b) => b.name).sort(), ['Naturnaher Garten', 'Öko-zertifiziert'].sort());
 });

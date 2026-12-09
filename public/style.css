@@ -400,3 +400,8 @@ ul.badges li {
   background: var(--green-light); border: 1px solid #aed581; color: var(--green);
 }
 ul.badges.small li { font-size: 0.75rem; padding: 0 0.45rem; }
+/* Logo eines Gütesiegels vor dem Namen */
+ul.badges li { display: inline-flex; align-items: center; gap: 0.3rem; }
+ul.badges li img { height: 1.4em; width: auto; max-width: 3em; object-fit: contain; }
+ul.badges.small li img { height: 1.2em; }
+.badge-logo { height: 1.4em; width: auto; vertical-align: middle; margin-right: 0.3rem; }

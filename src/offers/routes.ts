@@ -10,7 +10,7 @@ import { layout, notFound } from '../views/layout.ts';
 import { mapHead, mapPage, offerForm, type OfferFormValues } from '../views/offers.ts';
 import { findCategory } from './categories.ts';
 import { DURATIONS, parseOfferForm } from './validation.ts';
-import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
+import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { getOwnProfile } from '../users/profile.ts';
 import { findBlockedTerm, getSettings } from '../admin/repository.ts';
 import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, imageUrl, offerUrl } from './format.ts';
@@ -104,7 +104,9 @@ offerRoutes.get('/api/angebote', async (c) => {
         username: offer.username,
         displayName: offer.display_name,
         // Auszeichnungen von Angebot und Anbieter zusammen, jede nur einmal
-        badges: [...new Set([...offer.badges, ...offer.provider_badges])],
+        badges: [...offer.badges, ...offer.provider_badges]
+          .filter((badge, i, all) => all.findIndex((b) => b.name === badge.name) === i)
+          .map((badge) => ({ name: badge.name, image: badge.image ? uploadUrl(badge.image) : null })),
       },
     })),
   });

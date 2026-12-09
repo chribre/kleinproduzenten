@@ -586,7 +586,17 @@ function offerCard(feature) {
   // Auszeichnungen (z. B. Öko-zertifiziert) als kleine Abzeichen
   if (offer.badges && offer.badges.length > 0) {
     const list = element('ul', 'badges small');
-    for (const name of offer.badges) list.append(element('li', '', name));
+    for (const badge of offer.badges) {
+      const item = element('li', '', '');
+      if (badge.image) {
+        const logo = element('img', '');
+        logo.src = badge.image;
+        logo.alt = '';
+        item.append(logo);
+      }
+      item.append(badge.name);
+      list.append(item);
+    }
     body.append(list);
   }
 

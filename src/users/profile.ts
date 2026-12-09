@@ -3,6 +3,7 @@
 // Ein Profil gehört zu genau einem Konto (Tabelle users). Öffentlich sichtbar
 // sind Name, Bild, Beschreibung, Verfügbarkeitszeiten und der ungefähre Ort.
 
+import { userBadgesJson, type BadgeLabel } from '../badges/repository.ts';
 import { sql } from '../db.ts';
 import { coarsen, isValidPoint, type Point } from '../offers/location.ts';
 
@@ -17,16 +18,16 @@ export type Profile = {
   lon: number | null;
   location_is_exact_public: boolean;
   avatar_path: string | null;
-  badges: string[]; // Auszeichnungen (siehe src/badges)
+  website: string;
+  badges: BadgeLabel[]; // Auszeichnungen (siehe src/badges)
 };
 
 export async function getProfile(username: string): Promise<Profile | undefined> {
   const rows = await sql<Profile[]>`
     SELECT id, username, display_name, bio, availability, place_name,
            ST_Y(location_public::geometry) AS lat, ST_X(location_public::geometry) AS lon,
-           location_is_exact_public, avatar_path,
-           ARRAY(SELECT badges.name FROM user_badges JOIN badges ON badges.id = user_badges.badge_id
-                 WHERE user_badges.user_id = users.id ORDER BY badges.name) AS badges
+           location_is_exact_public, avatar_path, website,
+           ${userBadgesJson} AS badges
     FROM users WHERE username = ${username} AND status = 'active' -- gesperrte und noch nicht freigegebene Konten sind unsichtbar
   `;
   return rows[0];
@@ -38,7 +39,7 @@ export async function getOwnProfile(userId: number) {
     SELECT id, username, display_name, bio, availability, place_name,
            ST_Y(location_public::geometry) AS lat, ST_X(location_public::geometry) AS lon,
            ST_Y(location_exact::geometry) AS exact_lat, ST_X(location_exact::geometry) AS exact_lon,
-           location_is_exact_public, avatar_path, ARRAY[]::text[] AS badges
+           location_is_exact_public, avatar_path, website, '[]'::json AS badges
     FROM users WHERE id = ${userId}
   `;
   return rows[0];
@@ -51,6 +52,7 @@ export type ProfileInput = {
   placeName: string;
   location: Point | null; // null = kein Ort (nur bei alten Konten; Formulare verlangen einen)
   locationIsExactPublic: boolean;
+  website?: string; // eigene Webseite (leer = keine); fehlt das Feld, bleibt die alte
 };
 
 export function parseProfileForm(form: Record<string, string>):
@@ -71,6 +73,13 @@ export function parseProfileForm(form: Record<string, string>):
   const placeName = text('place_name');
   if (placeName.length > 100) errors.push('Die Ortsangabe darf höchstens 100 Zeichen lang sein.');
 
+  // Webseite: freiwillig; ohne http(s):// davor ergänzen wir https://
+  let website = text('website');
+  if (website !== '' && !/^https?:\/\//i.test(website)) website = `https://${website}`;
+  if (website !== '' && (website.length > 200 || !URL.canParse(website))) {
+    errors.push('Die Webseite sieht nicht wie eine Adresse aus (z. B. www.mein-hof.de).');
+  }
+
   // Der Standort ist Pflicht (die Seite arbeitet mit einer Karte)
   const location: Point = { lat: Number(text('lat')), lon: Number(text('lon')) };
   if (text('lat') === '' || text('lon') === '' || !isValidPoint(location)) {
@@ -80,7 +89,7 @@ export function parseProfileForm(form: Record<string, string>):
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,
-    value: { displayName, bio, availability, placeName, location, locationIsExactPublic: form['exact_public'] === 'on' },
+    value: { displayName, bio, availability, placeName, location, locationIsExactPublic: form['exact_public'] === 'on', website },
   };
 }
 
@@ -98,7 +107,8 @@ export async function updateProfile(userId: number, input: ProfileInput): Promis
       place_name = ${input.placeName},
       location_exact = ${toWkt(exact)},
       location_public = ${toWkt(shown)},
-      location_is_exact_public = ${input.locationIsExactPublic}
+      location_is_exact_public = ${input.locationIsExactPublic},
+      website = COALESCE(${input.website ?? null}, website)
     WHERE id = ${userId}
   `;
 }

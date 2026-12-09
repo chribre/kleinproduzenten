@@ -3,19 +3,38 @@
 
 import { sql } from '../db.ts';
 
-export type Badge = { id: number; name: string; description: string };
+export type Badge = { id: number; name: string; description: string; image_path: string | null };
+
+// So kommen Auszeichnungen an Profilen und Angeboten an: Name und (vielleicht) Bild
+export type BadgeLabel = { name: string; image: string | null };
+
+// Auszeichnungen einer Person bzw. eines Angebots als JSON-Liste [{ name, image }],
+// für SELECT-Abfragen, in denen "users" bzw. "offers" vorkommt
+export const userBadgesJson = sql`(
+  SELECT COALESCE(json_agg(json_build_object('name', badges.name, 'image', badges.image_path) ORDER BY badges.name), '[]')
+  FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = users.id
+)`;
+export const offerBadgesJson = sql`(
+  SELECT COALESCE(json_agg(json_build_object('name', badges.name, 'image', badges.image_path) ORDER BY badges.name), '[]')
+  FROM offer_badges JOIN badges ON badges.id = offer_badges.badge_id WHERE offer_badges.offer_id = offers.id
+)`;
 
 export async function listBadges(): Promise<Badge[]> {
-  return sql<Badge[]>`SELECT id, name, description FROM badges ORDER BY name`;
+  return sql<Badge[]>`SELECT id, name, description, image_path FROM badges ORDER BY name`;
 }
 
-export async function createBadge(name: string, description: string): Promise<void> {
-  await sql`INSERT INTO badges (name, description) VALUES (${name}, ${description}) ON CONFLICT (name) DO NOTHING`;
+export async function createBadge(name: string, description: string, imagePath: string | null): Promise<void> {
+  await sql`
+    INSERT INTO badges (name, description, image_path) VALUES (${name}, ${description}, ${imagePath})
+    ON CONFLICT (name) DO NOTHING
+  `;
 }
 
-// Löscht die Auszeichnung auch bei allen Profilen und Angeboten (ON DELETE CASCADE)
-export async function deleteBadge(badgeId: number): Promise<void> {
-  await sql`DELETE FROM badges WHERE id = ${badgeId}`;
+// Löscht die Auszeichnung auch bei allen Profilen und Angeboten (ON DELETE CASCADE).
+// Gibt das Bild zurück, damit die Datei gelöscht werden kann.
+export async function deleteBadge(badgeId: number): Promise<string | null> {
+  const rows = await sql<{ image_path: string | null }[]>`DELETE FROM badges WHERE id = ${badgeId} RETURNING image_path`;
+  return rows[0]?.image_path ?? null;
 }
 
 export async function getUserBadgeIds(userId: number): Promise<number[]> {

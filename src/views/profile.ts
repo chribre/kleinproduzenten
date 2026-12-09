@@ -45,6 +45,9 @@ export function profilePage(options: {
         <h1>${profile.display_name}</h1>
         <p class="meta">@${profile.username}${profile.place_name ? html` · ${profile.place_name}` : ''}</p>
         ${badgeList(profile.badges)}
+        ${profile.website
+          ? html`<p><a href="${profile.website}" rel="noopener nofollow" target="_blank">${profile.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></p>`
+          : ''}
         ${isOwn ? html`<p><a href="/profil">Profil bearbeiten</a></p>` : ''}
         ${viewer && !isOwn
           ? html`<form method="post" action="/${profile.username}/${following ? 'entfolgen' : 'folgen'}" class="inline">
@@ -122,7 +125,7 @@ export function offerTile(offer: Offer, actions: unknown = '') {
     <strong>${offer.title}</strong>
     <span class="price">${formatPrice(offer)}</span>
     <span class="meta">${quantity ? html`${quantity} · ` : ''}${formatRemaining(offer)}</span>
-    ${offer.badges.length > 0 ? html`<ul class="badges small">${offer.badges.map((name) => html`<li>${name}</li>`)}</ul>` : ''}
+    ${badgeList(offer.badges, true)}
   </a>`;
   if (!actions) return tile;
   return html`<div class="own-tile ${offer.is_active ? '' : 'inactive'}">${tile}${actions}</div>`;
@@ -176,6 +179,9 @@ export function profileForm(
     </fieldset>
     <label>Verfügbarkeitszeiten
       <input name="availability" maxlength="300" value="${v('availability')}" placeholder="z. B. Sa 9–12 Uhr, sonst nach Absprache">
+    </label>
+    <label>Eigene Webseite (freiwillig)
+      <input name="website" maxlength="200" value="${v('website')}" placeholder="z. B. www.mein-hof.de">
     </label>
     <fieldset>
       <legend>Ort</legend>

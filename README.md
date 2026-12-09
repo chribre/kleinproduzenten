@@ -19,7 +19,7 @@ Stand: **Meilenstein 2 (Zugang und Moderation)**. Eine einzelne Instanz funktion
 - Angebote, Profile und Galerien können Fotos haben. Ohne Foto erscheint ein Platzhalter in der Farbe der Kategorie.
 - **Datenschutz:** Öffentlich gezeigt wird nur ein ungefährer Ort (Raster von etwa 400 m). Den genauen Ort sieht nur, wer das Angebot erstellt hat. Hofläden können den genauen Ort freigeben.
 - „Meine Angebote“: verlängern, als vergeben markieren, bearbeiten, löschen. Abgelaufene oder vergebene Angebote mit einem Klick erneut einstellen.
-- **Auszeichnungen** wie „Öko-zertifiziert“ oder „Naturnaher Garten“: Admins legen die Liste fest, Anbietende wählen sie für ihr Profil oder einzelne Angebote aus (Selbstauskunft). Sichtbar als kleine Abzeichen auf Anbieterseite, Angebot, Kachel und Karte.
+- **Auszeichnungen** wie „Öko-zertifiziert“, „Bioland“ oder „Natur im Garten“: Admins legen die Liste fest, auf Wunsch mit Logo des Gütesiegels, Anbietende wählen sie für ihr Profil oder einzelne Angebote aus (Selbstauskunft). Sichtbar als kleine Abzeichen auf Anbieterseite, Angebot, Kachel und Karte. Anbietende können außerdem ihre eigene Webseite im Profil angeben.
 - **Dauerangebote** (z. B. eigene Apfelbäume, Ziegenkäse): laufen nicht fest ab, optional mit Saison (z. B. August bis Oktober). „Meine Seite“ fragt etwa alle zwei Monate dezent „Gibt es das noch?“. Ohne Antwort wird das Angebot nach drei Monaten ausgeblendet, nicht gelöscht, und ist mit einem Klick zurück.
 - **Adminpanel** unter `/admin` (nur für Admins, Link „Admin“ im Menü), alles auf einer Seite:
   - Registrierungsmodus: offen, auf Antrag (Admins geben frei), nur mit Einladungslink, geschlossen.
@@ -47,7 +47,7 @@ Für einen echten Server: In `.env` `DOMAIN` und `PUBLIC_URL` auf deine Domain s
 
 ## Testdaten
 
-Für Tests gibt es ein Skript, das 10 Anbietende in der Mecklenburgischen Seenplatte mit zusammen etwa 50 Angeboten anlegt (alle Kategorien, vor allem Obst und Gemüse), dazu Beispiel-Hausregeln, eine Neuigkeit, eine Meldung und einen offenen Antrag. Passwort aller Testkonten: `testpasswort123`, Adminpanel mit `admin@test.invalid`.
+Für Tests gibt es ein Skript, das 10 private Anbietende und 2 Gemüsebetriebe (z. B. „Gartenbaubetrieb Hohenwankel“ mit Bioland-Siegel, Webseite und Versand) in der Mecklenburgischen Seenplatte mit zusammen knapp 60 Angeboten anlegt (alle Kategorien, vor allem Obst und Gemüse), Auszeichnungen mit Beispiel-Logos, dazu Beispiel-Hausregeln, eine Neuigkeit, eine Meldung und einen offenen Antrag. Passwort aller Testkonten: `testpasswort123`, Adminpanel mit `admin@test.invalid`.
 
 ```sh
 docker compose exec app npx tsx src/seed.ts     # mit Docker
@@ -129,9 +129,9 @@ src/
     badges.ts            Auszeichnungen als Abzeichen und als Häkchen im Formular
     news.ts              HTML für Neuigkeiten: Kacheln, Artikel, Schreibformular
 
-migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 010_auszeichnungen.sql)
+migrations/              Datenbank-Tabellen (001_grundgeruest.sql bis 011_siegel_webseite.sql)
 public/                  CSS, Platzhalterbild und die Karten-Skripte für den Browser
-                         (beispiele/ enthält die Galeriebilder der Testdaten,
+                         (beispiele/ enthält die Galeriebilder der Testdaten und unter siegel/ Beispiel-Logos fremder Marken, siehe HINWEIS.md;
                           kategorien/ die Kategorie-Symbole von OpenMoji, CC BY-SA 4.0)
 data/uploads/            Hochgeladene Bilder (wird angelegt, nicht im Git; bei Docker als Volume)
                          (map.js ist die Startseite mit Seitenleiste)

@@ -76,6 +76,7 @@ async function profileValues(userId: number) {
     display_name: profile.display_name,
     bio: profile.bio,
     availability: profile.availability,
+    website: profile.website,
     place_name: profile.place_name,
     lat: profile.exact_lat === null ? '' : String(profile.exact_lat),
     lon: profile.exact_lon === null ? '' : String(profile.exact_lon),

@@ -153,15 +153,27 @@ adminRoutes.post('/admin/neuigkeiten/:id{[0-9]+}/loeschen', async (c) => {
   return c.redirect('/admin#neuigkeiten');
 });
 
+// Neue Auszeichnung, optional mit Bild (z. B. Logo eines Gütesiegels; JPEG, PNG oder WebP)
 adminRoutes.post('/admin/auszeichnungen', async (c) => {
-  const field = await readForm(c);
-  const name = field('name', 40);
-  if (name.length >= 2) await createBadge(name, field('description', 200));
+  const form = await c.req.parseBody();
+  const name = String(form['name'] ?? '').trim().slice(0, 40);
+  const description = String(form['description'] ?? '').trim().slice(0, 200);
+  if (name.length < 2) return c.redirect('/admin#auszeichnungen');
+
+  let imagePath: string | null = null;
+  const file = filesFrom(form['image'])[0];
+  if (file) {
+    const upload = await saveImage(file);
+    if (!upload.ok) return c.text(upload.error, 400);
+    imagePath = upload.path;
+  }
+  await createBadge(name, description, imagePath);
   return c.redirect('/admin#auszeichnungen');
 });
 
 adminRoutes.post('/admin/auszeichnungen/:id{[0-9]+}/loeschen', async (c) => {
-  await deleteBadge(Number(c.req.param('id')));
+  const image = await deleteBadge(Number(c.req.param('id')));
+  if (image) await deleteImage(image);
   return c.redirect('/admin#auszeichnungen');
 });
 

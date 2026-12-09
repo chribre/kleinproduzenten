@@ -1,12 +1,17 @@
 // Auszeichnungen als kleine Abzeichen anzeigen und im Formular auswählen.
 
 import { html } from 'hono/html';
-import type { Badge } from '../badges/repository.ts';
+import type { Badge, BadgeLabel } from '../badges/repository.ts';
+import { uploadUrl } from '../uploads.ts';
 
-// Abzeichen nebeneinander, z. B. [Öko-zertifiziert] [Naturnaher Garten]
-export function badgeList(names: string[]) {
-  if (names.length === 0) return '';
-  return html`<ul class="badges" aria-label="Auszeichnungen">${names.map((name) => html`<li>${name}</li>`)}</ul>`;
+// Abzeichen nebeneinander, z. B. [Öko-zertifiziert] [Naturnaher Garten].
+// Hat eine Auszeichnung ein Bild (Logo eines Gütesiegels), steht es vor dem Namen.
+// small: kleinere Variante für Kacheln
+export function badgeList(badges: BadgeLabel[], small = false) {
+  if (badges.length === 0) return '';
+  return html`<ul class="badges ${small ? 'small' : ''}" aria-label="Auszeichnungen">${badges.map(
+    (badge) => html`<li>${badge.image ? html`<img src="${uploadUrl(badge.image)}" alt="">` : ''}${badge.name}</li>`,
+  )}</ul>`;
 }
 
 // Häkchen für alle Auszeichnungen, die die Instanz kennt
@@ -19,7 +24,7 @@ export function badgeCheckboxes(all: Badge[], selected: number[]) {
     ${all.map(
       (badge) => html`<label class="check">
         <input type="checkbox" name="badge" value="${badge.id}" ${selected.includes(badge.id) ? 'checked' : ''}>
-        ${badge.name}${badge.description ? html` <span class="hint">– ${badge.description}</span>` : ''}
+        ${badge.image_path ? html`<img class="badge-logo" src="${uploadUrl(badge.image_path)}" alt="">` : ''}${badge.name}${badge.description ? html` <span class="hint">– ${badge.description}</span>` : ''}
       </label>`,
     )}
   </fieldset>`;
