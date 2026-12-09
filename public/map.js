@@ -581,7 +581,7 @@ function offerCard(feature) {
   image.addEventListener('click', () => selectOffer(offer.id));
 
   const body = element('div', 'card-body');
-  // Erste Zeile: Titel und dahinter das Kategorie-Symbol (einfarbig, per CSS).
+  // Erste Zeile: Titel und dahinter das Kategorie-Symbol (schwarzer Umriss).
   // Der Titel ist ein Knopf: Klick klappt die Details auf oder zu.
   const head = element('div', 'card-head');
   const title = element('button', 'card-title', offer.title);

@@ -8,7 +8,7 @@ import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
 import { mapHead, mapPage, offerForm, type OfferFormValues } from '../views/offers.ts';
-import { categoryIconUrl, findCategory } from './categories.ts';
+import { categoryLineIconUrl, findCategory } from './categories.ts';
 import { DURATIONS, parseOfferForm } from './validation.ts';
 import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { getOwnProfile } from '../users/profile.ts';
@@ -91,7 +91,7 @@ offerRoutes.get('/api/angebote', async (c) => {
         title: offer.title,
         category: offer.category,
         categoryLabel: categoryLabel(offer.category),
-        categoryIcon: categoryIconUrl(offer.category),
+        categoryIcon: categoryLineIconUrl(offer.category),
         color: categoryColor(offer.category),
         image: imageUrl(offer),
         price: formatPrice(offer),
