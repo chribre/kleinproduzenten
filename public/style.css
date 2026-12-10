@@ -366,16 +366,19 @@ dl dd { margin: 0; }
 .offer-tile:hover { border-color: var(--green); }
 @media (max-width: 760px) {
   .profile-columns { grid-template-columns: 1fr; }
-  /* Phone: the first offer as a wide tile, all others as flat rows with name and price */
-  .profile-offers { grid-template-columns: 1fr; gap: 0.4rem; }
-  .profile-offers .offer-tile img { height: 160px; }
-  .profile-offers .offer-tile:not(:first-child) { flex-direction: row; align-items: baseline; padding: 0.6rem 0; }
-  .profile-offers .offer-tile:not(:first-child) strong {
+  /* Provider page on a phone: one offer as a wide tile (.open), all others as
+     flat rows with name and price. A tap on a row opens it (compact-offers.js). */
+  .compact-offers { grid-template-columns: 1fr; gap: 0.4rem; }
+  .compact-offers .offer-tile img { height: 160px; }
+  .compact-offers .offer-tile:not(.open) { flex-direction: row; align-items: baseline; padding: 0.6rem 0; }
+  .compact-offers .offer-tile:not(.open) strong {
     flex: 1; padding-top: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   }
-  .profile-offers .offer-tile:not(:first-child) :is(img, .meta, ul.badges) { display: none; }
+  .compact-offers .offer-tile:not(.open) :is(img, .meta, ul.badges, .more) { display: none; }
+  .compact-offers .offer-tile.open .more { display: block; }
 }
 .offer-tile img.placeholder { object-fit: contain; }
+.offer-tile .more { display: none; color: var(--green); text-decoration: underline; padding: 0 0.6rem 0.6rem; }
 .offer-tile .price { font-weight: 600; font-size: 0.95rem; }
 
 /* Messages */

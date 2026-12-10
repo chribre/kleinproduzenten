@@ -74,7 +74,7 @@ export function profilePage(options: {
         <h2>Angebote (${offers.length})</h2>
         ${offers.length === 0
           ? html`<p class="meta">Gerade keine aktiven Angebote.</p>`
-          : html`<div class="profile-offers">${offers.map((offer) => offerTile(offer))}</div>`}
+          : html`<div class="profile-offers compact-offers">${offers.map((offer, i) => offerTile(offer, '', i === 0))}</div>`}
         <p><a href="/?anbieter=${profile.username}">Alle Angebote auf der Karte zeigen</a></p>
       </div>
 
@@ -94,6 +94,7 @@ export function profilePage(options: {
     </div>
   </section>
   <script src="${asset('sticky-name.js')}"></script>
+  <script src="${asset('compact-offers.js')}"></script>
   ${hasLocation ? html`<script src="${asset('offer-map.js')}"></script>` : ''}`;
 }
 
@@ -122,16 +123,18 @@ function contactBox(profile: Profile, viewer: CurrentUser | null) {
     : html`<p><a class="button" href="/anmelden">Zum Schreiben anmelden</a></p>`}`;
 }
 
-// Tile for an offer. actions: buttons below the tile (only on the own dashboard)
-export function offerTile(offer: Offer, actions: unknown = '') {
+// Tile for an offer. actions: buttons below the tile (only on the own dashboard).
+// open: on the provider page the first tile starts open (phones only, see compact-offers.js)
+export function offerTile(offer: Offer, actions: unknown = '', open = false) {
   const quantity = formatQuantity(offer);
   const tile = html`
-  <a class="offer-tile" href="${offerUrl(offer)}">
+  <a class="offer-tile ${open ? 'open' : ''}" href="${offerUrl(offer)}">
     <img src="${imageUrl(offer)}" alt="" class="${offer.image_path ? '' : 'placeholder'}" style="background:${categoryColor(offer.category)}">
     <strong>${offer.title}</strong>
     <span class="price">${formatPrice(offer)}</span>
     <span class="meta">${quantity ? html`${quantity} · ` : ''}${formatRemaining(offer)}</span>
     ${badgeList(offer.provider_badges, true, false)}
+    <span class="more">Mehr Details</span>
   </a>`;
   if (!actions) return tile;
   return html`<div class="own-tile ${offer.is_active ? '' : 'inactive'}">${tile}${actions}</div>`;
