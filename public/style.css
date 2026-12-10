@@ -131,7 +131,7 @@ form .chip, .chip {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; min-width: 200px;
   background: #fff; border-radius: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); padding: 0.4rem 0.8rem;
 }
-.chip-panel label.check { margin: 0.35rem 0; white-space: nowrap; }
+.chip-panel label.check { display: flex; gap: 0.5rem; align-items: center; margin: 0.35rem 0; white-space: nowrap; }
 .chip-panel hr { border: none; border-top: 1px solid var(--border); margin: 0.4rem 0; }
 /* The open filter panel lies above the round category buttons and the list */
 .search:has(details[open]) { z-index: 6; }
@@ -173,7 +173,10 @@ form .chip, .chip {
 .panel-head { position: relative; }
 .panel-head:has(#group-menu) .panel-heading { padding-right: 7rem; }
 #group-menu { position: absolute; top: 0.3rem; right: 1rem; }
-#group-menu .chip-panel { left: auto; right: 0; }
+/* Group menu: one entry per line, inside the side panel (long names wrap) */
+#group-menu .chip-panel { left: auto; right: 0; width: max-content; max-width: min(16rem, calc(100vw - 3rem)); padding: 0.5rem 0.9rem; }
+#group-menu .chip-panel label.check { white-space: normal; align-items: flex-start; line-height: 1.3; }
+#group-menu .chip-panel input { margin-top: 0.15rem; flex-shrink: 0; }
 /* Group requests above the offers in the group tab */
 .group-posts-box { flex-shrink: 0; background: var(--green-light); border-radius: 8px; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
 .group-post { margin: 0 0 0.35rem; }
