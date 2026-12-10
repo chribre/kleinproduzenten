@@ -173,8 +173,10 @@ form .chip, .chip {
 .offer-card.selected .category-stripe { display: none; }
 .card-provider { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
 .card-provider .provider { margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-/* Siegel-Logo klein neben dem Anbieternamen */
-.card-body .seal { vertical-align: middle; height: 18px; max-width: 40px; object-fit: contain; flex-shrink: 0; }
+/* Siegel-Logo: zugeklappt am rechten Rand mittig, aufgeklappt klein hinter dem Ort */
+.card-seal { align-self: center; flex-shrink: 0; padding-right: 0.6rem; }
+.card-seal .seal { display: block; height: 28px; max-width: 44px; object-fit: contain; }
+.card-body .seal { vertical-align: middle; height: 18px; max-width: 40px; object-fit: contain; }
 .card-body { display: flex; flex-direction: column; padding: 0.4rem 0.5rem 0.4rem 0; min-width: 0; }
 .card-title {
   font: inherit; font-weight: 600; text-align: left; color: var(--text);

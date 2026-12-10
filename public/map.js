@@ -576,8 +576,8 @@ function offerCard(feature) {
   const isSelected = offer.id === state.selectedId;
   const card = element('article', isSelected ? 'offer-card selected' : 'offer-card');
 
-  // Auszeichnungen aufteilen: Die erste mit Logo (z. B. Bioland) steht klein
-  // neben dem Anbieternamen, von den übrigen zeigen wir höchstens zwei als Text.
+  // Auszeichnungen aufteilen: Die erste mit Logo (z. B. Bioland) steht am
+  // rechten Rand der Kachel, von den übrigen zeigen wir höchstens zwei als Text.
   const badges = offer.badges || [];
   const seal = badges.find((badge) => badge.image);
   const textBadges = badges.filter((badge) => badge !== seal).slice(0, 2);
@@ -600,7 +600,7 @@ function offerCard(feature) {
   const place = element('span', 'meta', [offer.placeName, offer.remaining].filter(Boolean).join(' · '));
   body.append(place);
 
-  // Siegel-Logo, klein (Name als Tooltip)
+  // Siegel-Logo (Name als Tooltip)
   let logo = null;
   if (seal) {
     logo = element('img', 'seal');
@@ -608,15 +608,13 @@ function offerCard(feature) {
     logo.alt = seal.name;
     logo.title = seal.verified ? `${seal.name} (von der Moderation geprüft)` : seal.name;
   }
-  if (state.mode === 'provider' || isSelected) {
-    // Liste eines einzelnen Anbieters oder aufgeklappt (Name steht dann in den
-    // Details): kein Name nötig, Siegel hinter den Ort
-    if (logo) place.append(' ', logo);
-  } else {
-    // Anbietername (Klick zeigt alle seine Angebote) mit Siegel daneben
+  // Aufgeklappt steht das Siegel klein hinter dem Ort
+  if (logo && isSelected) place.append(' ', logo);
+  if (state.mode !== 'provider' && !isSelected) {
+    // Anbietername (Klick zeigt alle seine Angebote). In der Liste eines
+    // einzelnen Anbieters und aufgeklappt (Details) braucht es ihn nicht.
     const line = element('div', 'card-provider');
     line.append(providerButton(offer, offer.displayName));
-    if (logo) line.append(logo);
     body.append(line);
   }
 
@@ -637,7 +635,14 @@ function offerCard(feature) {
   const stripe = element('span', 'category-stripe');
   stripe.style.background = offer.color;
   stripe.title = offer.categoryLabel;
-  card.append(image, body, stripe);
+  card.append(image, body);
+  // Zugeklappt: Siegel am rechten Rand, senkrecht mittig
+  if (logo && !isSelected) {
+    const sealBox = element('div', 'card-seal');
+    sealBox.append(logo);
+    card.append(sealBox);
+  }
+  card.append(stripe);
   return card;
 }
 
