@@ -180,7 +180,8 @@ form .chip, .chip {
 /* Group requests above the offers in the group tab */
 .group-posts-box { flex-shrink: 0; background: var(--green-light); border-radius: 8px; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
 .group-post { margin: 0 0 0.35rem; }
-.group-posts-box .group-name { display: block; font-size: 0.8rem; color: var(--green); margin-bottom: 0.2rem; }
+.group-posts-box .group-name { display: block; font-weight: 600; color: var(--green); margin-bottom: 0.15rem; }
+.group-posts-box .group-post { margin: 0; }
 ul.group-posts { list-style: none; padding: 0; }
 ul.group-posts li { border-bottom: 1px solid var(--border); padding: 0.5rem 0; }
 ul.group-posts li p { margin: 0 0 0.2rem; }
@@ -519,3 +520,16 @@ ul.badges li.verified { border-color: var(--green); }
   border: 5px solid transparent; border-top: 6px solid #333; border-bottom: 0;
 }
 .month-choice { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.25rem 1rem; }
+
+/* Groups: picture next to the name, groups on "Meine Seite" as cards */
+.group-head { display: flex; gap: 0.75rem; align-items: center; }
+.group-head h1 { margin: 0.5rem 0; }
+.group-head .avatar { width: 64px; height: 64px; }
+.group-head .avatar.initial { font-size: 1.8rem; }
+.group-image-form { margin-bottom: 1rem; }
+.group-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.group-card { display: flex; gap: 0.75rem; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; }
+.group-card .avatar { width: 56px; height: 56px; }
+.group-card .avatar.initial { font-size: 1.5rem; }
+.group-card p { margin: 0.15rem 0; }
+.group-card a.small { font-size: 0.9rem; }

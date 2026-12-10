@@ -13,8 +13,8 @@ import { DURATIONS, parseOfferForm } from './validation.ts';
 import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { getOwnProfile } from '../users/profile.ts';
 import { findBlockedTerm, getSettings } from '../admin/repository.ts';
-import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, formatRemainingUntil, formatAge, imageUrl, offerUrl } from './format.ts';
-import { isMember, latestPosts, listMyGroups, type GroupNews } from '../groups/repository.ts';
+import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, formatRemainingUntil, imageUrl, offerUrl } from './format.ts';
+import { groupNews, isMember, listMyGroups, type GroupNews } from '../groups/repository.ts';
 import {
   confirmPermanentOffer,
   createOffer,
@@ -91,14 +91,14 @@ offerRoutes.get('/api/angebote', async (c) => {
 
   // Providers whose name matches the search (only when searching)
   let providers: { username: string; display_name: string }[] = [];
-  // Group view: only for members; the newest request of each group comes along
+  // Group view: only for members; the number of new offers per group comes along
   const groupIds = (c.req.query('nur_gruppe') ?? '').split(',').map(Number).filter((id) => id > 0).slice(0, 20);
-  let posts: GroupNews[] = [];
+  let news: GroupNews[] = [];
   if (groupIds.length > 0) {
     for (const id of groupIds) {
       if (viewerId === null || !(await isMember(id, viewerId))) return c.json({ error: 'keine Gruppe' }, 403);
     }
-    posts = await latestPosts(groupIds);
+    news = await groupNews(groupIds);
   }
   const inGroups = groupIds.length > 0 ? groupIds : undefined;
 
@@ -137,14 +137,8 @@ offerRoutes.get('/api/angebote', async (c) => {
     type: 'FeatureCollection',
     categories: presentCategories,
     providers: providers.map((p) => ({ username: p.username, displayName: p.display_name })),
-    // One green box per group in the list (at most two), with its newest request
-    posts: posts.map((p) => ({
-      groupId: p.group_id,
-      groupName: p.group_name,
-      displayName: p.display_name,
-      body: p.body,
-      age: p.created_at ? formatAge(p.created_at) : null,
-    })),
+    // One green box per group in the list (at most two): new offers in the last 14 days
+    groups: news.map((g) => ({ groupId: g.group_id, groupName: g.group_name, newOffers: g.new_offers })),
     features: [...offers.map((offer) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [offer.lon, offer.lat] },

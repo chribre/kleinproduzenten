@@ -7,8 +7,9 @@
 import { sql } from '../db.ts';
 import { userBadgesJson, type BadgeLabel } from '../badges/repository.ts';
 
-export type Group = { id: number; name: string; description: string; owner_id: number; owner_name: string };
-export type MyGroup = Group & { accepted: boolean; members: number };
+export type Group = { id: number; name: string; description: string; owner_id: number; owner_name: string; image_path: string | null };
+// offers: active offers of the members the group can see (public and group-only)
+export type MyGroup = Group & { accepted: boolean; members: number; offers: number };
 export type Member = {
   user_id: number; username: string; display_name: string; accepted: boolean;
   avatar_path: string | null; place_name: string; badges: BadgeLabel[];
@@ -43,7 +44,7 @@ export async function createGroup(ownerId: number, name: string, description: st
 
 export async function getGroup(groupId: number): Promise<Group | undefined> {
   const [group] = await sql<Group[]>`
-    SELECT groups.id, groups.name, groups.description, groups.owner_id, users.display_name AS owner_name
+    SELECT groups.id, groups.name, groups.description, groups.owner_id, users.display_name AS owner_name, groups.image_path
     FROM groups JOIN users ON users.id = groups.owner_id
     WHERE groups.id = ${groupId}
   `;
@@ -54,8 +55,15 @@ export async function getGroup(groupId: number): Promise<Group | undefined> {
 export async function listMyGroups(userId: number): Promise<MyGroup[]> {
   return sql<MyGroup[]>`
     SELECT groups.id, groups.name, groups.description, groups.owner_id, owner.display_name AS owner_name,
-           me.accepted,
-           (SELECT count(*)::int FROM group_members m WHERE m.group_id = groups.id AND m.accepted) AS members
+           groups.image_path, me.accepted,
+           (SELECT count(*)::int FROM group_members m WHERE m.group_id = groups.id AND m.accepted) AS members,
+           (SELECT count(*)::int FROM offers
+              JOIN group_members m ON m.user_id = offers.user_id AND m.group_id = groups.id AND m.accepted
+              JOIN users author ON author.id = offers.user_id
+            WHERE (offers.group_id IS NULL OR offers.group_id = groups.id)
+              AND offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()
+              AND in_saison(offers.season_start, offers.season_end)
+              AND NOT offers.hidden AND author.status = 'active') AS offers
     FROM group_members me
     JOIN groups ON groups.id = me.group_id
     JOIN users owner ON owner.id = groups.owner_id
@@ -113,15 +121,22 @@ export async function removeMember(groupId: number, userId: number): Promise<str
 }
 
 // Deletes the group, its requests and its group-only offers.
-// Returns the images of those offers, so the files can be deleted.
+// Returns the images of those offers and the group picture, so the files can be deleted.
 export async function deleteGroup(groupId: number): Promise<string[]> {
   return sql.begin(async (tx) => {
     const images = await tx<{ image_path: string | null }[]>`
       DELETE FROM offers WHERE group_id = ${groupId} RETURNING image_path
     `;
-    await tx`DELETE FROM groups WHERE id = ${groupId}`;
-    return images.flatMap((row) => (row.image_path ? [row.image_path] : []));
+    const groups = await tx<{ image_path: string | null }[]>`DELETE FROM groups WHERE id = ${groupId} RETURNING image_path`;
+    return [...images, ...groups].flatMap((row) => (row.image_path ? [row.image_path] : []));
   });
+}
+
+// New group picture (or null to remove it). Returns the old one, for deleting the file.
+export async function setGroupImage(groupId: number, path: string | null): Promise<string | null> {
+  const [old] = await sql<{ image_path: string | null }[]>`SELECT image_path FROM groups WHERE id = ${groupId}`;
+  await sql`UPDATE groups SET image_path = ${path} WHERE id = ${groupId}`;
+  return old?.image_path ?? null;
 }
 
 // ---------- Requests ("Gesuche") ----------
@@ -136,22 +151,23 @@ export async function listPosts(groupId: number): Promise<GroupPost[]> {
   `;
 }
 
-// Up to two of the selected groups, each with its newest request (if any).
-// Groups with the newest requests come first. The map shows one green box per group.
-export type GroupNews = { group_id: number; group_name: string; display_name: string | null; body: string | null; created_at: Date | null };
-export async function latestPosts(groupIds: number[]): Promise<GroupNews[]> {
+// Up to two of the selected groups for the green boxes above the map list,
+// each with the number of offers its members added in the last 14 days
+// (public and group-only, still active). Groups with the most new offers first.
+export type GroupNews = { group_id: number; group_name: string; new_offers: number };
+export async function groupNews(groupIds: number[]): Promise<GroupNews[]> {
   return sql<GroupNews[]>`
-    SELECT groups.id AS group_id, groups.name AS group_name, post.display_name, post.body, post.created_at
+    SELECT groups.id AS group_id, groups.name AS group_name,
+      (SELECT count(*)::int FROM offers
+         JOIN group_members m ON m.user_id = offers.user_id AND m.group_id = groups.id AND m.accepted
+         JOIN users author ON author.id = offers.user_id
+       WHERE (offers.group_id IS NULL OR offers.group_id = groups.id)
+         AND offers.created_at > now() - interval '14 days'
+         AND offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()
+         AND NOT offers.hidden AND author.status = 'active') AS new_offers
     FROM groups
-    LEFT JOIN LATERAL (
-      SELECT users.display_name, group_posts.body, group_posts.created_at
-      FROM group_posts JOIN users ON users.id = group_posts.user_id
-      WHERE group_posts.group_id = groups.id AND group_posts.ends_at > now()
-      ORDER BY group_posts.created_at DESC
-      LIMIT 1
-    ) AS post ON true
     WHERE groups.id IN ${sql(groupIds)}
-    ORDER BY post.created_at DESC NULLS LAST, groups.name
+    ORDER BY new_offers DESC, groups.name
     LIMIT 2
   `;
 }

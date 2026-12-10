@@ -7,6 +7,7 @@
 //   POST /gruppen/3/verlassen               decline an invitation or leave
 //   POST /gruppen/3/entfernen/7             remove a member (founder)
 //   POST /gruppen/3/loeschen                delete the group (founder)
+//   POST /gruppen/3/bild                    upload or remove the group picture (founder)
 //   POST /gruppen/3/gesuche                 write a request ("Suche Erdbeeren")
 //   POST /gruppen/3/gesuche/9/loeschen      delete a request (author or founder)
 
@@ -14,7 +15,7 @@ import { Hono, type Context } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
 import { groupPage } from '../views/groups.ts';
-import { deleteImage } from '../uploads.ts';
+import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
 import {
   acceptInvite,
   createGroup,
@@ -28,6 +29,7 @@ import {
   listPosts,
   MAX_POST_LENGTH,
   removeMember,
+  setGroupImage,
 } from './repository.ts';
 
 export const groupRoutes = new Hono();
@@ -50,14 +52,14 @@ groupRoutes.post('/gruppen', async (c) => {
 });
 
 // The group page; errors from a failed invitation or request appear at their form
-async function showGroup(c: Context, errors: { invite?: string; post?: string } = {}) {
+async function showGroup(c: Context, errors: { invite?: string; post?: string; image?: string } = {}) {
   const user = c.get('user')!;
   const group = await getGroup(Number(c.req.param('id')));
   if (!group || !(await isMember(group.id, user.id))) {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }
   const body = groupPage({ group, viewer: user, members: await listMembers(group.id), posts: await listPosts(group.id), errors });
-  return c.html(layout({ title: group.name, user, body }), errors.invite || errors.post ? 400 : 200);
+  return c.html(layout({ title: group.name, user, body }), errors.invite || errors.post || errors.image ? 400 : 200);
 }
 
 groupRoutes.get(`/gruppen/:id${ID}`, (c) => showGroup(c));
@@ -104,6 +106,24 @@ groupRoutes.post(`/gruppen/:id${ID}/loeschen`, async (c) => {
     for (const image of images) await deleteImage(image);
   }
   return c.redirect('/uebersicht#gruppen');
+});
+
+groupRoutes.post(`/gruppen/:id${ID}/bild`, async (c) => {
+  const group = await ownGroup(Number(c.req.param('id')), c.get('user')!.id);
+  if (!group) return c.redirect('/uebersicht#gruppen');
+  const form = await c.req.parseBody();
+  const file = filesFrom(form['image'])[0];
+  let path: string | null = null;
+  if (file) {
+    const upload = await saveImage(file);
+    if (!upload.ok) return showGroup(c, { image: upload.error });
+    path = upload.path;
+  } else if (form['remove'] !== 'on') {
+    return c.redirect(`/gruppen/${group.id}`);
+  }
+  const old = await setGroupImage(group.id, path);
+  if (old) await deleteImage(old);
+  return c.redirect(`/gruppen/${group.id}`);
 });
 
 groupRoutes.post(`/gruppen/:id${ID}/gesuche`, async (c) => {

@@ -46,7 +46,7 @@ const state = {
   providers: [], // providers whose name matches the search
   lastSearch: '', // last search term (a new term fits the map to the results)
   groupIds: [], // chosen groups (tab "Gruppe"), empty = tab "Alle"
-  posts: [], // newest request of each chosen group (at most two boxes)
+  groupNews: [], // chosen groups with their number of new offers (at most two boxes)
 };
 
 // In the group tab? (Only in area mode; the provider view ignores it.)
@@ -346,7 +346,7 @@ async function loadOffers(options = {}) {
   state.features = data.features;
   presentCategories = data.categories ?? [];
   state.providers = data.providers ?? [];
-  state.posts = data.posts ?? [];
+  state.groupNews = data.groups ?? [];
   updateCategoryIcons();
 
   // When opened via a link we only know the username; the first offer provides the display name.
@@ -530,7 +530,7 @@ function renderList() {
   }
 
   listElement.replaceChildren();
-  if (inGroup()) listElement.append(...groupPosts());
+  if (inGroup()) listElement.append(...groupNewsBoxes());
 
   // When searching: matching providers above the offers
   if (searchTerm() && state.providers.length > 0) {
@@ -564,20 +564,17 @@ function renderList() {
 }
 
 // One green box per selected group (at most two, the server picks them):
-// its newest request ("Suche Erdbeeren") and a link to the group page.
-// With several groups each box names its group.
-function groupPosts() {
-  return state.posts.map((post) => {
+// group name, how many offers were added in the last 14 days, link to the group page
+function groupNewsBoxes() {
+  return state.groupNews.map((group) => {
     const box = element('div', 'group-posts-box');
-    if (state.groupIds.length > 1) box.append(element('strong', 'group-name', post.groupName));
-    if (post.body) {
-      const item = element('p', 'group-post', post.body);
-      item.append(element('span', 'meta', ` – ${post.displayName}, ${post.age}`));
-      box.append(item);
-    }
-    const link = element('a', 'small', post.body ? 'Alle Gesuche, selbst schreiben →' : 'Gesuch schreiben →');
-    link.href = `/gruppen/${post.groupId}#gesuche`;
-    box.append(link);
+    const name = element('a', 'group-name', group.groupName);
+    name.href = `/gruppen/${group.groupId}`;
+    box.append(name);
+    const count = group.newOffers;
+    box.append(element('p', 'group-post',
+      count === 0 ? 'Keine neuen Angebote in den letzten 14 Tagen'
+        : `${count} ${count === 1 ? 'neues Angebot' : 'neue Angebote'} in den letzten 14 Tagen`));
     return box;
   });
 }

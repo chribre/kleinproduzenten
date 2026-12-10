@@ -9,15 +9,35 @@ import { asset } from './asset.ts';
 import { badgeList } from './badges.ts';
 import { avatar } from './profile.ts';
 
+// Group picture, or the first letter of the name in a circle
+export function groupAvatar(group: { name: string; image_path: string | null }) {
+  return avatar({ avatar_path: group.image_path, display_name: group.name });
+}
+
 export function groupPage(data: {
-  group: Group; viewer: CurrentUser; members: Member[]; posts: GroupPost[]; errors: { invite?: string; post?: string };
+  group: Group; viewer: CurrentUser; members: Member[]; posts: GroupPost[]; errors: { invite?: string; post?: string; image?: string };
 }) {
   const { group, viewer, members, posts, errors } = data;
   const isOwner = group.owner_id === viewer.id;
   return html`
   <section class="group-page">
-    <h1>${group.name}</h1>
+    <div class="group-head">
+      ${groupAvatar(group)}
+      <h1>${group.name}</h1>
+    </div>
     ${group.description ? html`<p>${group.description}</p>` : ''}
+    ${isOwner
+      ? html`<details class="group-image-form" ${errors.image ? 'open' : ''}>
+          <summary>Gruppenbild ${group.image_path ? 'ändern' : 'hinzufügen'}</summary>
+          ${errors.image ? html`<p class="errors">${errors.image}</p>` : ''}
+          <form method="post" action="/gruppen/${group.id}/bild" enctype="multipart/form-data" class="offer-form">
+            <label>Bild (JPEG, PNG oder WebP, höchstens 5 MB)
+              <input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+            ${group.image_path ? html`<label class="check"><input type="checkbox" name="remove"> Bild entfernen</label>` : ''}
+            <button type="submit">Speichern</button>
+          </form>
+        </details>`
+      : ''}
     <p class="meta">Gegründet von ${group.owner_name} ·
       <a href="/?gruppe=${group.id}">Angebote der Gruppe auf der Karte</a></p>
 
@@ -107,11 +127,17 @@ export function groupsSection(groups: MyGroup[]) {
     )}
     ${mine.length === 0
       ? html`<p class="meta">In einer Gruppe teilt ihr Angebote nur untereinander und könnt Gesuche posten.</p>`
-      : html`<ul class="invite-list">${mine.map(
-          (g) => html`<li><a href="/gruppen/${g.id}"><strong>${g.name}</strong></a>
-            <span class="meta">${g.members} ${g.members === 1 ? 'Mitglied' : 'Mitglieder'}</span>
-            <a href="/?gruppe=${g.id}">Auf der Karte</a></li>`,
-        )}</ul>`}
+      : html`<div class="group-cards">${mine.map(
+          (g) => html`<div class="group-card">
+            <a href="/gruppen/${g.id}">${groupAvatar(g)}</a>
+            <div>
+              <a href="/gruppen/${g.id}"><strong>${g.name}</strong></a>
+              <p class="meta">${g.members} ${g.members === 1 ? 'Mitglied' : 'Mitglieder'} ·
+                ${g.offers} ${g.offers === 1 ? 'Angebot' : 'Angebote'}</p>
+              <a class="small" href="/?gruppe=${g.id}">Auf der Karte</a>
+            </div>
+          </div>`,
+        )}</div>`}
     <details class="new-group">
       <summary>Neue Gruppe gründen</summary>
       <form method="post" action="/gruppen" class="offer-form">

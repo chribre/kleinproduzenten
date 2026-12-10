@@ -879,10 +879,13 @@ test('groups: invite and accept, group-only offers stay inside, requests, leavin
   // Only members can post offers for the group
   assert.equal((await post('/angebote/neu', { ...offer, title: 'Fremde Sache', sichtbarkeit: groupId }, stranger)).status, 400);
 
-  // Requests: the newest one shows in the group tab; one per member and day
-  await post(`${groupUrl}/gesuche`, { body: 'Suche Erdbeeren, wer hat?' }, friend);
+  // The group box counts the members' new offers (both above)
   const groupView = await (await app!.request(`/api/angebote?bbox=12,53,14,54&nur_gruppe=${groupId}`, { headers: { cookie: founder } })).json();
-  assert.equal(groupView.posts[0].body, 'Suche Erdbeeren, wer hat?');
+  assert.equal(groupView.groups[0].newOffers, 2);
+
+  // Requests on the group page: one per member and day
+  await post(`${groupUrl}/gesuche`, { body: 'Suche Erdbeeren, wer hat?' }, friend);
+  assert.match(await (await app!.request(groupUrl, { headers: { cookie: founder } })).text(), /Suche Erdbeeren, wer hat\?/);
   const second = await post(`${groupUrl}/gesuche`, { body: 'Und Himbeeren?' }, friend);
   assert.equal(second.status, 400);
   assert.match(await second.text(), /ein Gesuch pro Tag/);
@@ -959,4 +962,36 @@ test('admins maintain the product list', { skip }, async () => {
   await post(`/admin/produkte/${fruit!['id']}/loeschen`, {}, admin);
   const [kept] = await sql!`SELECT product_id FROM offers WHERE title = 'Testfrucht neu, reif'`;
   assert.equal(kept!['product_id'], null);
+});
+
+test('group picture and group cards with members and offers', { skip }, async () => {
+  const founder = await register('bildgruender');
+  const other = await register('bildmitglied');
+  await post('/gruppen', { name: 'Bildgruppe' }, founder);
+  const [group] = await sql!`SELECT id FROM groups WHERE name = 'Bildgruppe'`;
+  const url = `/gruppen/${group!['id']}`;
+  await post(`${url}/einladen`, { username: 'bildmitglied' }, founder);
+  await post(`${url}/annehmen`, {}, other);
+  await post('/angebote/neu', { title: 'Bildgruppenkohl', category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7' }, other);
+
+  // Upload a picture (only the founder), then remove it again
+  const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+  const upload = (cookie: string, fields: Record<string, string | Blob>) => {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.append(name, value);
+    return app!.request(`${url}/bild`, { method: 'POST', headers: { origin: 'http://localhost', cookie }, body: form });
+  };
+  await upload(other, { image: new File([png], 'g.png', { type: 'image/png' }) });
+  assert.equal((await sql!`SELECT image_path FROM groups WHERE id = ${group!['id']}`)[0]!['image_path'], null);
+  await upload(founder, { image: new File([png], 'g.png', { type: 'image/png' }) });
+  const [withImage] = await sql!`SELECT image_path FROM groups WHERE id = ${group!['id']}`;
+  assert.ok(withImage!['image_path']);
+  assert.match(await (await app!.request(url, { headers: { cookie: other } })).text(), /class="avatar" src="\/uploads\//);
+  await upload(founder, { remove: 'on' });
+  assert.equal((await sql!`SELECT image_path FROM groups WHERE id = ${group!['id']}`)[0]!['image_path'], null);
+
+  // "Meine Seite": a card with members and offers
+  const dashboard = await (await app!.request('/uebersicht', { headers: { cookie: founder } })).text();
+  assert.match(dashboard, /class="group-card"/);
+  assert.match(dashboard, /2 Mitglieder ·\s+1 Angebot</);
 });

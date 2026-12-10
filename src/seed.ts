@@ -321,8 +321,9 @@ await sql`
 // are members, Anke Penzlin is invited. One offer is only for the group,
 // and there are two requests.
 const [garden] = await sql<{ id: number }[]>`
-  INSERT INTO groups (name, description, owner_id)
-  SELECT 'Gartenfreunde Seenplatte', 'Wir tauschen Überschüsse aus unseren Gärten.', id FROM users WHERE username = 'gartenhof_lindner'
+  INSERT INTO groups (name, description, owner_id, image_path)
+  SELECT 'Gartenfreunde Seenplatte', 'Wir tauschen Überschüsse aus unseren Gärten.', id, 'beispiel:gemuesebeet.svg'
+  FROM users WHERE username = 'gartenhof_lindner'
   RETURNING id
 `;
 await sql`
