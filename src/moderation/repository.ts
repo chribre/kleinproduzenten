@@ -1,4 +1,4 @@
-// Database access for moderation only (see migrations/014_moderation.sql):
+// Database access for moderation only (see migrations/001_schema.sql):
 // warnings to accounts, verifying badges, granting the role.
 // Reports, applications and blocking live in src/admin/repository.ts.
 

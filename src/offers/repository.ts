@@ -34,7 +34,7 @@ export type Offer = {
   starts_at: Date;
   ends_at: Date;
   ask_before_expiry: boolean;
-  is_permanent: boolean; // permanent offer (see migrations/009_dauerangebote.sql)
+  is_permanent: boolean; // permanent offer (see migrations/001_schema.sql)
   season_start: number | null;
   season_end: number | null;
   in_season: boolean;
@@ -222,7 +222,7 @@ function filterGroupCondition(groups: string[]) {
 
 // Search condition: title, description, provider name, username, category
 // or a badge (e.g. "Bioland", on the offer or the provider) matches.
-// suchform() (migrations/008_suche.sql) makes the search tolerant of umlauts.
+// suchform() (migrations/001_schema.sql) makes the search tolerant of umlauts.
 function searchCondition(search: string) {
   const pattern = likePattern(search);
   const matchingCategories = categoriesMatching(search);

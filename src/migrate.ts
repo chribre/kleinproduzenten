@@ -23,6 +23,12 @@ export async function migrate(): Promise<void> {
   const done = await sql<{ name: string }[]>`SELECT name FROM schema_migrations`;
   const doneNames = new Set(done.map((row) => row.name));
 
+  // Before the first release all migrations were merged into 001_schema.sql.
+  // A database created with the old files cannot be upgraded: recreate it.
+  if (doneNames.has('001_grundgeruest.sql')) {
+    throw new Error('Die Datenbank stammt aus einer Testversion vor 001_schema.sql. Bitte neu anlegen (siehe docs/installation.md).');
+  }
+
   const files = (await readdir(folder)).filter((f) => f.endsWith('.sql')).sort();
 
   for (const file of files) {

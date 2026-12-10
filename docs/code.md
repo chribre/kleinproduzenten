@@ -26,7 +26,7 @@ src/
   federation/      ActivityPub, siehe foederation.md
   views/           HTML der Seiten
 
-migrations/        Datenbankschema, eine Datei pro Änderung
+migrations/        Datenbankschema: 001_schema.sql, danach eine Datei pro Änderung
 public/            CSS, Browser-Skripte (map.js = Startseite), Symbole, Beispielbilder
 test/              Automatische Tests
 ```

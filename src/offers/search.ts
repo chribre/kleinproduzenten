@@ -1,5 +1,5 @@
 // Search helpers. Same normalisation as the database function suchform()
-// in migrations/008_suche.sql: lower case, ä/ae -> a, ö/oe -> o, ü/ue -> u, ß -> ss.
+// in migrations/001_schema.sql: lower case, ä/ae -> a, ö/oe -> o, ü/ue -> u, ß -> ss.
 
 import { categories } from './categories.ts';
 

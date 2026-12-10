@@ -67,7 +67,7 @@ export async function startOrContinue(options: {
 
 // General message from the provider page, not about an offer.
 // There is exactly one such conversation per pair (provider, writer);
-// the index conversations_general_idx ensures that (migration 005).
+// the index conversations_general_idx ensures that (migrations/001_schema.sql).
 export async function startOrContinueGeneral(options: {
   providerId: number;
   requesterId: number;

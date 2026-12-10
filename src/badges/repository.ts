@@ -1,4 +1,4 @@
-// Badges and seals (see migrations/010_auszeichnungen.sql).
+// Badges and seals (see migrations/001_schema.sql).
 // Admins maintain the list; providers pick badges for their profile and offers.
 
 import { sql } from '../db.ts';
