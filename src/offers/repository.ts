@@ -46,6 +46,7 @@ export type Offer = {
   image_path: string | null;
   group_id: number | null; // only for this group (never federated); null = for everyone
   group_name: string | null;
+  provider_offer_count: number; // public offers of the provider visible right now
   product_id: number | null; // product from the product list (see src/products/), for the season bar
   product_name: string | null;
   season_months: number[] | null; // months the product is in season; empty = all year
@@ -74,6 +75,10 @@ export const offerColumns = sql`
   offers.image_path,
   offers.group_id,
   (SELECT name FROM groups WHERE groups.id = offers.group_id) AS group_name,
+  (SELECT count(*)::int FROM offers AS other
+    WHERE other.user_id = offers.user_id AND other.group_id IS NULL AND NOT other.hidden
+      AND other.status = 'active' AND other.starts_at <= now() AND other.ends_at > now()
+      AND in_saison(other.season_start, other.season_end)) AS provider_offer_count,
   offers.product_id,
   (SELECT name FROM products WHERE products.id = offers.product_id) AS product_name,
   (SELECT months FROM products WHERE products.id = offers.product_id) AS season_months,

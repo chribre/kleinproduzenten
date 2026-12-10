@@ -739,6 +739,11 @@ function offerDetails(feature) {
     const providerLink = element('a', '', offer.displayName);
     providerLink.href = `/${offer.username}`;
     providerValue.append(providerLink);
+    // How many offers the provider has; tapping shows all of them on the map
+    const count = offer.providerOfferCount;
+    if (count > 1 && state.mode !== 'provider') {
+      providerValue.append(element('br'), providerButton(offer, `${count} Angebote aktiv`));
+    }
   }
   facts.append(element('dt', '', 'Anbieter'), providerValue);
   addFact(facts, 'Menge', offer.quantity);
@@ -750,6 +755,7 @@ function offerDetails(feature) {
   if (offer.description) details.append(element('p', 'description', offer.description));
   if (offer.season) details.append(seasonBar(offer.season));
 
+  // Two buttons in one row, the map link below
   const actions = element('div', 'card-actions');
   const page = element('a', 'button small', offer.remote ? `Auf ${offer.domain} ansehen` : 'Weitere Details');
   page.href = offerPageUrl(offer);
@@ -757,11 +763,6 @@ function offerDetails(feature) {
     page.target = '_blank';
     page.rel = 'noopener';
   }
-  const show = element('button', 'link', 'Auf der Karte zeigen');
-  show.type = 'button';
-  show.addEventListener('click', () => {
-    map.easeTo({ center: feature.geometry.coordinates, zoom: Math.max(map.getZoom(), DETAIL_ZOOM) });
-  });
   actions.append(page);
   // Write to the provider: the request form on the offer page (not for other instances)
   if (!offer.remote) {
@@ -770,9 +771,12 @@ function offerDetails(feature) {
     write.href = `${offerPageUrl(offer)}#anfragen`;
     actions.append(write);
   }
-  actions.append(show);
-  if (state.mode !== 'provider' && !offer.remote) actions.append(providerButton(offer, 'Alle von diesem Anbieter'));
-  details.append(actions);
+  const show = element('button', 'link card-map-link', 'Auf der Karte zeigen');
+  show.type = 'button';
+  show.addEventListener('click', () => {
+    map.easeTo({ center: feature.geometry.coordinates, zoom: Math.max(map.getZoom(), DETAIL_ZOOM) });
+  });
+  details.append(actions, show);
   return details;
 }
 

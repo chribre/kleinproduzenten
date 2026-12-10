@@ -159,7 +159,7 @@ function makeOffer(provider: (typeof providers)[number], home: Point, index: num
 
   return {
     title: template.title,
-    description: `Testangebot ${index + 1} von ${provider.name}.`,
+    description: pick(['', '', 'Frisch geerntet.', 'Bitte eigene Tüte oder Kiste mitbringen.', 'Kleine Mengen gern auch zum Probieren.']),
     category,
     quantity,
     unit: template.unit,

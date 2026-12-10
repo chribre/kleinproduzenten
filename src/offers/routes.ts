@@ -170,6 +170,7 @@ offerRoutes.get('/api/angebote', async (c) => {
           : null,
         username: offer.username,
         displayName: offer.display_name,
+        providerOfferCount: offer.provider_offer_count,
         // Badges of the provider (verified if moderation confirmed them)
         badges: offer.provider_badges.map((badge) => ({
           name: badge.name,
