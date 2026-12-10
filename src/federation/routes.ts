@@ -20,7 +20,7 @@ import { instanceKeys, userKeys } from './keys.ts';
 import { collection, CONTEXT, instanceActor, newsArticle, offerNote, personActor } from './objects.ts';
 import { actorForKey } from './actors.ts';
 import { digest, parseSignature, verifySignature } from './signatures.ts';
-import { isBlockedDomain } from './http.ts';
+import { isDomainAllowed } from './http.ts';
 import { handleActivity } from './inbox.ts';
 import { ap, INSTANCE_USERNAME, localHost } from './urls.ts';
 
@@ -163,7 +163,7 @@ async function inbox(c: Context) {
   const headers: Record<string, string> = {};
   c.req.raw.headers.forEach((value, name) => (headers[name.toLowerCase()] = value));
   if (!parsed || headers['digest'] !== digest(body)) return c.text('invalid signature', 401);
-  if (await isBlockedDomain(new URL(parsed.keyId).host)) return c.text('blocked', 403);
+  if (!URL.canParse(parsed.keyId) || !(await isDomainAllowed(new URL(parsed.keyId).host))) return c.text('blocked', 403);
 
   // 2. Who signed it? Unknown or deleted actors are silently ignored.
   let sender = await actorForKey(parsed.keyId);

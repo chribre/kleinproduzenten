@@ -3,8 +3,8 @@
 // The request signature has already been checked (routes.ts); "sender" is the
 // verified remote actor. We understand only what this software needs:
 //   Follow / Undo Follow   someone follows (or unfollows) an account or the instance
-//   Accept / Reject        answer to our Follow of another instance
-//   Create / Update / Announce / Delete   offers from connected instances
+//   Accept / Reject        answer to our Follow (of an instance, or by an account here)
+//   Create / Update / Announce / Delete   offers from connected instances or followed accounts
 // Everything else is accepted and ignored.
 
 import { sql } from '../db.ts';
@@ -14,6 +14,7 @@ import { fetchJson } from './http.ts';
 import { activity } from './objects.ts';
 import { deleteRemoteOffer, isConnected, saveRemoteOffer } from './remote-offers.ts';
 import { ap } from './urls.ts';
+import { isFollowedHere } from './follows.ts';
 
 type Json = Record<string, unknown>;
 
@@ -71,24 +72,27 @@ export async function handleActivity(incoming: Json, sender: RemoteActor): Promi
     }
 
     case 'Accept': {
-      const accepted = await sql`
-        UPDATE connections SET accepted = true
-        WHERE actor_id = ${sender.id} AND follow_id = ${idOf(object)}
-        RETURNING actor_id
+      const followId = idOf(object);
+      const connection = await sql`
+        UPDATE connections SET accepted = true WHERE actor_id = ${sender.id} AND follow_id = ${followId} RETURNING 1
       `;
-      if (accepted.length > 0) await importOutbox(sender);
+      const follow = await sql`
+        UPDATE remote_follows SET accepted = true WHERE actor_id = ${sender.id} AND follow_id = ${followId} RETURNING 1
+      `;
+      if (connection.length > 0 || follow.length > 0) await importOutbox(sender);
       return;
     }
 
     case 'Reject': {
       await sql`DELETE FROM connections WHERE actor_id = ${sender.id} AND follow_id = ${idOf(object)}`;
+      await sql`DELETE FROM remote_follows WHERE actor_id = ${sender.id} AND follow_id = ${idOf(object)}`;
       return;
     }
 
     case 'Create':
     case 'Update':
     case 'Announce': {
-      if (!(await isConnected(sender.domain))) return;
+      if (!(await isConnected(sender.domain)) && !(await isFollowedHere(sender.id))) return;
       let note = object && typeof object === 'object' ? (object as Json) : null;
       // An embedded object is only trusted if it comes from the sender's server;
       // otherwise (or if only the id is given) we fetch it from its origin.
@@ -114,8 +118,8 @@ export async function handleActivity(incoming: Json, sender: RemoteActor): Promi
   }
 }
 
-// After another instance accepted our Follow: import its current offers
-// from its outbox (our own instance outbox lists them as Notes).
+// After an instance or account accepted our Follow: import its current
+// offers from its outbox (our outboxes list them as Notes).
 export async function importOutbox(instance: RemoteActor): Promise<void> {
   const actorDoc = await fetchJson(instance.uri);
   let page = actorDoc ? await fetchJson(idOf(actorDoc['outbox'])) : null;

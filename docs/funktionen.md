@@ -31,11 +31,12 @@
 
 - Rollen vergeben.
 - Registrierung: offen, auf Antrag, nur mit Einladungslink oder geschlossen.
+- Private Instanz: alles nur für Angemeldete, keine Föderation.
 - Hausregeln (auf „Über“, bei der Registrierung zu bestätigen), Ausschlussliste von Begriffen, Impressum.
 - Eigenes CSS, z. B. `:root { --green: #6a1b9a; }` für eine andere Hauptfarbe.
 - Auszeichnungen, Einladungslinks.
 - Neuigkeiten in Markdown (Tabellen, Aufgabenlisten, Bilder vom eigenen Server); Hilfe unter dem Textfeld.
-- Verbundene Instanzen und gesperrte Domains, siehe [Föderation](foederation.md).
+- Verbundene Instanzen, gesperrte oder erlaubte Domains, siehe [Föderation](foederation.md).
 
 ## Was die Seite lädt
 

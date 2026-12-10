@@ -1,7 +1,7 @@
 // Instance settings (/admin): admins only (the first account of an instance becomes admin).
 //
 //   GET  /admin                                  everything on one page
-//   POST /admin/einstellungen                    registration mode, house rules, blocked terms, imprint, custom CSS
+//   POST /admin/einstellungen                    registration mode, private instance, house rules, blocked terms, imprint, custom CSS
 //   POST /admin/einladungen                      create an invite link
 //   POST /admin/einladungen/:code/loeschen
 //   POST /admin/moderation                       grant the moderator role (reports, applications, accounts: see /moderation)
@@ -16,7 +16,7 @@
 //   POST /admin/bilder                           upload an image for a post (answers with JSON)
 //   POST /admin/instanzen                        connect with another instance (federation)
 //   POST /admin/instanzen/:id/trennen            disconnect
-//   POST /admin/gesperrte-domains                servers this instance does not talk to
+//   POST /admin/domains                          which servers this instance talks to (block- or allowlist)
 //
 //   POST /melden                                 report to moderation (any signed-in user, max. 5 per day)
 
@@ -49,7 +49,7 @@ import {
   listOpenInvites,
   updateNews,
   updateSettings,
-  setBlockedDomains,
+  setDomainRules,
   type RegistrationMode,
 } from './repository.ts';
 
@@ -92,6 +92,7 @@ adminRoutes.post('/admin/einstellungen', async (c) => {
     imprint: field('imprint', 5000),
     blocked_terms: field('blocked_terms', 5000),
     custom_css: field('custom_css', 20000),
+    is_private: field('is_private', 5) === 'on',
   });
   return c.redirect('/admin?gespeichert#einstellungen');
 });
@@ -168,9 +169,13 @@ adminRoutes.post('/admin/instanzen', async (c) => {
   return c.redirect(error ? `/admin?fehler=${encodeURIComponent(error)}#instanzen` : '/admin#instanzen');
 });
 
-adminRoutes.post('/admin/gesperrte-domains', async (c) => {
+adminRoutes.post('/admin/domains', async (c) => {
   const field = await readForm(c);
-  await setBlockedDomains(field('blocked_domains', 5000));
+  await setDomainRules({
+    federation_mode: field('federation_mode', 20) === 'allowlist' ? 'allowlist' : 'blocklist',
+    blocked_domains: field('blocked_domains', 5000),
+    allowed_domains: field('allowed_domains', 5000),
+  });
   return c.redirect('/admin#instanzen');
 });
 

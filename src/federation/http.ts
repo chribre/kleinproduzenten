@@ -16,15 +16,23 @@ const MAX_BYTES = 1024 * 1024;
 // Only https, except while developing on http://localhost
 const allowHttp = config.publicUrl.startsWith('http://');
 
-// Domains blocked by the admins (instance settings), one per line.
-// A blocked domain also blocks its subdomains.
-export async function isBlockedDomain(host: string): Promise<boolean> {
-  const { blocked_domains } = await getSettings();
+// Is a host on a list of domains (one per line)? A domain includes its subdomains.
+function onList(host: string, list: string): boolean {
   const name = host.toLowerCase().replace(/:\d+$/, '');
-  return blocked_domains
+  return list
     .split('\n')
     .map((line) => line.trim().toLowerCase())
-    .some((blocked) => blocked !== '' && (name === blocked || name.endsWith(`.${blocked}`)));
+    .some((domain) => domain !== '' && (name === domain || name.endsWith(`.${domain}`)));
+}
+
+// The admins' rule (instance settings): all servers except blocked ones,
+// or only allowed ones. Blocked domains are always blocked.
+// A private instance talks to no other server.
+export async function isDomainAllowed(host: string): Promise<boolean> {
+  const settings = await getSettings();
+  if (settings.is_private) return false;
+  if (onList(host, settings.blocked_domains)) return false;
+  return settings.federation_mode === 'blocklist' || onList(host, settings.allowed_domains);
 }
 
 // May we contact this URL at all?
@@ -32,7 +40,7 @@ export async function isAllowedUrl(uri: string): Promise<boolean> {
   if (!URL.canParse(uri)) return false;
   const url = new URL(uri);
   if (url.protocol !== 'https:' && !(allowHttp && url.protocol === 'http:')) return false;
-  return !(await isBlockedDomain(url.host));
+  return isDomainAllowed(url.host);
 }
 
 // Fetches a JSON document (actor, note, collection). Returns null on any problem.

@@ -21,29 +21,38 @@ export type Settings = {
   blocked_terms: string;
   custom_css: string; // custom CSS, served as /instanz.css
   blocked_domains: string; // federation: domains we do not talk to, one per line
+  federation_mode: 'blocklist' | 'allowlist'; // allowlist: only allowed_domains
+  allowed_domains: string;
+  is_private: boolean; // pages only for signed-in users, no federation
 };
 
 export async function getSettings(): Promise<Settings> {
   const [row] = await sql<Settings[]>`
-    SELECT registration_mode, house_rules, imprint, blocked_terms, custom_css, blocked_domains FROM instance_settings WHERE id = 1
+    SELECT registration_mode, house_rules, imprint, blocked_terms, custom_css, blocked_domains, federation_mode, allowed_domains, is_private FROM instance_settings WHERE id = 1
   `;
   return row!;
 }
 
-export async function updateSettings(settings: Omit<Settings, 'blocked_domains'>): Promise<void> {
+export async function updateSettings(settings: Omit<Settings, 'blocked_domains' | 'federation_mode' | 'allowed_domains'>): Promise<void> {
   await sql`
     UPDATE instance_settings SET
       registration_mode = ${settings.registration_mode},
       house_rules = ${settings.house_rules},
       imprint = ${settings.imprint},
       blocked_terms = ${settings.blocked_terms},
-      custom_css = ${settings.custom_css}
+      custom_css = ${settings.custom_css},
+      is_private = ${settings.is_private}
     WHERE id = 1
   `;
 }
 
-export async function setBlockedDomains(domains: string): Promise<void> {
-  await sql`UPDATE instance_settings SET blocked_domains = ${domains} WHERE id = 1`;
+// Federation rule: which other servers this instance talks to
+export async function setDomainRules(rules: Pick<Settings, 'federation_mode' | 'blocked_domains' | 'allowed_domains'>): Promise<void> {
+  await sql`
+    UPDATE instance_settings SET federation_mode = ${rules.federation_mode},
+      blocked_domains = ${rules.blocked_domains}, allowed_domains = ${rules.allowed_domains}
+    WHERE id = 1
+  `;
 }
 
 // Blocked terms: does one of them occur in the title or description?

@@ -8,7 +8,7 @@
 import { sql } from '../db.ts';
 import { getRemoteActor } from './actors.ts';
 import { enqueue } from './delivery.ts';
-import { webfinger } from './http.ts';
+import { isDomainAllowed, webfinger } from './http.ts';
 import { activity } from './objects.ts';
 import { deleteRemoteOffersOf } from './remote-offers.ts';
 import { ap, INSTANCE_USERNAME, localHost } from './urls.ts';
@@ -23,6 +23,7 @@ export async function connectInstance(input: string): Promise<string | null> {
   const domain = domainFromInput(input);
   if (!domain) return 'Bitte eine Domain angeben, z. B. ernte.dorf-a.de.';
   if (domain === localHost) return 'Das ist diese Instanz selbst.';
+  if (!(await isDomainAllowed(domain))) return `${domain} ist gesperrt oder nicht in der Liste erlaubter Instanzen.`;
 
   const uri = await webfinger(`${INSTANCE_USERNAME}@${domain}`);
   const actor = uri ? await getRemoteActor(uri, { refresh: true }) : null;
@@ -47,7 +48,7 @@ export async function disconnectInstance(actorId: number): Promise<void> {
   const undo = activity('Undo', ap.instance, { id: row.follow_id, type: 'Follow', actor: ap.instance, object: row.uri });
   await enqueue(null, undo, [row.inbox]);
   await sql`DELETE FROM connections WHERE actor_id = ${actorId}`;
-  await deleteRemoteOffersOf(row.domain);
+  await deleteRemoteOffersOf(row.domain); // except those of accounts someone here follows
 }
 
 export type Connection = { actor_id: number; domain: string; name: string; accepted: boolean; offers: number };

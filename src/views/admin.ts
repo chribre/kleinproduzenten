@@ -56,6 +56,12 @@ export function adminPage(data: {
           </label>`,
         )}
       </fieldset>
+      <fieldset>
+        <legend>Sichtbarkeit</legend>
+        <label class="check"><input type="checkbox" name="is_private" ${settings.is_private ? 'checked' : ''}> Private Instanz</label>
+        <span class="hint">Ohne Anmeldung sind nur Anmelden, Registrieren und „Über“ (Hausregeln, Impressum) erreichbar.
+          Die Instanz tauscht dann nichts mit anderen Servern aus.</span>
+      </fieldset>
       <label>Hausregeln
         <textarea name="house_rules" rows="8" maxlength="10000" placeholder="Was ist hier erlaubt, was nicht?">${settings.house_rules}</textarea>
         <span class="hint">Stehen auf der Seite „Über“. Bei der Registrierung muss man sie bestätigen.</span>
@@ -191,10 +197,21 @@ function federationSection(data: Parameters<typeof adminPage>[0]) {
     <p class="meta">Diese Instanz folgen: ${data.instanceFollowers.length === 0
       ? 'noch niemand'
       : data.instanceFollowers.map((f) => `${f.domain} (${f.count})`).join(', ')}</p>
-    <form method="post" action="/admin/gesperrte-domains" class="offer-form">
+    <form method="post" action="/admin/domains" class="offer-form">
+      <fieldset>
+        <legend>Mit welchen Servern tauscht diese Instanz aus?</legend>
+        <label class="check"><input type="radio" name="federation_mode" value="blocklist"
+          ${data.settings.federation_mode === 'blocklist' ? 'checked' : ''}> Mit allen außer den gesperrten</label>
+        <label class="check"><input type="radio" name="federation_mode" value="allowlist"
+          ${data.settings.federation_mode === 'allowlist' ? 'checked' : ''}> Nur mit den erlaubten</label>
+      </fieldset>
       <label>Gesperrte Domains (eine pro Zeile)
         <textarea name="blocked_domains" rows="4" maxlength="5000" placeholder="z. B. spam.example">${data.settings.blocked_domains}</textarea>
-        <span class="hint">Mit diesen Servern (und ihren Unterdomains) tauscht diese Instanz nichts aus.</span>
+        <span class="hint">Gilt immer, auch im Modus „Nur mit den erlaubten“. Unterdomains sind mit gemeint.</span>
+      </label>
+      <label>Erlaubte Domains (eine pro Zeile)
+        <textarea name="allowed_domains" rows="4" maxlength="5000" placeholder="z. B. ernte.dorf-b.de">${data.settings.allowed_domains}</textarea>
+        <span class="hint">Nur im Modus „Nur mit den erlaubten“ wichtig. Gilt für Instanz-Verbindungen und für Konten, denen eure Nutzenden folgen.</span>
       </label>
       <button type="submit">Speichern</button>
     </form>

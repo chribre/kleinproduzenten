@@ -30,7 +30,7 @@ before(async () => {
   if (!sql || !migrate) return;
   await migrate();
   await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows, invites, reports, news, badges, remote_actors, deliveries RESTART IDENTITY CASCADE`;
-  await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = '', blocked_domains = ''`;
+  await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = '', blocked_domains = '', federation_mode = 'blocklist', allowed_domains = '', is_private = false`;
 });
 
 after(async () => {
@@ -728,5 +728,93 @@ test('federation: discovery, signed Follow from another server, offers to connec
     assert.equal((await search()).length, 0);
   } finally {
     globalThis.fetch = realFetch;
+  }
+});
+
+test('federation: users follow accounts on other instances, admins can allow only listed servers', { skip }, async () => {
+  const { generateKeyPairSync } = await import('node:crypto');
+  const { signedHeaders } = await import('../src/federation/signatures.ts');
+  const cookie = await register('fernfan');
+  const otherCookie = await register('nachbar');
+  const admin = await register('fernadmin');
+  await sql!`UPDATE users SET is_admin = true WHERE username = 'fernadmin'`;
+
+  // A remote person, found via WebFinger (stubbed fetch)
+  const keys = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+  const remote = 'http://ernte.example/ap/u/hof';
+  const remoteDoc = { id: remote, type: 'Person', preferredUsername: 'hof', name: 'Hof Ernte', url: 'http://ernte.example/hof', inbox: `${remote}/inbox`, publicKey: { id: `${remote}#main-key`, owner: remote, publicKeyPem: keys.publicKey } };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL) => {
+    const url = String(input);
+    if (url.includes('/.well-known/webfinger')) return new Response(JSON.stringify({ links: [{ rel: 'self', type: 'application/activity+json', href: remote }] }), { status: 200 });
+    if (url.startsWith(remote)) return new Response(JSON.stringify(remoteDoc), { status: 200 });
+    return new Response('not found', { status: 404 });
+  }) as typeof fetch;
+
+  async function deliver(activity: Record<string, unknown>) {
+    const body = JSON.stringify(activity);
+    const headers = signedHeaders('POST', new URL('http://localhost/ap/inbox'), body, { id: `${remote}#main-key`, privateKey: keys.privateKey });
+    return app!.request('/ap/inbox', { method: 'POST', headers: { 'content-type': 'application/activity+json', ...headers }, body });
+  }
+  const mapTitles = async (who: string) =>
+    (await (await app!.request('/api/angebote?q=quitten', { headers: { cookie: who } })).json()).features.map((f: { properties: { title: string } }) => f.properties.title);
+
+  try {
+    // Follow: a Follow activity is queued, the dashboard shows "waiting"
+    const response = await post('/folgen-extern', { handle: '@hof@ernte.example' }, cookie);
+    assert.equal(response.status, 302);
+    const [queued] = await sql!`SELECT body FROM deliveries ORDER BY id DESC LIMIT 1`;
+    const follow = JSON.parse(queued!.body);
+    assert.equal(follow.type, 'Follow');
+    assert.match(await (await app!.request('/uebersicht', { headers: { cookie } })).text(), /wartet auf Bestätigung/);
+
+    // Accepted, then an offer arrives: only the follower sees it
+    await deliver({ id: 'http://ernte.example/a1', type: 'Accept', actor: remote, object: follow.id });
+    const note = { id: 'http://ernte.example/ap/angebote/5', type: 'Note', attributedTo: remote, name: 'Quitten', category: 'obst', url: 'http://ernte.example/hof/5',
+      location: { type: 'Place', latitude: 53.5, longitude: 13.1, name: 'Ernte' }, endTime: new Date(Date.now() + 86400000).toISOString() };
+    await deliver({ id: 'http://ernte.example/c1', type: 'Create', actor: remote, object: note });
+    assert.deepEqual(await mapTitles(cookie), ['Quitten']);
+    assert.deepEqual(await mapTitles(otherCookie), []);
+    assert.deepEqual(await mapTitles(''), []);
+    const dashboard = await (await app!.request('/uebersicht', { headers: { cookie } })).text();
+    assert.match(dashboard, /Quitten/);
+    assert.doesNotMatch(dashboard, /wartet auf Bestätigung/);
+
+    // Admin switches to "only allowed servers": the offer disappears, new follows are refused
+    await post('/admin/domains', { federation_mode: 'allowlist', blocked_domains: '', allowed_domains: 'dorf-b.example' }, admin);
+    assert.deepEqual(await mapTitles(cookie), []);
+    const refused = await post('/folgen-extern', { handle: '@hof@ernte.example' }, cookie);
+    assert.equal(refused.status, 400);
+    assert.match(await refused.text(), /tauscht diese Instanz nichts aus/);
+
+    // Allowed again: visible again; unfollowing removes it and sends Undo
+    await post('/admin/domains', { federation_mode: 'allowlist', blocked_domains: '', allowed_domains: 'dorf-b.example\nernte.example' }, admin);
+    assert.deepEqual(await mapTitles(cookie), ['Quitten']);
+    const [actor] = await sql!`SELECT id FROM remote_actors WHERE uri = ${remote}`;
+    await post(`/folgen-extern/${actor!.id}/entfolgen`, {}, cookie);
+    assert.deepEqual(await mapTitles(cookie), []);
+    const [undo] = await sql!`SELECT body FROM deliveries ORDER BY id DESC LIMIT 1`;
+    assert.equal(JSON.parse(undo!.body).type, 'Undo');
+  } finally {
+    globalThis.fetch = realFetch;
+    await sql!`UPDATE instance_settings SET federation_mode = 'blocklist', allowed_domains = ''`;
+  }
+});
+
+test('private instance: only login pages without account, no federation', { skip }, async () => {
+  const cookie = await register('privathof');
+  await sql!`UPDATE instance_settings SET is_private = true`;
+  try {
+    assert.equal((await app!.request('/')).status, 302);
+    assert.equal((await app!.request('/api/angebote')).headers.get('location'), '/anmelden');
+    assert.equal((await app!.request('/anmelden')).status, 200);
+    assert.equal((await app!.request('/ueber')).status, 200);
+    assert.equal((await app!.request('/', { headers: { cookie } })).status, 200);
+    assert.equal((await app!.request('/.well-known/webfinger?resource=acct:privathof@localhost')).status, 404);
+    assert.equal((await app!.request('/privathof', { headers: { cookie, accept: 'application/activity+json' } })).status, 404);
+    const refused = await post('/folgen-extern', { handle: '@hof@ernte.example' }, cookie);
+    assert.match(await refused.text(), /Instanz ist privat/);
+  } finally {
+    await sql!`UPDATE instance_settings SET is_private = false`;
   }
 });

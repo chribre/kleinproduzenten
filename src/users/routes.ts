@@ -6,6 +6,8 @@
 //   GET  /username            public provider page
 //   GET  /username/11         offer page
 //   POST /username/folgen     follow (and /entfolgen: unfollow)
+//   POST /folgen-extern       follow an account on another instance (@name@domain)
+//   POST /folgen-extern/7/entfolgen   stop following it
 //
 // These routes are mounted last in app.ts: /username matches almost any path,
 // so all fixed pages (/anmelden etc.) must come first.
@@ -33,15 +35,17 @@ import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
 import { findOffersOfFollowed, follow, isFollowing, listFollowed, unfollow } from './follows.ts';
 import { listConversations } from '../messages/repository.ts';
 import { dashboard } from '../views/dashboard.ts';
+import { followRemote, listRemoteFollows, unfollowRemote } from '../federation/follows.ts';
+import { findRemoteOffersOfFollowed } from '../federation/remote-offers.ts';
+import type { CurrentUser } from '../auth/sessions.ts';
 
 export const userRoutes = new Hono();
 
 // Valid usernames (as in the database): 3–30 characters a–z, 0–9, _
 const USERNAME = '[a-z0-9_]{3,30}';
 
-// Dashboard ("Meine Seite")
-userRoutes.get('/uebersicht', requireUser, async (c) => {
-  const user = c.get('user')!;
+// Dashboard ("Meine Seite"). remoteError/remoteInput: a failed remote follow.
+async function dashboardPage(user: CurrentUser, remoteError = '', remoteInput = '') {
   const profile = (await getOwnProfile(user.id))!;
   const body = dashboard({
     user,
@@ -50,9 +54,30 @@ userRoutes.get('/uebersicht', requireUser, async (c) => {
     conversations: await listConversations(user.id),
     followed: await listFollowed(user.id),
     followedOffers: await findOffersOfFollowed(user.id),
+    remoteFollows: await listRemoteFollows(user.id),
+    remoteOffers: await findRemoteOffersOfFollowed(user.id),
+    remoteError,
+    remoteInput,
     warnings: await unreadWarnings(user.id),
   });
-  return c.html(layout({ title: 'Meine Seite', user, body }));
+  return layout({ title: 'Meine Seite', user, body });
+}
+
+userRoutes.get('/uebersicht', requireUser, async (c) => c.html(await dashboardPage(c.get('user')!)));
+
+// Follow someone on another instance. On error the dashboard shows it.
+userRoutes.post('/folgen-extern', requireUser, async (c) => {
+  const user = c.get('user')!;
+  const form = await c.req.parseBody();
+  const input = String(form['handle'] ?? '').slice(0, 200);
+  const error = await followRemote(user, input);
+  if (error) return c.html(await dashboardPage(user, error, input), 400);
+  return c.redirect('/uebersicht#extern');
+});
+
+userRoutes.post('/folgen-extern/:actorId{[0-9]+}/entfolgen', requireUser, async (c) => {
+  await unfollowRemote(c.get('user')!, Number(c.req.param('actorId')));
+  return c.redirect('/uebersicht#extern');
 });
 
 // Follow and unfollow, then back to the provider page.

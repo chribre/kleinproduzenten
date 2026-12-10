@@ -76,6 +76,7 @@ offerRoutes.get('/api/angebote', async (c) => {
   let offers: Offer[];
   // Offers from connected instances (federation); not in the provider view
   let remote: RemoteOffer[] = [];
+  const viewerId = c.get('user')?.id ?? null;
   // Categories present in the map area (for the round buttons), regardless of the category filter
   let presentCategories: string[] = [];
 
@@ -101,10 +102,10 @@ offerRoutes.get('/api/angebote', async (c) => {
       search: search || undefined,
     };
     offers = await findOffersOnMap({ ...filter, categories });
-    remote = await findRemoteOffersOnMap({ ...filter, categories });
+    remote = await findRemoteOffersOnMap({ ...filter, categories }, viewerId);
     // With a category selected we query again without it, so the buttons of
     // the other categories stay visible.
-    const all = categories.length > 0 ? [...(await findOffersOnMap(filter)), ...(await findRemoteOffersOnMap(filter))] : [...offers, ...remote];
+    const all = categories.length > 0 ? [...(await findOffersOnMap(filter)), ...(await findRemoteOffersOnMap(filter, viewerId))] : [...offers, ...remote];
     presentCategories = [...new Set(all.map((offer) => offer.category))];
     if (search) providers = await findProvidersMatching(search);
   }

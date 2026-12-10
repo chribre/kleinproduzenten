@@ -12,6 +12,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { config } from './config.ts';
 import { loadUser } from './auth/sessions.ts';
+import { getSettings } from './admin/repository.ts';
 import { authRoutes } from './auth/routes.ts';
 import { offerRoutes } from './offers/routes.ts';
 import { userRoutes } from './users/routes.ts';
@@ -37,11 +38,24 @@ app.use(bodyLimit({ maxSize: 25 * 1024 * 1024, onError: (c) => c.text('Die Datei
 app.use('/static/*', serveStatic({ root: './public', rewriteRequestPath: (p) => p.replace(/^\/static/, '') }));
 app.use('/vendor/*', serveStatic({ root: './node_modules/maplibre-gl/dist', rewriteRequestPath: (p) => p.replace(/^\/vendor/, '') }));
 
-// Uploaded images
-app.use('/uploads/*', serveStatic({ root: config.uploadDir, rewriteRequestPath: (p) => p.replace(/^\/uploads/, '') }));
-
 // Load the signed-in user for every request
 app.use(loadUser);
+
+// Private instance (setting in /admin): no federation at all, and without
+// login only the pages needed to sign in. Static files above stay open.
+const OPEN_PAGES = ['/anmelden', '/registrieren', '/ueber', '/instanz.css'];
+app.use(async (c, next) => {
+  if (!(await getSettings()).is_private) return next();
+  const path = c.req.path;
+  const accept = c.req.header('accept') ?? '';
+  const isFederation = /^\/(ap|\.well-known|nodeinfo)(\/|$)/.test(path) || /activity\+json|ld\+json/.test(accept);
+  if (isFederation) return c.notFound();
+  if (c.get('user') || OPEN_PAGES.includes(path)) return next();
+  return c.redirect('/anmelden');
+});
+
+// Uploaded images (after the check above: private instances keep them private)
+app.use('/uploads/*', serveStatic({ root: config.uploadDir, rewriteRequestPath: (p) => p.replace(/^\/uploads/, '') }));
 
 // Federation first: it answers ActivityPub requests to /username itself
 app.route('/', federationRoutes);

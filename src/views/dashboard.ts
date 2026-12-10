@@ -5,6 +5,7 @@
 //   - own offers to manage (ending soonest first)
 //   - latest messages
 //   - offers of followed providers
+//   - followed accounts on other instances (@name@domain) with their offers
 
 import { html } from 'hono/html';
 import type { CurrentUser } from '../auth/sessions.ts';
@@ -13,7 +14,9 @@ import type { ConversationSummary } from '../messages/repository.ts';
 import type { FollowedProvider } from '../users/follows.ts';
 import { WARNING_REASONS, type Warning } from '../moderation/repository.ts';
 import { DURATIONS } from '../offers/validation.ts';
-import { needsExtensionPrompt, needsStillThereQuestion } from '../offers/format.ts';
+import { categoryColor, formatRemainingUntil, needsExtensionPrompt, needsStillThereQuestion } from '../offers/format.ts';
+import type { RemoteFollow } from '../federation/follows.ts';
+import type { RemoteOffer } from '../federation/remote-offers.ts';
 import { inboxList } from './messages.ts';
 import { avatar, offerTile } from './profile.ts';
 
@@ -28,6 +31,10 @@ export function dashboard(options: {
   conversations: ConversationSummary[];
   followed: FollowedProvider[];
   followedOffers: Offer[];
+  remoteFollows: RemoteFollow[];
+  remoteOffers: (RemoteOffer & { actor_id: number })[];
+  remoteError: string; // failed attempt to follow, shown above the form
+  remoteInput: string;
   warnings: Warning[]; // unread warnings from moderation
 }) {
   const { user, avatarPath, ownOffers, conversations, followed, followedOffers, warnings } = options;
@@ -71,6 +78,8 @@ export function dashboard(options: {
     ${followed.length === 0
       ? html`<p class="meta">Du folgst noch niemandem. Auf jeder Anbieterseite gibt es dafür den Knopf „Folgen“.</p>`
       : followed.map((provider) => followedGroup(provider, followedOffers))}
+
+    ${remoteSection(options)}
   </section>`;
 }
 
@@ -134,4 +143,44 @@ function followedGroup(provider: FollowedProvider, allOffers: Offer[]) {
       ? html`<p><a href="/${provider.username}">Alle ${offers.length} Angebote ansehen →</a></p>`
       : ''}
   </div>`;
+}
+
+// Accounts on other instances: follow form, then one group per account.
+// Their offers have no pictures here and link to the original page.
+function remoteSection(options: Parameters<typeof dashboard>[0]) {
+  const { remoteFollows, remoteOffers, remoteError, remoteInput } = options;
+  return html`
+    <h2 id="extern">Auf anderen Instanzen</h2>
+    <p class="meta">Angebote von Konten, denen du hier folgst, siehst du hier und auf der Karte (nur du).</p>
+    ${remoteError ? html`<p class="errors">${remoteError}</p>` : ''}
+    <form method="post" action="/folgen-extern" class="inline-form">
+      <input name="handle" required value="${remoteInput}" placeholder="@name@andere-instanz.de" aria-label="Konto auf einer anderen Instanz">
+      <button type="submit">Folgen</button>
+    </form>
+    ${remoteFollows.map((account) => {
+      const offers = remoteOffers.filter((offer) => offer.actor_id === account.actor_id);
+      return html`
+      <div class="followed-group">
+        <h3><a href="${account.url}" target="_blank" rel="noopener">${account.name}</a>
+          <span class="meta">@${account.handle}</span></h3>
+        <form method="post" action="/folgen-extern/${account.actor_id}/entfolgen" class="inline">
+          ${account.accepted ? '' : html`<span class="meta">wartet auf Bestätigung ·</span>`}
+          <button type="submit" class="link danger">Entfolgen</button>
+        </form>
+        ${account.accepted && offers.length === 0 ? html`<p class="meta">Gerade keine aktiven Angebote.</p>` : ''}
+        ${offers.length > 0
+          ? html`<div class="profile-offers">${offers.slice(0, OFFERS_PER_PROVIDER).map(remoteTile)}</div>`
+          : ''}
+      </div>`;
+    })}`;
+}
+
+function remoteTile(offer: RemoteOffer) {
+  return html`
+  <a class="offer-tile" href="${offer.url}" target="_blank" rel="noopener">
+    <img src="/static/placeholder.svg" alt="" class="placeholder" style="background:${categoryColor(offer.category)}">
+    <strong>${offer.title}</strong>
+    <span class="price">${offer.price}</span>
+    <span class="meta">${formatRemainingUntil(offer.ends_at)} · ${offer.domain}</span>
+  </a>`;
 }

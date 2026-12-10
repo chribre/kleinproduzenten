@@ -1,8 +1,9 @@
 // Offers from connected instances: store them and find them for the map.
 //
-// Only offers from instances this instance follows ("connected instances" in
-// the instance settings) are stored. They are shown on the map with a link to
-// the original page; requests and messages happen on the other instance.
+// Stored are offers from instances this instance follows ("connected
+// instances" in the instance settings) and from remote accounts someone here
+// follows. They are shown on the map with a link to the original page;
+// requests and messages happen on the other instance.
 
 import { sql } from '../db.ts';
 import { findCategory } from '../offers/categories.ts';
@@ -10,6 +11,7 @@ import { isValidPoint } from '../offers/location.ts';
 import { categoriesMatching, likePattern } from '../offers/search.ts';
 import type { MapFilter } from '../offers/repository.ts';
 import { getRemoteActor } from './actors.ts';
+import { isDomainAllowed } from './http.ts';
 
 export type RemoteOffer = {
   id: number;
@@ -87,23 +89,60 @@ export async function deleteRemoteOffer(apId: string, fromHost: string): Promise
   await sql`DELETE FROM remote_offers WHERE ap_id = ${apId} AND domain = ${fromHost}`;
 }
 
+// After disconnecting an instance; offers of accounts someone here follows stay
 export async function deleteRemoteOffersOf(host: string): Promise<void> {
-  await sql`DELETE FROM remote_offers WHERE domain = ${host}`;
+  await sql`
+    DELETE FROM remote_offers WHERE domain = ${host}
+      AND actor_id NOT IN (SELECT actor_id FROM remote_follows WHERE accepted)
+  `;
+}
+
+// Which remote offers may a viewer see? Those of connected instances (everyone)
+// and those of accounts the viewer follows (only them).
+function visibleTo(viewerId: number | null) {
+  return sql`(
+    remote_offers.domain IN (
+      SELECT remote_actors.domain FROM connections JOIN remote_actors ON remote_actors.id = connections.actor_id
+      WHERE connections.accepted)
+    OR remote_offers.actor_id IN (SELECT actor_id FROM remote_follows WHERE user_id = ${viewerId ?? -1} AND accepted)
+  )`;
+}
+
+// Drops offers from servers the admins' rule no longer allows
+async function allowedOnly(offers: RemoteOffer[]): Promise<RemoteOffer[]> {
+  const allowed = new Map<string, boolean>();
+  for (const domain of new Set(offers.map((offer) => offer.domain))) allowed.set(domain, await isDomainAllowed(domain));
+  return offers.filter((offer) => allowed.get(offer.domain));
+}
+
+// Current offers of the remote accounts a person follows (for the dashboard)
+export async function findRemoteOffersOfFollowed(userId: number): Promise<(RemoteOffer & { actor_id: number })[]> {
+  const offers = await sql<(RemoteOffer & { actor_id: number })[]>`
+    SELECT remote_offers.id, ap_id, remote_offers.domain, remote_offers.url, title, description, category,
+           price, is_free, place_name, ends_at, remote_offers.actor_id,
+           ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon, remote_actors.name AS provider_name
+    FROM remote_offers JOIN remote_actors ON remote_actors.id = remote_offers.actor_id
+    WHERE ends_at > now()
+      AND remote_offers.actor_id IN (SELECT actor_id FROM remote_follows WHERE user_id = ${userId} AND accepted)
+    ORDER BY published DESC
+    LIMIT 200
+  `;
+  return (await allowedOnly(offers)) as (RemoteOffer & { actor_id: number })[];
 }
 
 // Visible remote offers for the map, with the same filters as local ones.
 // Filter groups (badges) do not exist for remote offers, so they exclude all.
-export async function findRemoteOffersOnMap(filter: MapFilter): Promise<RemoteOffer[]> {
+export async function findRemoteOffersOnMap(filter: MapFilter, viewerId: number | null): Promise<RemoteOffer[]> {
   if (filter.filterGroups && filter.filterGroups.length > 0) return [];
   const pattern = filter.search ? likePattern(filter.search) : '';
   const matchingCategories = filter.search ? categoriesMatching(filter.search) : [];
-  return sql<RemoteOffer[]>`
+  const offers = await sql<RemoteOffer[]>`
     SELECT remote_offers.id, ap_id, remote_offers.domain, remote_offers.url, title, description, category,
            price, is_free, place_name, ends_at,
            ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon,
            remote_actors.name AS provider_name
     FROM remote_offers JOIN remote_actors ON remote_actors.id = remote_offers.actor_id
-    WHERE ends_at > now()
+    WHERE ends_at > now() AND ${visibleTo(viewerId)}
       ${filter.bbox
         ? sql`AND location && ST_MakeEnvelope(${filter.bbox[0]}, ${filter.bbox[1]}, ${filter.bbox[2]}, ${filter.bbox[3]}, 4326)::geography`
         : sql``}
@@ -117,4 +156,5 @@ export async function findRemoteOffersOnMap(filter: MapFilter): Promise<RemoteOf
     ORDER BY published DESC
     LIMIT 500
   `;
+  return allowedOnly(offers);
 }
