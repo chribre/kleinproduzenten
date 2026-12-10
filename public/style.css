@@ -167,7 +167,6 @@ form .chip, .chip {
 .panel-head { display: flex; flex-direction: column; align-items: flex-start; padding: 0 1rem; }
 .panel-head button.link { font-size: 0.85rem; margin-top: 0.25rem; }
 .panel-head [hidden] { display: none; }
-.panel-head #provider-page { margin-bottom: 0.6rem; }
 .panel-heading { margin: 0.5rem 0; color: var(--muted); font-size: 0.9rem; }
 /* Group menu next to "Filter": one entry per line (long names wrap) */
 #group-menu .chip-panel { width: max-content; max-width: min(16rem, calc(100vw - 3rem)); padding: 0.5rem 0.9rem; }
