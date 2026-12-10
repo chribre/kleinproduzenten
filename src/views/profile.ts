@@ -39,6 +39,10 @@ export function profilePage(options: {
 
   return html`
   <section class="profile">
+    <!-- Small bar with picture and name: stays below the navigation while scrolling (sticky-name.js) -->
+    <div class="profile-sticky" aria-hidden="true">
+      <div>${avatar(profile)}<strong>${profile.display_name}</strong></div>
+    </div>
     <header class="profile-head">
       ${avatar(profile)}
       <div>
@@ -88,6 +92,7 @@ export function profilePage(options: {
       </aside>
     </div>
   </section>
+  <script src="${asset('sticky-name.js')}"></script>
   ${hasLocation ? html`<script src="${asset('offer-map.js')}"></script>` : ''}`;
 }
 
