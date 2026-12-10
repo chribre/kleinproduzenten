@@ -171,9 +171,8 @@ form .chip, .chip {
 .panel-heading { margin: 0.5rem 0; color: var(--muted); font-size: 0.9rem; }
 /* Tabs "Alle" / "Gruppe" (only for group members) */
 .panel-tabs { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.6rem; }
-.panel-tabs button { padding: 0.25rem 0.8rem; border-radius: 999px; font-size: 0.9rem; background: #fff; color: var(--text); border: 1px solid var(--border); }
-.panel-tabs button[aria-pressed="true"] { background: var(--green); color: #fff; border-color: var(--green); }
-.panel-tabs select { width: auto; margin: 0; padding: 0.2rem; font-size: 0.9rem; }
+.panel-tabs .chip { background: #fff; color: var(--text); border: none; }
+.panel-tabs .chip.active { background: var(--green); color: #fff; }
 /* Group requests above the offers in the group tab */
 .group-posts-box { flex-shrink: 0; background: var(--green-light); border-radius: 8px; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
 .group-post { margin: 0 0 0.35rem; }
@@ -486,3 +485,10 @@ ul.badges li.verified { border-color: var(--green); }
 .table-search { width: 100%; max-width: 420px; margin: 0.3rem 0 0.6rem; }
 .badge-edit { display: block; margin: 0.2rem 0 0.4rem; }
 .badge-edit summary { cursor: pointer; color: var(--green); text-decoration: underline; font-size: 0.9rem; }
+/* Group page: members as cards */
+.member-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.member-card { display: flex; gap: 0.75rem; align-items: flex-start; border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; }
+.member-card .avatar { width: 56px; height: 56px; }
+.member-card .avatar.initial { font-size: 1.5rem; }
+.member-card p { margin: 0.15rem 0; }
+.member-card.pending { opacity: 0.7; }

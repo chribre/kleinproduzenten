@@ -5,11 +5,15 @@
 // group-only offers and the group's requests ("Gesuche").
 
 import { sql } from '../db.ts';
+import { userBadgesJson, type BadgeLabel } from '../badges/repository.ts';
 
 export type Group = { id: number; name: string; description: string; owner_id: number; owner_name: string };
 export type MyGroup = Group & { accepted: boolean; members: number };
-export type Member = { user_id: number; username: string; display_name: string; accepted: boolean };
-export type GroupPost = { id: number; user_id: number; username: string; display_name: string; body: string; created_at: Date };
+export type Member = {
+  user_id: number; username: string; display_name: string; accepted: boolean;
+  avatar_path: string | null; place_name: string; badges: BadgeLabel[];
+};
+export type GroupPost = { id: number; group_id: number; user_id: number; username: string; display_name: string; body: string; created_at: Date };
 
 // SQL condition: may this viewer see the offer? Used by every query that
 // lists offers for people. Group-only offers are visible to accepted members
@@ -67,7 +71,8 @@ export async function isMember(groupId: number, userId: number): Promise<boolean
 
 export async function listMembers(groupId: number): Promise<Member[]> {
   return sql<Member[]>`
-    SELECT users.id AS user_id, users.username, users.display_name, group_members.accepted
+    SELECT users.id AS user_id, users.username, users.display_name, group_members.accepted,
+           users.avatar_path, users.place_name, ${userBadgesJson} AS badges
     FROM group_members JOIN users ON users.id = group_members.user_id
     WHERE group_members.group_id = ${groupId}
     ORDER BY group_members.accepted DESC, users.display_name
@@ -123,7 +128,7 @@ export async function deleteGroup(groupId: number): Promise<string[]> {
 
 export async function listPosts(groupId: number): Promise<GroupPost[]> {
   return sql<GroupPost[]>`
-    SELECT group_posts.id, group_posts.user_id, users.username, users.display_name, group_posts.body, group_posts.created_at
+    SELECT group_posts.id, group_posts.group_id, group_posts.user_id, users.username, users.display_name, group_posts.body, group_posts.created_at
     FROM group_posts JOIN users ON users.id = group_posts.user_id
     WHERE group_posts.group_id = ${groupId} AND group_posts.ends_at > now()
     ORDER BY group_posts.created_at DESC
@@ -131,8 +136,28 @@ export async function listPosts(groupId: number): Promise<GroupPost[]> {
   `;
 }
 
-export async function createPost(groupId: number, userId: number, body: string): Promise<void> {
+// The newest request of these groups (shown above the offers in the group tab)
+export async function latestPost(groupIds: number[]): Promise<GroupPost | undefined> {
+  const [post] = await sql<GroupPost[]>`
+    SELECT group_posts.id, group_posts.group_id, group_posts.user_id, users.username, users.display_name, group_posts.body, group_posts.created_at
+    FROM group_posts JOIN users ON users.id = group_posts.user_id
+    WHERE group_posts.group_id IN ${sql(groupIds)} AND group_posts.ends_at > now()
+    ORDER BY group_posts.created_at DESC
+    LIMIT 1
+  `;
+  return post;
+}
+
+export const MAX_POST_LENGTH = 160;
+
+// One request per member and group within 24 hours. Returns an error message or null.
+export async function createPost(groupId: number, userId: number, body: string): Promise<string | null> {
+  const recent = await sql`
+    SELECT 1 FROM group_posts WHERE group_id = ${groupId} AND user_id = ${userId} AND created_at > now() - interval '1 day'
+  `;
+  if (recent.length > 0) return 'Du kannst in dieser Gruppe ein Gesuch pro Tag schreiben.';
   await sql`INSERT INTO group_posts (group_id, user_id, body) VALUES (${groupId}, ${userId}, ${body})`;
+  return null;
 }
 
 // Authors delete their own requests; the founder may delete any in the group

@@ -106,14 +106,14 @@ export function adminPage(data: {
 
   <section id="auszeichnungen" class="admin-section">
     <h2>Auszeichnungen</h2>
-    <p class="hint">Eigenschaften, die Anbietende für ihr Profil oder einzelne Angebote auswählen können,
+    <p class="hint">Eigenschaften, die Anbietende für ihr Konto auswählen können (sie gelten für alle ihre Angebote),
       z. B. „Öko-zertifiziert“ oder „Naturnaher Garten“. Es ist eine Selbstauskunft; falsche Angaben können gemeldet werden.</p>
     ${badges.length === 0
       ? html`<p class="meta">Noch keine Auszeichnungen.</p>`
       : html`<ul class="invite-list">${badges.map(
           (b) => html`<li>${b.image_path ? html`<img class="badge-logo" src="${uploadUrl(b.image_path)}" alt="">` : ''}<strong>${b.name}</strong>${b.description ? html` <span class="meta">– ${b.description}</span>` : ''}${b.filter_group ? html` <span class="meta">(im Filter als „${b.filter_group}“)</span>` : ''}
             <form method="post" action="/admin/auszeichnungen/${b.id}/loeschen" class="inline"
-              onsubmit="return confirm('Auszeichnung löschen? Sie verschwindet auch bei allen Profilen und Angeboten.')">
+              onsubmit="return confirm('Auszeichnung löschen? Sie verschwindet auch bei allen Konten.')">
               <button type="submit" class="link danger">Löschen</button>
             </form>
             ${badgeEditForm(b)}</li>`,

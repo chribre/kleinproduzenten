@@ -26,6 +26,7 @@ import {
   isMember,
   listMembers,
   listPosts,
+  MAX_POST_LENGTH,
   removeMember,
 } from './repository.ts';
 
@@ -48,15 +49,15 @@ groupRoutes.post('/gruppen', async (c) => {
   return c.redirect(`/gruppen/${id}`);
 });
 
-// The group page; error: a failed invitation, shown above the form
-async function showGroup(c: Context, error = '') {
+// The group page; errors from a failed invitation or request appear at their form
+async function showGroup(c: Context, errors: { invite?: string; post?: string } = {}) {
   const user = c.get('user')!;
   const group = await getGroup(Number(c.req.param('id')));
   if (!group || !(await isMember(group.id, user.id))) {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }
-  const body = groupPage({ group, viewer: user, members: await listMembers(group.id), posts: await listPosts(group.id), error });
-  return c.html(layout({ title: group.name, user, body }), error ? 400 : 200);
+  const body = groupPage({ group, viewer: user, members: await listMembers(group.id), posts: await listPosts(group.id), errors });
+  return c.html(layout({ title: group.name, user, body }), errors.invite || errors.post ? 400 : 200);
 }
 
 groupRoutes.get(`/gruppen/:id${ID}`, (c) => showGroup(c));
@@ -71,7 +72,7 @@ groupRoutes.post(`/gruppen/:id${ID}/einladen`, async (c) => {
   const group = await ownGroup(Number(c.req.param('id')), c.get('user')!.id);
   if (!group) return c.redirect('/uebersicht');
   const error = await invite(group.id, (await readText(c))('username', 40));
-  if (error) return showGroup(c, error);
+  if (error) return showGroup(c, { invite: error });
   return c.redirect(`/gruppen/${group.id}#mitglieder`);
 });
 
@@ -107,8 +108,10 @@ groupRoutes.post(`/gruppen/:id${ID}/loeschen`, async (c) => {
 
 groupRoutes.post(`/gruppen/:id${ID}/gesuche`, async (c) => {
   const id = Number(c.req.param('id'));
-  const body = (await readText(c))('body', 300);
-  if (body && (await isMember(id, c.get('user')!.id))) await createPost(id, c.get('user')!.id, body);
+  const body = (await readText(c))('body', MAX_POST_LENGTH);
+  if (!body || !(await isMember(id, c.get('user')!.id))) return c.redirect(`/gruppen/${id}`);
+  const error = await createPost(id, c.get('user')!.id, body);
+  if (error) return showGroup(c, { post: error });
   return c.redirect(`/gruppen/${id}#gesuche`);
 });
 

@@ -3,7 +3,7 @@
 // Every SQL query that reads or writes offers lives here. The routes
 // (routes.ts) only call these functions and contain no SQL themselves.
 
-import { offerBadgesJson, userBadgesJson, type BadgeLabel } from '../badges/repository.ts';
+import { userBadgesJson, type BadgeLabel } from '../badges/repository.ts';
 import { PERMANENT_DAYS } from './validation.ts';
 import { categoriesMatching, likePattern } from './search.ts';
 import { sql } from '../db.ts';
@@ -39,8 +39,7 @@ export type Offer = {
   season_start: number | null;
   season_end: number | null;
   in_season: boolean;
-  badges: BadgeLabel[]; // badges of the offer
-  provider_badges: BadgeLabel[]; // badges of the provider
+  provider_badges: BadgeLabel[]; // badges of the provider (they apply to all their offers)
   status: 'active' | 'taken';
   is_active: boolean;
   hidden: boolean; // hidden by moderation
@@ -63,7 +62,6 @@ export const offerColumns = sql`
   offers.starts_at, offers.ends_at, offers.ask_before_expiry, offers.status,
   offers.is_permanent, offers.season_start, offers.season_end,
   in_saison(offers.season_start, offers.season_end) AS in_season,
-  ${offerBadgesJson} AS badges,
   ${userBadgesJson} AS provider_badges,
   -- visible: active, within its time span and season, not hidden, account not blocked
   (offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()
@@ -165,8 +163,8 @@ export type MapFilter = {
   filterGroups?: string[];
   // search term: matches title, description, provider name, category or badge
   search?: string;
-  // only offers of this group's members (public ones and those for this group)
-  groupId?: number;
+  // only offers of these groups' members (public ones and those for these groups)
+  groupIds?: number[];
 };
 
 // Order of the offer list in the side panel:
@@ -207,9 +205,9 @@ export async function findOffersOnMap(filter: MapFilter, viewerId: number | null
       AND offers.ends_at > now()
       AND in_saison(offers.season_start, offers.season_end)
       AND ${offerVisibleTo(viewerId)}
-      ${filter.groupId
-        ? sql`AND offers.user_id IN (SELECT user_id FROM group_members WHERE group_id = ${filter.groupId} AND accepted)
-              AND (offers.group_id IS NULL OR offers.group_id = ${filter.groupId})`
+      ${filter.groupIds
+        ? sql`AND offers.user_id IN (SELECT user_id FROM group_members WHERE group_id IN ${sql(filter.groupIds)} AND accepted)
+              AND (offers.group_id IS NULL OR offers.group_id IN ${sql(filter.groupIds)})`
         : sql``}
       ${filter.bbox
         ? sql`AND offers.location_public && ST_MakeEnvelope(${filter.bbox[0]}, ${filter.bbox[1]}, ${filter.bbox[2]}, ${filter.bbox[3]}, 4326)::geography`
@@ -223,18 +221,17 @@ export async function findOffersOnMap(filter: MapFilter, viewerId: number | null
   `;
 }
 
-// The offer has a badge from one of the filter groups, itself or via its provider
+// The provider has a badge from one of the filter groups
 function filterGroupCondition(groups: string[]) {
   return sql`AND EXISTS (
     SELECT 1 FROM badges
     WHERE badges.filter_group IN ${sql(groups)}
-      AND (badges.id IN (SELECT badge_id FROM offer_badges WHERE offer_id = offers.id)
-        OR badges.id IN (SELECT badge_id FROM user_badges WHERE user_id = offers.user_id))
+      AND badges.id IN (SELECT badge_id FROM user_badges WHERE user_id = offers.user_id)
   )`;
 }
 
 // Search condition: title, description, provider name, username, category
-// or a badge (e.g. "Bioland", on the offer or the provider) matches.
+// or a badge of the provider (e.g. "Bioland") matches.
 // suchform() (migrations/001_schema.sql) makes the search tolerant of umlauts.
 function searchCondition(search: string) {
   const pattern = likePattern(search);
@@ -248,8 +245,7 @@ function searchCondition(search: string) {
     OR EXISTS (
       SELECT 1 FROM badges
       WHERE suchform(badges.name) LIKE suchform(${pattern})
-        AND (badges.id IN (SELECT badge_id FROM offer_badges WHERE offer_id = offers.id)
-          OR badges.id IN (SELECT badge_id FROM user_badges WHERE user_id = offers.user_id))
+        AND badges.id IN (SELECT badge_id FROM user_badges WHERE user_id = offers.user_id)
     )
   )`;
 }

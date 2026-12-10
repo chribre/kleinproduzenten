@@ -1,7 +1,6 @@
 // HTML for offers: map page, detail page, form.
 
-import { badgeCheckboxes, badgeList } from './badges.ts';
-import type { Badge } from '../badges/repository.ts';
+import { badgeList } from './badges.ts';
 import { asset } from './asset.ts';
 import { html } from 'hono/html';
 import { config } from '../config.ts';
@@ -75,13 +74,18 @@ export function mapPage(filterGroups: string[], myGroups: { id: number; name: st
     <aside class="side-panel" id="panel" data-sheet="peek">
       <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Liste größer oder kleiner ziehen"></button>
       <div class="panel-head">
+        <!-- Tabs for group members: "Alle", and "Gruppe" (with several groups a chip with checkboxes, like "Filter") -->
         ${myGroups.length > 0
           ? html`<div class="panel-tabs" id="panel-tabs">
-              <button type="button" data-tab="alle" aria-pressed="true">Alle</button>
-              <button type="button" data-tab="gruppe" aria-pressed="false">Gruppe</button>
-              ${myGroups.length > 1
-                ? html`<select id="group-select" aria-label="Gruppe">${myGroups.map((g) => html`<option value="${g.id}">${g.name}</option>`)}</select>`
-                : html`<input type="hidden" id="group-select" value="${myGroups[0]!.id}">`}
+              <button type="button" class="chip" id="tab-all">Alle</button>
+              ${myGroups.length === 1
+                ? html`<button type="button" class="chip" id="tab-group" data-group="${myGroups[0]!.id}">Gruppe</button>`
+                : html`<details class="chip-menu" id="group-menu">
+                    <summary class="chip" id="tab-group">Gruppen ▾</summary>
+                    <div class="chip-panel">
+                      ${myGroups.map((g) => html`<label class="check"><input type="checkbox" name="kreis" value="${g.id}"> ${g.name}</label>`)}
+                    </div>
+                  </details>`}
             </div>`
           : ''}
         <!-- Both buttons only appear in the provider view -->
@@ -114,7 +118,6 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
     <p class="category">${categoryLabel(offer.category)}</p>
     <h1>${offer.title}</h1>
     ${offer.group_name ? html`<p class="notice">Nur für die Gruppe „${offer.group_name}“ sichtbar.</p>` : ''}
-    ${badgeList(offer.badges)}
     <p class="price">${formatPrice(offer)}${quantity ? html` · ${quantity}` : ''}</p>
     <p class="remaining ${offer.is_active ? '' : 'inactive'}">${formatRemaining(offer)}${offer.is_permanent ? '' : html` (bis ${formatDate(offer.ends_at)})`}</p>
     ${offer.hidden ? html`<p class="notice">Dieses Angebot wurde von den Admins ausgeblendet und ist für andere nicht sichtbar.</p>` : ''}
@@ -154,11 +157,10 @@ export function offerForm(options: {
   errors: string[];
   isEdit: boolean;
   currentImage?: string | null; // when editing: the photo already uploaded
-  badges: { all: Badge[]; selected: number[] }; // badges to choose from
   commercial: boolean; // commercial account? Otherwise some categories are disabled
   groups: { id: number; name: string }[]; // own groups: the offer can be for one of them only
 }) {
-  const { action, values, errors, isEdit, currentImage, badges, commercial, groups } = options;
+  const { action, values, errors, isEdit, currentImage, commercial, groups } = options;
   const v = (name: string) => values[name] ?? '';
   const checked = (name: string) => (values[name] === 'on' ? 'checked' : '');
   const selected = (name: string, value: string) => (values[name] === value ? 'selected' : '');
@@ -237,8 +239,6 @@ export function offerForm(options: {
         <input name="pickup_info" maxlength="300" value="${v('pickup_info')}" placeholder="z. B. Sa 9–12 Uhr am Gartentor">
       </label>
     </fieldset>
-
-    ${badgeCheckboxes(badges.all, badges.selected)}
 
     ${groups.length > 0
       ? html`<label>Wer sieht das?

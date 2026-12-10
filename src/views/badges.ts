@@ -26,7 +26,8 @@ export function badgeCheckboxes(all: Badge[], selected: number[]) {
   return html`
   <fieldset>
     <legend>Auszeichnungen</legend>
-    <p class="hint">Selbstauskunft: Bitte nur wählen, was wirklich zutrifft. Falsche Angaben können gemeldet werden.</p>
+    <p class="hint">Gelten für dein ganzes Konto und stehen bei all deinen Angeboten. Haken entfernen und speichern
+      nimmt eine Auszeichnung wieder weg. Selbstauskunft: Bitte nur wählen, was wirklich zutrifft.</p>
     ${all.map(
       (badge) => html`<label class="check">
         <input type="checkbox" name="badge" value="${badge.id}" ${selected.includes(badge.id) ? 'checked' : ''}>

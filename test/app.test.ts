@@ -552,9 +552,10 @@ test('badges: admin creates, provider picks, pills are visible', { skip }, async
   const eco = String(badges.find((b) => b['name'] === 'Öko-zertifiziert')!['id']);
 
   const cookie = await register('naturgarten');
-  // Profile: check "Naturnaher Garten" (form with several fields of the same name)
+  // Profile: check both (form with several fields of the same name)
   const profile = new URLSearchParams({ display_name: 'Naturgarten', lat: '53.5', lon: '12.7', place_name: 'Teststadt' });
   profile.append('badge', garden);
+  profile.append('badge', eco);
   await app!.request('/profil', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost', cookie },
@@ -562,15 +563,15 @@ test('badges: admin creates, provider picks, pills are visible', { skip }, async
   });
   assert.match(await (await app!.request('/naturgarten')).text(), /<li>Naturnaher Garten<\/li>/);
 
-  // Offer with "Öko-zertifiziert"
+  // Badges belong to the account: every offer shows them
   const created = await post(
     '/angebote/neu',
-    { title: 'Bio-Möhren', category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7', badge: eco },
+    { title: 'Bio-Möhren', category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7' },
     cookie,
   );
   const page = await (await app!.request(created.headers.get('location')!)).text();
   assert.match(page, /<li>Öko-zertifiziert<\/li>/);
-  assert.match(page, /<li>Naturnaher Garten<\/li>/); // from the provider
+  assert.match(page, /<li>Naturnaher Garten<\/li>/);
 
   // On the map both are attached to the offer
   const map = (await (await app!.request('/api/angebote?anbieter=naturgarten')).json()) as { features: { properties: { badges: { name: string; image: string | null }[] } }[] };
@@ -580,10 +581,18 @@ test('badges: admin creates, provider picks, pills are visible', { skip }, async
   const titles = async (query: string) =>
     ((await (await app!.request(`/api/angebote?${query}`)).json()) as { features: { properties: { title: string } }[] }).features.map((f) => f.properties.title);
   assert.deepEqual(await titles('q=naturnaher'), ['Bio-Möhren']);
-  // Filter group: "Öko-zertifiziert" (on the offer) belongs to the group "Bio"
+  // Filter group: "Öko-zertifiziert" belongs to the group "Bio"
   await sql!`UPDATE badges SET filter_group = 'Bio' WHERE name = 'Öko-zertifiziert'`;
   assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Bio'), ['Bio-Möhren']);
   assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Naturnaher%20Garten'), []);
+
+  // The provider removes a badge again: saving the profile without it
+  await app!.request('/profil', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost', cookie },
+    body: new URLSearchParams({ display_name: 'Naturgarten', lat: '53.5', lon: '12.7', place_name: 'Teststadt', badge: garden }).toString(),
+  });
+  assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Bio'), []);
 });
 
 test('custom CSS from the instance settings is served as /instanz.css', { skip }, async () => {
@@ -859,8 +868,8 @@ test('groups: invite and accept, group-only offers stay inside, requests, leavin
   assert.deepEqual(await titles('q=gruppen'), ['Gruppenaepfel']);
   assert.deepEqual(await titles('q=gruppen', stranger), ['Gruppenaepfel']);
   assert.deepEqual(await titles('q=gruppen', friend), ['Gruppenaepfel', 'Gruppentomaten']);
-  assert.deepEqual(await titles(`nur_gruppe=${groupId}`, friend), ['Gruppenaepfel', 'Gruppentomaten']);
-  assert.equal(await titles(`nur_gruppe=${groupId}`, stranger), 403);
+  assert.deepEqual(await titles(`bbox=12,53,14,54&nur_gruppe=${groupId}`, friend), ['Gruppenaepfel', 'Gruppentomaten']);
+  assert.equal(await titles(`bbox=12,53,14,54&nur_gruppe=${groupId}`, stranger), 403);
   assert.doesNotMatch(await (await app!.request('/gruender')).text(), /Gruppentomaten/);
   assert.equal((await app!.request(`/gruender/${tomatoes!['id']}`, { headers: { cookie: stranger } })).status, 404);
   assert.equal((await app!.request(`/gruender/${tomatoes!['id']}`, { headers: { cookie: friend } })).status, 200);
@@ -870,10 +879,13 @@ test('groups: invite and accept, group-only offers stay inside, requests, leavin
   // Only members can post offers for the group
   assert.equal((await post('/angebote/neu', { ...offer, title: 'Fremde Sache', sichtbarkeit: groupId }, stranger)).status, 400);
 
-  // Requests: visible in the group tab
+  // Requests: the newest one shows in the group tab; one per member and day
   await post(`${groupUrl}/gesuche`, { body: 'Suche Erdbeeren, wer hat?' }, friend);
-  const groupView = await (await app!.request(`/api/angebote?nur_gruppe=${groupId}`, { headers: { cookie: founder } })).json();
-  assert.equal(groupView.posts[0].body, 'Suche Erdbeeren, wer hat?');
+  const groupView = await (await app!.request(`/api/angebote?bbox=12,53,14,54&nur_gruppe=${groupId}`, { headers: { cookie: founder } })).json();
+  assert.equal(groupView.post.body, 'Suche Erdbeeren, wer hat?');
+  const second = await post(`${groupUrl}/gesuche`, { body: 'Und Himbeeren?' }, friend);
+  assert.equal(second.status, 400);
+  assert.match(await second.text(), /ein Gesuch pro Tag/);
 
   // Leaving deletes one's group-only offers; deleting the group deletes the rest
   await post('/angebote/neu', { ...offer, title: 'Freundinnenkohl', sichtbarkeit: groupId }, friend);

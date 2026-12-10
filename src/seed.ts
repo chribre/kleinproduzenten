@@ -451,13 +451,8 @@ async function giveBadges(username: string, names: string[]) {
 await giveBadges('peenehof', ['Öko-zertifiziert']);
 await giveBadges('anke_penzlin', ['Natur im Garten']);
 await giveBadges('inselgarten', ['Natur im Garten']);
-await sql`
-  INSERT INTO offer_badges (offer_id, badge_id)
-  SELECT offers.id, badges.id FROM offers JOIN users ON users.id = offers.user_id, badges
-  WHERE users.username IN ('gartenhof_lindner', 'familie_krause') AND offers.category IN ('gemuese', 'kraeuter')
-    AND badges.name = 'Ohne Spritzmittel'
-  ON CONFLICT DO NOTHING
-`;
+await giveBadges('gartenhof_lindner', ['Ohne Spritzmittel']);
+await giveBadges('familie_krause', ['Ohne Spritzmittel']);
 
 // Professional farms with larger vegetable offers, farm shop and website
 const professionals = [

@@ -1,5 +1,5 @@
 // Badges and seals (see migrations/001_schema.sql).
-// Admins maintain the list; providers pick badges for their profile and offers.
+// Admins maintain the list; providers pick badges for their account (not per offer).
 
 import { sql } from '../db.ts';
 
@@ -9,17 +9,12 @@ export type Badge = { id: number; name: string; description: string; image_path:
 // whether moderation verified it (only possible for profile badges)
 export type BadgeLabel = { name: string; image: string | null; verified: boolean };
 
-// Badges of a user or an offer as a JSON list [{ name, image, verified }],
-// for SELECT queries that include "users" or "offers"
+// Badges of a user as a JSON list [{ name, image, verified }],
+// for SELECT queries that include "users"
 export const userBadgesJson = sql`(
   SELECT COALESCE(json_agg(json_build_object('name', badges.name, 'image', badges.image_path, 'verified', user_badges.verified) ORDER BY badges.name), '[]')
   FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = users.id
 )`;
-export const offerBadgesJson = sql`(
-  SELECT COALESCE(json_agg(json_build_object('name', badges.name, 'image', badges.image_path, 'verified', false) ORDER BY badges.name), '[]')
-  FROM offer_badges JOIN badges ON badges.id = offer_badges.badge_id WHERE offer_badges.offer_id = offers.id
-)`;
-
 export async function listBadges(): Promise<Badge[]> {
   return sql<Badge[]>`SELECT id, name, description, image_path, filter_group FROM badges ORDER BY name`;
 }
@@ -68,11 +63,6 @@ export async function getUserBadgeIds(userId: number): Promise<number[]> {
   return rows.map((row) => row.badge_id);
 }
 
-export async function getOfferBadgeIds(offerId: number): Promise<number[]> {
-  const rows = await sql<{ badge_id: number }[]>`SELECT badge_id FROM offer_badges WHERE offer_id = ${offerId}`;
-  return rows.map((row) => row.badge_id);
-}
-
 // Save a selection. Unknown ids are ignored (they are not in badges).
 // Only deselected badges are deleted and new ones added, so a verification
 // by moderation (column verified) survives for the ones that stay.
@@ -84,18 +74,6 @@ export async function setUserBadges(userId: number, badgeIds: number[]): Promise
         INSERT INTO user_badges (user_id, badge_id)
         SELECT ${userId}, id FROM badges WHERE id IN ${tx(badgeIds)}
         ON CONFLICT DO NOTHING
-      `;
-    }
-  });
-}
-
-export async function setOfferBadges(offerId: number, badgeIds: number[]): Promise<void> {
-  await sql.begin(async (tx) => {
-    await tx`DELETE FROM offer_badges WHERE offer_id = ${offerId}`;
-    if (badgeIds.length > 0) {
-      await tx`
-        INSERT INTO offer_badges (offer_id, badge_id)
-        SELECT ${offerId}, id FROM badges WHERE id IN ${tx(badgeIds)}
       `;
     }
   });
