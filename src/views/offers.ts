@@ -65,6 +65,16 @@ export function mapPage(filterGroups: string[], myGroups: { id: number; name: st
             <label class="check"><input type="checkbox" name="free"> Zu verschenken</label>
           </div>
         </details>
+        <!-- For group members: chip "Gruppen" next to "Filter": "Alle" or one or more groups -->
+        ${myGroups.length > 0
+          ? html`<details class="chip-menu" id="group-menu">
+              <summary class="chip" id="group-chip">Gruppen ▾</summary>
+              <div class="chip-panel">
+                <label class="check"><input type="checkbox" id="group-all" checked> Alle</label>
+                ${myGroups.map((g) => html`<label class="check"><input type="checkbox" name="kreis" value="${g.id}"> ${g.name}</label>`)}
+              </div>
+            </details>`
+          : ''}
       </div>
     </form>
     <!-- Round category buttons. map.js shows only those present in the map area. -->
@@ -76,16 +86,6 @@ export function mapPage(filterGroups: string[], myGroups: { id: number; name: st
     <aside class="side-panel" id="panel" data-sheet="peek">
       <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Liste größer oder kleiner ziehen"></button>
       <div class="panel-head">
-        <!-- For group members: chip "Gruppen" at the right edge, "Alle" or one or more groups (like "Filter") -->
-        ${myGroups.length > 0
-          ? html`<details class="chip-menu" id="group-menu">
-              <summary class="chip" id="group-chip">Gruppen ▾</summary>
-              <div class="chip-panel">
-                <label class="check"><input type="checkbox" id="group-all" checked> Alle</label>
-                ${myGroups.map((g) => html`<label class="check"><input type="checkbox" name="kreis" value="${g.id}"> ${g.name}</label>`)}
-              </div>
-            </details>`
-          : ''}
         <!-- Both buttons only appear in the provider view -->
         <button type="button" class="link" id="close-provider" hidden>← Alle im Kartenausschnitt</button>
         <p class="panel-heading" id="panel-heading"></p>

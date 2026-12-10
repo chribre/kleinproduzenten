@@ -195,7 +195,10 @@ map.on('moveend', () => {
 
 // Search and filters apply to the map area; filtering in the provider view
 // therefore returns to the area view.
-filterForm.addEventListener('change', filtersChanged);
+// The group chip sits in the same row but has its own handler (below)
+filterForm.addEventListener('change', (event) => {
+  if (!groupMenu?.contains(event.target)) filtersChanged();
+});
 
 // While typing, search only after a short pause (not on every letter)
 let searchTimer = null;
