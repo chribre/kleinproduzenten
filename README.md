@@ -19,6 +19,7 @@ Das erste Konto, das sich registriert, wird Admin. Details: [docs/installation.m
 - [Föderation](docs/foederation.md): Instanzen verbinden, Mastodon
 - [Installation und Entwicklung](docs/installation.md): Server, lokal, Testdaten, Tests
 - [Aufbau des Codes](docs/code.md)
+- [Verwendete freie Software und Daten](docs/bibliotheken.md)
 - [Roadmap](ROADMAP.md) und [Ideen](docs/ideen.md)
 
 ## Lizenz
