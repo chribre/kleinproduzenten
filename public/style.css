@@ -173,6 +173,15 @@ form .chip, .chip {
 .offer-card.selected .category-stripe { display: none; }
 .card-provider { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
 .card-provider .provider { margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* Zugeklappte Kacheln sind alle gleich hoch: vier Zeilen, jede einzeilig mit „…“ */
+.offer-card:not(.selected) { height: 6rem; }
+.offer-card:not(.selected) .card-image { min-height: 0; }
+.offer-card:not(.selected) .card-body { justify-content: center; }
+.offer-card:not(.selected) .card-body > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; flex-shrink: 0; }
+.offer-card:not(.selected) .card-body > .card-provider { padding: 2px 0; }
+.card-provider ul.badges { flex-wrap: nowrap; margin: 0; flex-shrink: 0; }
+.card-provider ul.badges li { white-space: nowrap; }
+ul.badges li.more { background: #fff; color: var(--muted); border-color: var(--border); }
 /* Siegel-Logo: zugeklappt am rechten Rand mittig, aufgeklappt klein hinter dem Ort */
 .card-seal { align-self: center; flex-shrink: 0; padding-right: 0.6rem; }
 .card-seal .seal { display: block; height: 28px; max-width: 44px; object-fit: contain; }

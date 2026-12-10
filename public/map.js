@@ -576,11 +576,11 @@ function offerCard(feature) {
   const isSelected = offer.id === state.selectedId;
   const card = element('article', isSelected ? 'offer-card selected' : 'offer-card');
 
-  // Auszeichnungen aufteilen: Die erste mit Logo (z. B. Bioland) steht am
-  // rechten Rand der Kachel, von den übrigen zeigen wir höchstens zwei als Text.
+  // Auszeichnungen: Die erste mit Logo (z. B. Bioland) steht am rechten Rand
+  // der Kachel. Gibt es kein Logo, zeigen wir eine als Text-Chip und die
+  // übrigen nur als Anzahl („+2“). Alle stehen vollständig auf der Angebotsseite.
   const badges = offer.badges || [];
   const seal = badges.find((badge) => badge.image);
-  const textBadges = badges.filter((badge) => badge !== seal).slice(0, 2);
 
   const image = element('img', 'card-image');
   image.src = offer.image;
@@ -610,23 +610,13 @@ function offerCard(feature) {
   }
   // Aufgeklappt steht das Siegel klein hinter dem Ort
   if (logo && isSelected) place.append(' ', logo);
-  if (state.mode !== 'provider' && !isSelected) {
-    // Anbietername (Klick zeigt alle seine Angebote). In der Liste eines
-    // einzelnen Anbieters und aufgeklappt (Details) braucht es ihn nicht.
+  if (!isSelected) {
+    // Unterste Zeile: Anbietername (Klick zeigt alle seine Angebote) und
+    // höchstens ein Chip. In der Liste eines einzelnen Anbieters fehlt der Name.
     const line = element('div', 'card-provider');
-    line.append(providerButton(offer, offer.displayName));
+    if (state.mode !== 'provider') line.append(providerButton(offer, offer.displayName));
+    if (!seal && badges.length > 0) line.append(badgeChips(badges));
     body.append(line);
-  }
-
-  if (textBadges.length > 0) {
-    const list = element('ul', 'badges small');
-    for (const badge of textBadges) {
-      // ✓ = von der Moderation geprüft
-      const item = element('li', badge.verified ? 'verified' : '', badge.verified ? `${badge.name} ✓` : badge.name);
-      if (badge.verified) item.title = 'Von der Moderation geprüft';
-      list.append(item);
-    }
-    body.append(list);
   }
 
   if (isSelected) body.append(offerDetails(feature));
@@ -644,6 +634,22 @@ function offerCard(feature) {
   }
   card.append(stripe);
   return card;
+}
+
+// Ein Text-Chip für die erste Auszeichnung, weitere als „+2“ (Namen im Tooltip)
+function badgeChips(badges) {
+  const list = element('ul', 'badges small');
+  const first = badges[0];
+  // ✓ = von der Moderation geprüft
+  const item = element('li', first.verified ? 'verified' : '', first.verified ? `${first.name} ✓` : first.name);
+  item.title = first.verified ? `${first.name} (von der Moderation geprüft)` : first.name;
+  list.append(item);
+  if (badges.length > 1) {
+    const more = element('li', 'more', `+${badges.length - 1}`);
+    more.title = badges.slice(1).map((badge) => badge.name).join(', ');
+    list.append(more);
+  }
+  return list;
 }
 
 // Aufgeklappte Details: Anbieter, Beschreibung, Abholzeit, Links
