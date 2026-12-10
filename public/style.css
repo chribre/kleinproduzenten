@@ -169,10 +169,11 @@ form .chip, .chip {
 .panel-head [hidden] { display: none; }
 .panel-head #provider-page { margin-bottom: 0.6rem; }
 .panel-heading { margin: 0.5rem 0; color: var(--muted); font-size: 0.9rem; }
-/* Tabs "Alle" / "Gruppe" (only for group members) */
-.panel-tabs { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.6rem; }
-.panel-tabs .chip { background: #fff; color: var(--text); border: none; }
-.panel-tabs .chip.active { background: var(--green); color: #fff; }
+/* Group chip at the right edge of the panel head; its list opens to the left */
+.panel-head { position: relative; }
+.panel-head:has(#group-menu) .panel-heading { padding-right: 7rem; }
+#group-menu { position: absolute; top: 0.3rem; right: 1rem; }
+#group-menu .chip-panel { left: auto; right: 0; }
 /* Group requests above the offers in the group tab */
 .group-posts-box { flex-shrink: 0; background: var(--green-light); border-radius: 8px; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
 .group-post { margin: 0 0 0.35rem; }

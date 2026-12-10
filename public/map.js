@@ -4,9 +4,9 @@
 //   area      all offers in the visible map area (default), with search and filters
 //   provider  all offers of one provider (e.g. after clicking a provider name)
 //
-// Members of groups also get the tabs "Alle" and "Gruppe" (with several groups
-// a chip with checkboxes). The group tab shows only the offers of the chosen
-// groups' members in the map area, and the newest request above them.
+// Members of groups also get the chip "Gruppen" (checkboxes "Alle" and one per
+// group). With groups chosen, the list shows only the offers of their members
+// in the map area, and the newest request above them.
 //
 // On phones the list is a bottom sheet with three heights: peek (heading
 // only), half (half the screen), full. Dragging or tapping the handle
@@ -31,10 +31,9 @@ const closeProviderButton = document.getElementById('close-provider');
 const providerPageLink = document.getElementById('provider-page');
 const panel = document.getElementById('panel');
 const sheetHandle = document.getElementById('sheet-handle');
-const panelTabs = document.getElementById('panel-tabs'); // only for group members
-const tabAll = document.getElementById('tab-all');
-const tabGroup = document.getElementById('tab-group'); // a button (one group) or the chip of the menu
-const groupMenu = document.getElementById('group-menu'); // only with several groups
+const groupMenu = document.getElementById('group-menu'); // only for group members
+const groupChip = document.getElementById('group-chip');
+const groupAll = document.getElementById('group-all');
 
 // What is shown right now
 const state = {
@@ -55,10 +54,9 @@ function inGroup() {
   return state.mode === 'area' && state.groupIds.length > 0;
 }
 
-// Ids of all groups the person can choose
-function myGroupIds() {
-  if (groupMenu) return [...groupMenu.querySelectorAll('input')].map((box) => box.value);
-  return tabGroup ? [tabGroup.dataset.group] : [];
+// The group checkboxes (without "Alle")
+function groupBoxes() {
+  return groupMenu ? [...groupMenu.querySelectorAll('input[name="kreis"]')] : [];
 }
 
 // Is a search term entered? Then we search everywhere, not only in the map area.
@@ -75,8 +73,8 @@ if (startProvider) {
 
 // Or with ?gruppe=3 (link from the group page)?
 const startGroups = (new URLSearchParams(location.search).get('gruppe') ?? '').split(',');
-state.groupIds = myGroupIds().filter((id) => startGroups.includes(id));
-groupMenu?.querySelectorAll('input').forEach((box) => (box.checked = state.groupIds.includes(box.value)));
+for (const box of groupBoxes()) box.checked = startGroups.includes(box.value);
+state.groupIds = groupBoxes().filter((box) => box.checked).map((box) => box.value);
 
 // ---------- Create the map ----------
 
@@ -265,16 +263,11 @@ function filtersChanged() {
 
 closeProviderButton.addEventListener('click', switchToArea);
 
-// Tabs: "Alle" clears the group choice; "Gruppe" switches the one group on
-// and off; with several groups the checkboxes in the chip's panel choose.
+// Group chip: "Alle" clears the groups, ticking groups chooses them.
 // The map stays where it is.
-tabAll?.addEventListener('click', () => {
-  groupMenu?.querySelectorAll('input').forEach((box) => (box.checked = false));
-  chooseGroups([]);
-});
-if (!groupMenu) tabGroup?.addEventListener('click', () => chooseGroups(inGroup() ? [] : myGroupIds()));
-groupMenu?.addEventListener('change', () => {
-  chooseGroups([...groupMenu.querySelectorAll('input:checked')].map((box) => box.value));
+groupMenu?.addEventListener('change', (event) => {
+  if (event.target === groupAll) for (const box of groupBoxes()) box.checked = false;
+  chooseGroups(groupBoxes().filter((box) => box.checked).map((box) => box.value));
 });
 document.addEventListener('click', (event) => {
   if (groupMenu?.open && !groupMenu.contains(event.target)) groupMenu.open = false;
@@ -316,10 +309,10 @@ function updatePanelHeader() {
   closeProviderButton.hidden = state.mode !== 'provider';
   providerPageLink.hidden = state.mode !== 'provider';
   if (state.provider) providerPageLink.href = `/${state.provider.username}`;
-  if (panelTabs) {
-    panelTabs.hidden = state.mode === 'provider';
-    tabAll.classList.toggle('active', state.groupIds.length === 0);
-    tabGroup.classList.toggle('active', state.groupIds.length > 0);
+  if (groupMenu) {
+    groupMenu.hidden = state.mode === 'provider';
+    groupAll.checked = state.groupIds.length === 0;
+    groupChip.classList.toggle('active', state.groupIds.length > 0);
   }
 }
 
@@ -531,7 +524,7 @@ function renderList() {
   } else if (searchTerm()) {
     headingElement.textContent = `${count} Treffer für „${searchTerm()}“${inGroup() ? ' in der Gruppe' : ' (überall)'}`;
   } else if (inGroup()) {
-    headingElement.textContent = `${count} ${count === 1 ? 'Angebot' : 'Angebote'} der Gruppe im Kartenausschnitt`;
+    headingElement.textContent = `${count} ${count === 1 ? 'Angebot' : 'Angebote'} der Gruppe hier`;
   } else {
     headingElement.textContent = `${count} ${count === 1 ? 'Angebot' : 'Angebote'} im Kartenausschnitt`;
   }
