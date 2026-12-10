@@ -16,6 +16,23 @@ import { getNews, getSettings, listNews } from '../admin/repository.ts';
 import { listBadges } from '../badges/repository.ts';
 import { uploadUrl } from '../uploads.ts';
 
+// Free software this site is built on, shown on /ueber. Keep in sync with docs/bibliotheken.md.
+// [name, link, license, what it is used for]
+const credits = [
+  ['Hono', 'https://hono.dev/', 'MIT', 'Webserver'],
+  ['MapLibre GL JS', 'https://maplibre.org/', 'BSD-3-Clause', 'Karte'],
+  ['Postgres.js', 'https://github.com/porsager/postgres', 'Unlicense', 'Datenbankzugriff'],
+  ['marked', 'https://marked.js.org/', 'MIT', 'Markdown in Neuigkeiten'],
+  ['sanitize-html', 'https://github.com/apostrophecms/sanitize-html', 'MIT', 'sicheres HTML'],
+  ['Nodemailer', 'https://nodemailer.com/', 'MIT-0', 'E-Mails'],
+  ['uqr', 'https://github.com/unjs/uqr', 'MIT', 'QR-Codes'],
+  ['tsx', 'https://tsx.is/', 'MIT', 'startet den Code'],
+  ['Node.js', 'https://nodejs.org/', 'MIT', 'Laufzeitumgebung'],
+  ['PostgreSQL', 'https://www.postgresql.org/', 'PostgreSQL License', 'Datenbank'],
+  ['PostGIS', 'https://postgis.net/', 'GPL-2.0', 'Ortsdaten in der Datenbank'],
+  ['Caddy', 'https://caddyserver.com/', 'Apache-2.0', 'HTTPS'],
+];
+
 export const siteRoutes = new Hono();
 
 // Custom CSS from the instance settings. Every page loads it after style.css,
@@ -77,6 +94,13 @@ ${badges.length > 0
     <p>Alle Symbole (Kategorien, Melde-Flagge, Herz) stammen von <a href="https://openmoji.org/">OpenMoji</a>,
       dem freien Emoji-Projekt der HfG Schwäbisch Gmünd, unter der Lizenz
       <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+    <p>Kartendaten: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL),
+      Kacheln nach <a href="https://openmaptiles.org/">OpenMapTiles</a>, ausgeliefert von
+      <a href="https://openfreemap.org/">OpenFreeMap</a>.</p>
+    <p>Außerdem baut die Seite auf diesen freien Projekten auf. Danke!</p>
+    <ul>${credits.map(([name, url, license, use]) => html`
+      <li><a href="${url}">${name}</a> (${license}): ${use}</li>`)}
+    </ul>
 
     <h2 id="impressum">Impressum</h2>
     ${settings.imprint.trim() ? html`<p class="description">${settings.imprint}</p>` : missing('Das Impressum')}`;
