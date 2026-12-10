@@ -9,6 +9,7 @@
 //   POST /warnungen/:id/verstanden                   (anyone) acknowledge your own warning
 
 import { Hono } from 'hono';
+import { publishOffer, unpublishAllOffers } from '../federation/outbox.ts';
 import { requireModerator, requireUser } from '../auth/sessions.ts';
 import { layout } from '../views/layout.ts';
 import { moderationPage } from '../views/moderation.ts';
@@ -58,6 +59,8 @@ moderationRoutes.post('/moderation/konten/:id{[0-9]+}/:action{freigeben|ablehnen
 
   if (action === 'ablehnen') await rejectApplication(userId);
   else await setAccountStatus(userId, action === 'sperren' ? 'blocked' : 'active');
+  // Federation: blocked accounts' offers disappear on other servers too
+  if (action === 'sperren') await unpublishAllOffers(userId);
   return c.redirect(action === 'freigeben' || action === 'ablehnen' ? '/moderation#antraege' : '/moderation#konten');
 });
 
@@ -65,8 +68,14 @@ moderationRoutes.post('/moderation/meldungen/:id{[0-9]+}/:action{angebot-ausblen
   const reportId = Number(c.req.param('id'));
   const report = (await listOpenReports()).find((r) => r.id === reportId);
   if (report) {
-    if (c.req.param('action') === 'angebot-ausblenden' && report.offer_id) await setOfferHidden(report.offer_id, true);
-    if (c.req.param('action') === 'konto-sperren') await setAccountStatus(report.account_id, 'blocked');
+    if (c.req.param('action') === 'angebot-ausblenden' && report.offer_id) {
+      await setOfferHidden(report.offer_id, true);
+      await publishOffer(report.offer_id, false); // hidden: sends a Delete
+    }
+    if (c.req.param('action') === 'konto-sperren') {
+      await setAccountStatus(report.account_id, 'blocked');
+      await unpublishAllOffers(report.account_id);
+    }
     await resolveReport(reportId);
   }
   return c.redirect('/moderation#meldungen');

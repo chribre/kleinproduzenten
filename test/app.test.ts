@@ -29,8 +29,8 @@ const { migrate } = databaseUrl ? await import('../src/migrate.ts') : { migrate:
 before(async () => {
   if (!sql || !migrate) return;
   await migrate();
-  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows, invites, reports, news, badges RESTART IDENTITY CASCADE`;
-  await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = ''`;
+  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows, invites, reports, news, badges, remote_actors, deliveries RESTART IDENTITY CASCADE`;
+  await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = '', blocked_domains = ''`;
 });
 
 after(async () => {
@@ -659,3 +659,74 @@ test('sausage and meat only for commercial accounts', { skip }, async () => {
   assert.equal((await post('/angebote/neu', offer, cookie)).status, 302);
 });
 
+
+// ---------- Federation ----------
+
+test('federation: discovery, signed Follow from another server, offers to connected instances', { skip }, async () => {
+  const { generateKeyPairSync } = await import('node:crypto');
+  const { signedHeaders } = await import('../src/federation/signatures.ts');
+  const cookie = await register('fedhof');
+
+  // Discovery: WebFinger, actor and NodeInfo
+  const finger = await (await app!.request('/.well-known/webfinger?resource=acct:fedhof@localhost')).json();
+  assert.equal(finger.links[0].href, 'http://localhost/ap/u/fedhof');
+  const actor = await (await app!.request('/fedhof', { headers: { accept: 'application/activity+json' } })).json();
+  assert.equal(actor.type, 'Person');
+  assert.match(actor.publicKey.publicKeyPem, /BEGIN PUBLIC KEY/);
+  assert.equal((await (await app!.request('/nodeinfo/2.1')).json()).software.name, 'kleinproduzenten');
+
+  // A fake remote server: its actor document is served by a stubbed fetch
+  const keys = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+  const remote = 'http://remote.example/ap/instanz';
+  const remoteDoc = { id: remote, type: 'Group', preferredUsername: 'instanz', inbox: `${remote}/inbox`, publicKey: { id: `${remote}#main-key`, owner: remote, publicKeyPem: keys.publicKey } };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL) => {
+    if (String(input).startsWith(remote)) return new Response(JSON.stringify(remoteDoc), { status: 200 });
+    return new Response('not found', { status: 404 });
+  }) as typeof fetch;
+
+  async function deliver(activity: Record<string, unknown>, key = keys.privateKey) {
+    const body = JSON.stringify(activity);
+    const headers = signedHeaders('POST', new URL('http://localhost/ap/inbox'), body, { id: `${remote}#main-key`, privateKey: key });
+    return app!.request('/ap/inbox', { method: 'POST', headers: { 'content-type': 'application/activity+json', ...headers }, body });
+  }
+
+  try {
+    // Wrongly signed: rejected
+    const other = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+    const follow = { id: 'http://remote.example/f1', type: 'Follow', actor: remote, object: 'http://localhost/ap/u/fedhof' };
+    assert.equal((await deliver(follow, other.privateKey)).status, 401);
+
+    // Correctly signed Follow: stored, and an Accept is queued for the remote inbox
+    assert.equal((await deliver(follow)).status, 202);
+    const [queued] = await sql!`SELECT inbox, body FROM deliveries ORDER BY id DESC LIMIT 1`;
+    assert.equal(queued!.inbox, `${remote}/inbox`);
+    assert.equal(JSON.parse(queued!.body).type, 'Accept');
+
+    // A new offer is delivered to the follower as Create
+    await post('/angebote/neu', { title: 'Bohnen', category: 'gemuese', price_type: 'free', duration_days: '7', lat: '53.5', lon: '13.1', place_name: 'Dorf' }, cookie);
+    const [create] = await sql!`SELECT body FROM deliveries WHERE body LIKE '%"Create"%' ORDER BY id DESC LIMIT 1`;
+    assert.equal(JSON.parse(create!.body).object.name, 'Bohnen');
+
+    // Offers from a server we are not connected with are ignored
+    const note = { id: 'http://remote.example/ap/angebote/1', type: 'Note', attributedTo: remote, name: 'Fremde Kirschen', category: 'obst',
+      location: { type: 'Place', latitude: 53.5, longitude: 13.1, name: 'Anderswo' }, endTime: new Date(Date.now() + 86400000).toISOString() };
+    await deliver({ id: 'http://remote.example/c1', type: 'Create', actor: remote, object: note });
+    const search = async () => (await (await app!.request('/api/angebote?q=kirschen')).json()).features;
+    assert.equal((await search()).length, 0);
+
+    // Once connected (our Follow accepted), they appear on the map with a link to the other server
+    const [remoteActor] = await sql!`SELECT id FROM remote_actors WHERE uri = ${remote}`;
+    await sql!`INSERT INTO connections (actor_id, follow_id, accepted) VALUES (${remoteActor!.id}, 'x', true)`;
+    await deliver({ id: 'http://remote.example/c2', type: 'Create', actor: remote, object: note });
+    const [found] = await search();
+    assert.equal(found.properties.remote, true);
+    assert.equal(found.properties.domain, 'remote.example');
+
+    // Delete removes it again
+    await deliver({ id: 'http://remote.example/d1', type: 'Delete', actor: remote, object: note.id });
+    assert.equal((await search()).length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

@@ -1,0 +1,120 @@
+// Offers from connected instances: store them and find them for the map.
+//
+// Only offers from instances this instance follows ("connected instances" in
+// the instance settings) are stored. They are shown on the map with a link to
+// the original page; requests and messages happen on the other instance.
+
+import { sql } from '../db.ts';
+import { findCategory } from '../offers/categories.ts';
+import { isValidPoint } from '../offers/location.ts';
+import { categoriesMatching, likePattern } from '../offers/search.ts';
+import type { MapFilter } from '../offers/repository.ts';
+import { getRemoteActor } from './actors.ts';
+
+export type RemoteOffer = {
+  id: number;
+  ap_id: string;
+  domain: string;
+  url: string;
+  title: string;
+  description: string;
+  category: string;
+  price: string;
+  is_free: boolean;
+  place_name: string;
+  lat: number;
+  lon: number;
+  ends_at: Date;
+  provider_name: string;
+};
+
+const MAX_DAYS = 100; // remote offers are shown at most this long without an update
+
+function text(value: unknown, maxLength: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+}
+
+// Is the instance on this host connected (our follow was accepted)?
+export async function isConnected(host: string): Promise<boolean> {
+  const rows = await sql`
+    SELECT 1 FROM connections JOIN remote_actors ON remote_actors.id = connections.actor_id
+    WHERE remote_actors.domain = ${host} AND connections.accepted
+  `;
+  return rows.length > 0;
+}
+
+// Saves (or updates) an offer Note from another instance.
+// fromHost: host of the server that sent it; the note must come from there too.
+export async function saveRemoteOffer(note: Record<string, unknown>, fromHost: string): Promise<boolean> {
+  const apId = text(note['id'], 500);
+  if (note['type'] !== 'Note' || !URL.canParse(apId) || new URL(apId).host !== fromHost) return false;
+
+  // Only offers of our own software have a category; other posts are ignored
+  const category = findCategory(text(note['category'], 50));
+  const location = note['location'] as Record<string, unknown> | undefined;
+  const point = { lat: Number(location?.['latitude']), lon: Number(location?.['longitude']) };
+  const title = text(note['name'], 120);
+  if (!category || !title || !isValidPoint(point)) return false;
+
+  const author = await getRemoteActor(text(note['attributedTo'], 500));
+  if (!author || author.domain !== fromHost) return false;
+
+  const published = new Date(text(note['published'], 40));
+  const latest = Date.now() + MAX_DAYS * 24 * 60 * 60 * 1000;
+  const endTime = Date.parse(text(note['endTime'], 40));
+  const endsAt = new Date(Number.isFinite(endTime) ? Math.min(endTime, latest) : latest);
+  const url = text(note['url'], 500);
+
+  const offerUrl = URL.canParse(url) && new URL(url).host === fromHost ? url : apId;
+  await sql`
+    INSERT INTO remote_offers
+      (ap_id, actor_id, domain, url, title, description, category, price, is_free, place_name, location, published, ends_at)
+    VALUES (
+      ${apId}, ${author.id}, ${fromHost}, ${offerUrl}, ${title}, ${text(note['description'], 2000)}, ${category.key},
+      ${text(note['price'], 100)}, ${note['free'] === true}, ${text(location?.['name'], 100)},
+      ${`SRID=4326;POINT(${point.lon} ${point.lat})`},
+      ${Number.isFinite(published.getTime()) ? published : new Date()}, ${endsAt}
+    )
+    ON CONFLICT (ap_id) DO UPDATE SET
+      title = EXCLUDED.title, description = EXCLUDED.description, category = EXCLUDED.category,
+      price = EXCLUDED.price, is_free = EXCLUDED.is_free, place_name = EXCLUDED.place_name,
+      location = EXCLUDED.location, url = EXCLUDED.url, ends_at = EXCLUDED.ends_at
+  `;
+  return true;
+}
+
+export async function deleteRemoteOffer(apId: string, fromHost: string): Promise<void> {
+  await sql`DELETE FROM remote_offers WHERE ap_id = ${apId} AND domain = ${fromHost}`;
+}
+
+export async function deleteRemoteOffersOf(host: string): Promise<void> {
+  await sql`DELETE FROM remote_offers WHERE domain = ${host}`;
+}
+
+// Visible remote offers for the map, with the same filters as local ones.
+// Filter groups (badges) do not exist for remote offers, so they exclude all.
+export async function findRemoteOffersOnMap(filter: MapFilter): Promise<RemoteOffer[]> {
+  if (filter.filterGroups && filter.filterGroups.length > 0) return [];
+  const pattern = filter.search ? likePattern(filter.search) : '';
+  const matchingCategories = filter.search ? categoriesMatching(filter.search) : [];
+  return sql<RemoteOffer[]>`
+    SELECT remote_offers.id, ap_id, remote_offers.domain, remote_offers.url, title, description, category,
+           price, is_free, place_name, ends_at,
+           ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon,
+           remote_actors.name AS provider_name
+    FROM remote_offers JOIN remote_actors ON remote_actors.id = remote_offers.actor_id
+    WHERE ends_at > now()
+      ${filter.bbox
+        ? sql`AND location && ST_MakeEnvelope(${filter.bbox[0]}, ${filter.bbox[1]}, ${filter.bbox[2]}, ${filter.bbox[3]}, 4326)::geography`
+        : sql``}
+      ${filter.categories && filter.categories.length > 0 ? sql`AND category IN ${sql(filter.categories)}` : sql``}
+      ${filter.freeOnly ? sql`AND is_free` : sql``}
+      ${filter.search
+        ? sql`AND (suchform(title) LIKE suchform(${pattern}) OR suchform(description) LIKE suchform(${pattern})
+               OR suchform(remote_actors.name) LIKE suchform(${pattern})
+               ${matchingCategories.length > 0 ? sql`OR category IN ${sql(matchingCategories)}` : sql``})`
+        : sql``}
+    ORDER BY published DESC
+    LIMIT 500
+  `;
+}

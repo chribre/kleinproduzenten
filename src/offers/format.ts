@@ -41,7 +41,12 @@ export function formatRemaining(offer: Offer, now: Date = new Date()): string {
     if (offer.ends_at.getTime() <= now.getTime()) return 'pausiert';
     return offer.season_start ? `Dauerangebot, Saison ${seasonLabel(offer)}` : 'Dauerangebot';
   }
-  const ms = offer.ends_at.getTime() - now.getTime();
+  return formatRemainingUntil(offer.ends_at, now);
+}
+
+// Remaining time until an end date (also used for offers from other instances)
+export function formatRemainingUntil(endsAt: Date, now: Date = new Date()): string {
+  const ms = endsAt.getTime() - now.getTime();
   if (ms <= 0) return 'abgelaufen';
   const hours = ms / (60 * 60 * 1000);
   if (hours < 12) return 'läuft heute ab';

@@ -20,16 +20,17 @@ export type Settings = {
   imprint: string;
   blocked_terms: string;
   custom_css: string; // custom CSS, served as /instanz.css
+  blocked_domains: string; // federation: domains we do not talk to, one per line
 };
 
 export async function getSettings(): Promise<Settings> {
   const [row] = await sql<Settings[]>`
-    SELECT registration_mode, house_rules, imprint, blocked_terms, custom_css FROM instance_settings WHERE id = 1
+    SELECT registration_mode, house_rules, imprint, blocked_terms, custom_css, blocked_domains FROM instance_settings WHERE id = 1
   `;
   return row!;
 }
 
-export async function updateSettings(settings: Settings): Promise<void> {
+export async function updateSettings(settings: Omit<Settings, 'blocked_domains'>): Promise<void> {
   await sql`
     UPDATE instance_settings SET
       registration_mode = ${settings.registration_mode},
@@ -39,6 +40,10 @@ export async function updateSettings(settings: Settings): Promise<void> {
       custom_css = ${settings.custom_css}
     WHERE id = 1
   `;
+}
+
+export async function setBlockedDomains(domains: string): Promise<void> {
+  await sql`UPDATE instance_settings SET blocked_domains = ${domains} WHERE id = 1`;
 }
 
 // Blocked terms: does one of them occur in the title or description?

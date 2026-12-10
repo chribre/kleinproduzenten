@@ -14,6 +14,9 @@
 //   POST /admin/auszeichnungen                   new badge (e.g. "Öko-zertifiziert")
 //   POST /admin/auszeichnungen/:id/loeschen
 //   POST /admin/bilder                           upload an image for a post (answers with JSON)
+//   POST /admin/instanzen                        connect with another instance (federation)
+//   POST /admin/instanzen/:id/trennen            disconnect
+//   POST /admin/gesperrte-domains                servers this instance does not talk to
 //
 //   POST /melden                                 report to moderation (any signed-in user, max. 5 per day)
 
@@ -29,6 +32,8 @@ import { uploadedImages } from '../news/markdown.ts';
 import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { adminPage } from '../views/admin.ts';
 import { findAccountId, setModerator } from '../moderation/repository.ts';
+import { connectInstance, disconnectInstance, listConnections, listInstanceFollowers } from '../federation/connections.ts';
+import { publishNews, unpublishNews } from '../federation/outbox.ts';
 import {
   REGISTRATION_MODES,
   createInvite,
@@ -44,6 +49,7 @@ import {
   listOpenInvites,
   updateNews,
   updateSettings,
+  setBlockedDomains,
   type RegistrationMode,
 } from './repository.ts';
 
@@ -64,6 +70,9 @@ adminRoutes.get('/admin', async (c) => {
     news: await listNews(),
     badges: await listBadges(),
     accounts: await listAccounts(),
+    connections: await listConnections(),
+    instanceFollowers: await listInstanceFollowers(),
+    connectError: c.req.query('fehler') ?? '',
   });
   return c.html(layout({ title: 'Instanz-Einstellungen', user: c.get('user'), body }));
 });
@@ -120,6 +129,7 @@ adminRoutes.post('/admin/neuigkeiten', async (c) => {
   const title = field('title', 200);
   if (!title) return c.redirect('/admin/neuigkeiten/neu');
   const id = await createNews(c.get('user')!.id, title, field('body', 20000));
+  await publishNews(id, true);
   return c.redirect(`/neuigkeiten/${id}`);
 });
 
@@ -134,7 +144,10 @@ adminRoutes.post('/admin/neuigkeiten/:id{[0-9]+}', async (c) => {
   const id = Number(c.req.param('id'));
   const field = await readForm(c);
   const title = field('title', 200);
-  if (title) await updateNews(id, title, field('body', 20000));
+  if (title) {
+    await updateNews(id, title, field('body', 20000));
+    await publishNews(id, false);
+  }
   return c.redirect(`/neuigkeiten/${id}`);
 });
 
@@ -142,9 +155,28 @@ adminRoutes.post('/admin/neuigkeiten/:id{[0-9]+}/loeschen', async (c) => {
   const news = await getNews(Number(c.req.param('id')));
   if (news) {
     await deleteNews(news.id);
+    await unpublishNews(news.id);
     for (const image of uploadedImages(news.body)) await deleteImage(image);
   }
   return c.redirect('/admin#neuigkeiten');
+});
+
+// Connect with another instance: its offers appear on our map once it accepts
+adminRoutes.post('/admin/instanzen', async (c) => {
+  const field = await readForm(c);
+  const error = await connectInstance(field('domain', 200));
+  return c.redirect(error ? `/admin?fehler=${encodeURIComponent(error)}#instanzen` : '/admin#instanzen');
+});
+
+adminRoutes.post('/admin/gesperrte-domains', async (c) => {
+  const field = await readForm(c);
+  await setBlockedDomains(field('blocked_domains', 5000));
+  return c.redirect('/admin#instanzen');
+});
+
+adminRoutes.post('/admin/instanzen/:id{[0-9]+}/trennen', async (c) => {
+  await disconnectInstance(Number(c.req.param('id')));
+  return c.redirect('/admin#instanzen');
 });
 
 // New badge, optionally with an image (e.g. a seal logo; JPEG, PNG or WebP)

@@ -13,7 +13,7 @@ import { DURATIONS, parseOfferForm } from './validation.ts';
 import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { getOwnProfile } from '../users/profile.ts';
 import { findBlockedTerm, getSettings } from '../admin/repository.ts';
-import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, imageUrl, offerUrl } from './format.ts';
+import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, formatRemainingUntil, imageUrl, offerUrl } from './format.ts';
 import {
   confirmPermanentOffer,
   createOffer,
@@ -30,6 +30,8 @@ import {
   updateOffer,
   type Offer,
 } from './repository.ts';
+import { publishOffer, unpublishOffer } from '../federation/outbox.ts';
+import { findRemoteOffersOnMap, type RemoteOffer } from '../federation/remote-offers.ts';
 
 export const offerRoutes = new Hono();
 
@@ -72,6 +74,8 @@ offerRoutes.get('/', async (c) => {
 offerRoutes.get('/api/angebote', async (c) => {
   const username = c.req.query('anbieter');
   let offers: Offer[];
+  // Offers from connected instances (federation); not in the provider view
+  let remote: RemoteOffer[] = [];
   // Categories present in the map area (for the round buttons), regardless of the category filter
   let presentCategories: string[] = [];
 
@@ -97,9 +101,10 @@ offerRoutes.get('/api/angebote', async (c) => {
       search: search || undefined,
     };
     offers = await findOffersOnMap({ ...filter, categories });
+    remote = await findRemoteOffersOnMap({ ...filter, categories });
     // With a category selected we query again without it, so the buttons of
     // the other categories stay visible.
-    const all = categories.length > 0 ? await findOffersOnMap(filter) : offers;
+    const all = categories.length > 0 ? [...(await findOffersOnMap(filter)), ...(await findRemoteOffersOnMap(filter))] : [...offers, ...remote];
     presentCategories = [...new Set(all.map((offer) => offer.category))];
     if (search) providers = await findProvidersMatching(search);
   }
@@ -108,7 +113,7 @@ offerRoutes.get('/api/angebote', async (c) => {
     type: 'FeatureCollection',
     categories: presentCategories,
     providers: providers.map((p) => ({ username: p.username, displayName: p.display_name })),
-    features: offers.map((offer) => ({
+    features: [...offers.map((offer) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [offer.lon, offer.lat] },
       properties: {
@@ -138,9 +143,39 @@ offerRoutes.get('/api/angebote', async (c) => {
             verified: offer.provider_badges.some((b) => b.name === badge.name && b.verified),
           })),
       },
-    })),
+    })), ...remote.map(remoteFeature)],
   });
 });
+
+// A remote offer on the map: no photo (it would load from another server),
+// details and requests on the other instance (url)
+function remoteFeature(offer: RemoteOffer) {
+  return {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [offer.lon, offer.lat] },
+    properties: {
+      id: `r${offer.id}`,
+      remote: true,
+      domain: offer.domain,
+      url: offer.url,
+      title: offer.title,
+      category: offer.category,
+      categoryLabel: categoryLabel(offer.category),
+      color: categoryColor(offer.category),
+      image: '/static/placeholder.svg',
+      price: offer.price,
+      quantity: '',
+      remaining: formatRemainingUntil(offer.ends_at),
+      placeName: offer.place_name,
+      pickupInfo: '',
+      description: offer.description.length > 280 ? offer.description.slice(0, 277) + '…' : offer.description,
+      exact: false,
+      username: '',
+      displayName: offer.provider_name,
+      badges: [],
+    },
+  };
+}
 
 // The offer form contains text and maybe a photo. This function separates
 // both, validates the data and saves a new photo. If anything is wrong, an
@@ -212,6 +247,7 @@ offerRoutes.post('/angebote/neu', requireUser, async (c) => {
   const id = await createOffer(user.id, result.value);
   await setOfferBadges(id, badgeIds);
   if (newImage) await setOfferImage(id, user.id, newImage);
+  await publishOffer(id, true);
   return c.redirect(offerUrl({ username: user.username, id }));
 });
 
@@ -278,33 +314,52 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
     const old = await setOfferImage(offer.id, user.id, newImage);
     if (old) await deleteImage(old);
   }
+  await publishOffer(offer.id, false);
   return c.redirect(offerUrl(offer));
 });
 
 // Extend, mark as taken, delete.
-// All of them check in the database that the offer belongs to the signed-in account.
+// The repository functions only change offers of the signed-in account
+// (WHERE user_id = …); afterwards other servers learn about the change.
 offerRoutes.post('/angebote/:id{[0-9]+}/verlaengern', requireUser, async (c) => {
   const form = (await c.req.parseBody()) as Record<string, string>;
   const days = Number(form['days']);
+  const id = Number(c.req.param('id'));
   if (DURATIONS.includes(days)) {
-    await extendOffer(Number(c.req.param('id')), c.get('user')!.id, days);
+    await extendOffer(id, c.get('user')!.id, days);
+    await publishOwnOffer(id, c.get('user')!.id);
   }
   return c.redirect('/uebersicht');
 });
 
 // Confirm a permanent offer: "Ja, noch da" or "Wieder anbieten"
 offerRoutes.post('/angebote/:id{[0-9]+}/noch-da', requireUser, async (c) => {
-  await confirmPermanentOffer(Number(c.req.param('id')), c.get('user')!.id);
+  const id = Number(c.req.param('id'));
+  await confirmPermanentOffer(id, c.get('user')!.id);
+  await publishOwnOffer(id, c.get('user')!.id);
   return c.redirect('/uebersicht');
 });
 
 offerRoutes.post('/angebote/:id{[0-9]+}/vergeben', requireUser, async (c) => {
-  await markTaken(Number(c.req.param('id')), c.get('user')!.id);
+  const id = Number(c.req.param('id'));
+  await markTaken(id, c.get('user')!.id);
+  await publishOwnOffer(id, c.get('user')!.id); // no longer visible: sends a Delete
   return c.redirect('/uebersicht');
 });
 
 offerRoutes.post('/angebote/:id{[0-9]+}/loeschen', requireUser, async (c) => {
-  const image = await deleteOffer(Number(c.req.param('id')), c.get('user')!.id);
-  if (image) await deleteImage(image);
+  const offer = await getOffer(Number(c.req.param('id')));
+  const user = c.get('user')!;
+  if (offer && offer.user_id === user.id) {
+    const image = await deleteOffer(offer.id, user.id);
+    if (image) await deleteImage(image);
+    await unpublishOffer(offer);
+  }
   return c.redirect('/uebersicht');
 });
+
+// Federation: send the current state of an own offer to other servers
+async function publishOwnOffer(offerId: number, userId: number): Promise<void> {
+  const offer = await getOffer(offerId);
+  if (offer && offer.user_id === userId) await publishOffer(offerId, false);
+}

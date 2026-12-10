@@ -6,8 +6,11 @@ import { serve } from '@hono/node-server';
 import { app } from './app.ts';
 import { config } from './config.ts';
 import { migrate } from './migrate.ts';
+import { startDeliveryWorker } from './federation/delivery.ts';
 
 await migrate();
+// Sends queued ActivityPub activities in the background
+startDeliveryWorker();
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`${config.instanceName} läuft auf http://localhost:${info.port}`);

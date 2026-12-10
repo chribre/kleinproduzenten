@@ -438,7 +438,7 @@ function placeMarker(features, detailed) {
   for (const feature of features.slice(0, shown)) {
     const offer = feature.properties;
     const link = element('a', 'place-item');
-    link.href = `/${offer.username}/${offer.id}`;
+    link.href = offerPageUrl(offer);
     // A click shows the details in the side panel instead of changing the page
     link.addEventListener('click', (event) => {
       event.preventDefault();
@@ -612,7 +612,9 @@ function offerCard(feature) {
     // Bottom line: provider name (click shows all their offers) and at most
     // one chip. The name is left out in a single provider's list.
     const line = element('div', 'card-provider');
-    if (state.mode !== 'provider') line.append(providerButton(offer, offer.displayName));
+    // Offers from other instances: provider name and server as plain text
+    if (offer.remote) line.append(element('span', 'provider remote', `${offer.displayName} · ${offer.domain}`));
+    else if (state.mode !== 'provider') line.append(providerButton(offer, offer.displayName));
     if (!seal && badges.length > 0) line.append(badgeChips(badges));
     body.append(line);
   }
@@ -656,11 +658,15 @@ function offerDetails(feature) {
   const details = element('div', 'card-details');
 
   const facts = element('dl');
-  // Provider as a link to the provider page
-  const providerLink = element('a', '', offer.displayName);
-  providerLink.href = `/${offer.username}`;
+  // Provider as a link to the provider page (offers from other instances: name and server)
   const providerValue = element('dd');
-  providerValue.append(providerLink);
+  if (offer.remote) {
+    providerValue.append(`${offer.displayName} · ${offer.domain}`);
+  } else {
+    const providerLink = element('a', '', offer.displayName);
+    providerLink.href = `/${offer.username}`;
+    providerValue.append(providerLink);
+  }
   facts.append(element('dt', '', 'Anbieter'), providerValue);
   addFact(facts, 'Menge', offer.quantity);
   addFact(facts, 'Abholung', offer.pickupInfo);
@@ -670,15 +676,19 @@ function offerDetails(feature) {
   if (offer.description) details.append(element('p', 'description', offer.description));
 
   const actions = element('div', 'card-actions');
-  const page = element('a', 'button small', 'Weitere Details');
-  page.href = `/${offer.username}/${offer.id}`;
+  const page = element('a', 'button small', offer.remote ? `Auf ${offer.domain} ansehen` : 'Weitere Details');
+  page.href = offerPageUrl(offer);
+  if (offer.remote) {
+    page.target = '_blank';
+    page.rel = 'noopener';
+  }
   const show = element('button', 'link', 'Auf der Karte zeigen');
   show.type = 'button';
   show.addEventListener('click', () => {
     map.easeTo({ center: feature.geometry.coordinates, zoom: Math.max(map.getZoom(), DETAIL_ZOOM) });
   });
   actions.append(page, show);
-  if (state.mode !== 'provider') actions.append(providerButton(offer, 'Alle von diesem Anbieter'));
+  if (state.mode !== 'provider' && !offer.remote) actions.append(providerButton(offer, 'Alle von diesem Anbieter'));
   details.append(actions);
   return details;
 }
@@ -686,6 +696,11 @@ function offerDetails(feature) {
 function addFact(list, label, value) {
   if (!value) return;
   list.append(element('dt', '', label), element('dd', '', value));
+}
+
+// Page of an offer: here, or on the other instance for remote offers
+function offerPageUrl(offer) {
+  return offer.remote ? offer.url : `/${offer.username}/${offer.id}`;
 }
 
 // Button that shows all offers of this provider

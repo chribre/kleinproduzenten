@@ -1,0 +1,40 @@
+# Aufbau des Codes
+
+Jede Datei hat eine Aufgabe und beschreibt sie oben in einem Kommentar (auf Englisch). Die Seiten entstehen als HTML auf dem Server; im Browser laufen nur kleine Skripte für Karte und Formulare.
+
+**Technik:** TypeScript (direkt ausgeführt mit `tsx`), [Hono](https://hono.dev) als Webserver, PostgreSQL mit PostGIS, SQL direkt mit [postgres](https://github.com/porsager/postgres), Karte mit [MapLibre](https://maplibre.org), Markdown mit `marked` und `sanitize-html`.
+
+```
+src/
+  server.ts        Start: Migrationen, Zustell-Schleife, Webserver
+  app.ts           Setzt alles zusammen: Sicherheit, Dateien, Routen
+  config.ts        Einstellungen aus .env
+  db.ts            Datenbankverbindung
+  migrate.ts       Führt migrations/*.sql aus
+  uploads.ts       Bilder prüfen und speichern
+  seed.ts          Testdaten
+
+  auth/            Passwörter, Sitzungen, Registrieren/Anmelden
+  users/           Profil, Folgen, reservierte Namen, Anbieter- und Angebotsseite, „Meine Seite“
+  offers/          Kategorien, Ort vergröbern, Formularprüfung, Datenbank, Formatierung, Suche, Routen und Karten-API
+  messages/        Gespräche und Nachrichten
+  badges/          Auszeichnungen
+  news/            Markdown für Neuigkeiten
+  site/            Neuigkeiten, Über, /instanz.css
+  admin/           Instanz-Einstellungen, Meldungen
+  moderation/      Moderationsseite, Warnungen
+  federation/      ActivityPub, siehe foederation.md
+  views/           HTML der Seiten
+
+migrations/        Datenbankschema, eine Datei pro Änderung
+public/            CSS, Browser-Skripte (map.js = Startseite), Symbole, Beispielbilder
+test/              Automatische Tests
+```
+
+**Beispiel: Jemand stellt ein Angebot ein**
+
+1. Das Formular geht an `POST /angebote/neu` (`src/offers/routes.ts`).
+2. `parseOfferForm` (`validation.ts`) prüft die Felder.
+3. `createOffer` (`repository.ts`) speichert es; `coarsen` (`location.ts`) berechnet den ungefähren Ort.
+4. `publishOffer` (`federation/outbox.ts`) legt Aktivitäten für Folgende auf anderen Servern in die Warteschlange.
+5. Die Karte (`public/map.js`) holt `GET /api/angebote` mit dem sichtbaren Ausschnitt.

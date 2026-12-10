@@ -1,0 +1,47 @@
+# Installation und Entwicklung
+
+## Server
+
+Voraussetzungen: ein Server mit [Docker](https://docs.docker.com/engine/install/) (2 GB RAM reichen für 50 bis 100 Nutzende), eine Domain, deren DNS-Eintrag auf den Server zeigt, offene Ports 80 und 443.
+
+```sh
+git clone <repository> kleinproduzenten && cd kleinproduzenten
+./install.sh
+```
+
+Das Skript fragt Domain, Namen und Kartenmitte, schreibt `.env` mit einem zufälligen Datenbank-Passwort und startet App, Datenbank und Caddy. Caddy holt das HTTPS-Zertifikat selbst. Danach sofort das erste Konto anlegen: es wird Admin.
+
+- Aktualisieren: `git pull && docker compose up -d --build` (Migrationen laufen beim Start).
+- Logs: `docker compose logs -f app`
+- Daten liegen in `data/` (Datenbank, Bilder, Zertifikate). Für eine Sicherung diesen Ordner kopieren, am besten bei gestopptem `docker compose stop`.
+
+Alle Einstellungen stehen in [.env.example](../.env.example).
+
+## Auf dem eigenen Rechner
+
+```sh
+./install.sh        # Domain leer lassen = localhost
+```
+
+Danach unter https://localhost (der Browser warnt einmal vor dem Zertifikat).
+
+## Testdaten
+
+```sh
+docker compose exec app npx tsx src/seed.ts   # mit Docker
+npm run seed                                  # ohne Docker
+```
+
+Legt Anbietende, Betriebe, Angebote, Gespräche, Auszeichnungen, eine Meldung und einen Antrag in der Mecklenburgischen Seenplatte an (`MAP_CENTER=53.5,12.95,9`). Alle Testkonten: `<benutzername>@test.invalid`, Passwort `testpasswort123`; Admin `admin@test.invalid`, Moderation `moderation@test.invalid`, ohne Angebote `kundin@test.invalid`. Echte Konten bleiben unberührt.
+
+## Entwickeln ohne Docker
+
+Node.js 22 und PostgreSQL mit PostGIS.
+
+```sh
+npm install
+cp .env.example .env    # DATABASE_URL anpassen
+npm run dev             # Server, startet bei Änderungen neu
+npm test                # Tests; mit TEST_DATABASE_URL auch die Ablauftests
+npm run typecheck
+```

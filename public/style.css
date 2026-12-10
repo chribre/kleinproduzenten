@@ -205,6 +205,7 @@ ul.badges li.more { background: #fff; color: var(--muted); border-color: var(--b
 .button.small { padding: 0.25rem 0.7rem; font-size: 0.9rem; }
 .card-body .price { font-weight: 600; font-size: 0.95rem; }
 .card-body .provider { align-self: flex-start; font-size: 0.85rem; margin-top: 0.15rem; }
+.card-body .provider.remote { color: var(--muted); }
 .meta { color: var(--muted); font-size: 0.85rem; }
 
 img.placeholder { object-fit: contain; }

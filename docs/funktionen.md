@@ -1,0 +1,42 @@
+# Funktionen
+
+## Angebote und Karte
+
+- Angebote mit Titel, Kategorie, Beschreibung, Menge, Preis (VB, fest oder zu verschenken), Foto, Abholort und Abholzeiten.
+- Laufzeit beim Einstellen wählbar, Vorschlag passend zur Kategorie. Auf Wunsch fragt „Meine Seite“ kurz vor Ablauf, ob verlängert werden soll.
+- **Dauerangebote** laufen nicht fest ab, optional mit Saison (z. B. August bis Oktober). Nach etwa zwei Monaten fragt „Meine Seite“ dezent „Gibt es das noch?“; ohne Antwort wird das Angebot nach drei Monaten ausgeblendet, nicht gelöscht.
+- Karte über den ganzen Bildschirm. Herausgezoomt farbige Kreise (zusammengefasst), bei wenigen Orten Titel und Preis unter dem Punkt, nah dran eine kleine Liste mit Bildern.
+- Liste neben der Karte (auf dem Handy als Blatt zum Hochziehen): neue Angebote zuerst, dann bald endende, reihum je Anbieter. Alle Kacheln gleich hoch.
+- **Suche** über alle Angebote, tolerant bei Umlauten; findet Titel, Beschreibung, Anbietende, Kategorien und Auszeichnungen.
+- **Filter:** Kategorien, Filtergruppen von Auszeichnungen (z. B. „Bio“) und „Zu verschenken“.
+- **Datenschutz:** Öffentlich steht nur ein ungefährer Ort (Raster von etwa 400 m). Hofläden können den genauen Ort freigeben.
+
+## Konten
+
+- Anbieterseite unter `/benutzername` mit Bild, Galerie, Beschreibung, Zeiten, Webseite und allen Angeboten; Angebote unter `/benutzername/nummer`.
+- Kontoart **privat** oder **gewerblich**. Manche Kategorien (Wurst und Fleisch) nur für gewerbliche Konten.
+- **Nachrichten:** „Anfragen“ unter einem Angebot oder „Nachricht senden“ auf der Anbieterseite.
+- **Folgen:** Angebote gefolgter Anbietender stehen auf „Meine Seite“.
+- **Auszeichnungen** (z. B. „Bioland“, „Natur im Garten“): Admins legen sie an, optional mit Logo; Anbietende wählen sie selbst aus. Auf der Kachel steht ein Siegel-Logo am rechten Rand oder ein Text-Chip mit „+N“; alle stehen auf der Angebotsseite. Von der Moderation geprüfte bekommen ein ✓.
+
+## Rollen
+
+| Rolle | Darf |
+| --- | --- |
+| Konto | Angebote einstellen, schreiben, folgen, melden (höchstens 5 Meldungen am Tag) |
+| Moderation | Seite `/moderation`: Meldungen bearbeiten, Anträge freigeben, Konten sperren, Auszeichnungen prüfen, Warnungen schicken |
+| Admin | zusätzlich Seite `/admin` (Instanz-Einstellungen). Das erste Konto wird Admin. |
+
+## Instanz-Einstellungen (`/admin`)
+
+- Rollen vergeben.
+- Registrierung: offen, auf Antrag, nur mit Einladungslink oder geschlossen.
+- Hausregeln (auf „Über“, bei der Registrierung zu bestätigen), Ausschlussliste von Begriffen, Impressum.
+- Eigenes CSS, z. B. `:root { --green: #6a1b9a; }` für eine andere Hauptfarbe.
+- Auszeichnungen, Einladungslinks.
+- Neuigkeiten in Markdown (Tabellen, Aufgabenlisten, Bilder vom eigenen Server); Hilfe unter dem Textfeld.
+- Verbundene Instanzen und gesperrte Domains, siehe [Föderation](foederation.md).
+
+## Was die Seite lädt
+
+Alles kommt vom eigenen Server: Skripte, Schriften, Symbole, die Kartenbibliothek MapLibre. Einzige Ausnahme sind die Kartenkacheln von OpenFreeMap (nur Kartendaten, keine Skripte; einstellbar mit `MAP_STYLE_URL`).

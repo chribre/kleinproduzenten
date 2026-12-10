@@ -19,6 +19,7 @@ import { messageRoutes } from './messages/routes.ts';
 import { siteRoutes } from './site/routes.ts';
 import { adminRoutes } from './admin/routes.ts';
 import { moderationRoutes } from './moderation/routes.ts';
+import { federationRoutes } from './federation/routes.ts';
 import { layout, notFound } from './views/layout.ts';
 
 export const app = new Hono();
@@ -42,6 +43,8 @@ app.use('/uploads/*', serveStatic({ root: config.uploadDir, rewriteRequestPath: 
 // Load the signed-in user for every request
 app.use(loadUser);
 
+// Federation first: it answers ActivityPub requests to /username itself
+app.route('/', federationRoutes);
 app.route('/', authRoutes);
 app.route('/', offerRoutes);
 app.route('/', messageRoutes);

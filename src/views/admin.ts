@@ -11,6 +11,8 @@ import {
 } from '../admin/repository.ts';
 import type { Badge } from '../badges/repository.ts';
 import type { Account } from '../admin/repository.ts';
+import type { Connection } from '../federation/connections.ts';
+import { INSTANCE_USERNAME, localHost } from '../federation/urls.ts';
 
 const dateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: config.timeZone });
 
@@ -21,6 +23,9 @@ export function adminPage(data: {
   news: News[];
   badges: Badge[];
   accounts: Account[]; // for granting roles
+  connections: Connection[]; // instances we follow
+  instanceFollowers: { domain: string; count: number }[]; // who follows this instance
+  connectError: string;
 }) {
   const { settings, saved, invites, news, badges, accounts } = data;
   const moderators = accounts.filter((a) => a.is_moderator && !a.is_admin);
@@ -35,7 +40,8 @@ export function adminPage(data: {
     <a href="#einstellungen">Einstellungen</a> ·
     <a href="#einladungen">Einladungen</a> ·
     <a href="#auszeichnungen">Auszeichnungen</a> ·
-    <a href="#neuigkeiten">Neuigkeiten</a>
+    <a href="#neuigkeiten">Neuigkeiten</a> ·
+    <a href="#instanzen">Verbundene Instanzen</a>
   </p>
 
   <section id="einstellungen" class="admin-section">
@@ -154,5 +160,43 @@ export function adminPage(data: {
         </div>
       </div>`,
     )}
+  </section>
+
+  ${federationSection(data)}`;
+}
+
+// Federation: connected instances, who follows us, blocked domains
+function federationSection(data: Parameters<typeof adminPage>[0]) {
+  return html`
+  <section id="instanzen" class="admin-section">
+    <h2>Verbundene Instanzen</h2>
+    <p class="hint">Angebote verbundener Instanzen erscheinen auch auf eurer Karte, mit Link zur anderen Instanz.
+      Die andere Instanz entscheidet selbst, ob sie auch eure Angebote zeigt. Mastodon-Nutzende können
+      einzelnen Anbietenden (<code>@benutzername@${localHost}</code>) oder der ganzen Instanz
+      (<code>@${INSTANCE_USERNAME}@${localHost}</code>) folgen.</p>
+    ${data.connectError ? html`<p class="errors">${data.connectError}</p>` : ''}
+    ${data.connections.length === 0
+      ? html`<p class="meta">Noch keine Instanz verbunden.</p>`
+      : html`<ul class="invite-list">${data.connections.map(
+          (i) => html`<li><strong>${i.domain}</strong>
+            <span class="meta">${i.accepted ? `verbunden · ${i.offers} Angebote` : 'angefragt, wartet auf Antwort'}</span>
+            <form method="post" action="/admin/instanzen/${i.actor_id}/trennen" class="inline">
+              <button type="submit" class="link danger">Trennen</button>
+            </form></li>`,
+        )}</ul>`}
+    <form method="post" action="/admin/instanzen" class="inline-form">
+      <input name="domain" required placeholder="z. B. ernte.dorf-b.de" aria-label="Domain der Instanz">
+      <button type="submit">Verbinden</button>
+    </form>
+    <p class="meta">Diese Instanz folgen: ${data.instanceFollowers.length === 0
+      ? 'noch niemand'
+      : data.instanceFollowers.map((f) => `${f.domain} (${f.count})`).join(', ')}</p>
+    <form method="post" action="/admin/gesperrte-domains" class="offer-form">
+      <label>Gesperrte Domains (eine pro Zeile)
+        <textarea name="blocked_domains" rows="4" maxlength="5000" placeholder="z. B. spam.example">${data.settings.blocked_domains}</textarea>
+        <span class="hint">Mit diesen Servern (und ihren Unterdomains) tauscht diese Instanz nichts aus.</span>
+      </label>
+      <button type="submit">Speichern</button>
+    </form>
   </section>`;
 }
