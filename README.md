@@ -23,4 +23,4 @@ Das erste Konto, das sich registriert, wird Admin. Details: [docs/installation.m
 
 ## Lizenz
 
-AGPL-3.0-or-later. Kategorie-Symbole: [OpenMoji](https://openmoji.org/), CC BY-SA 4.0.
+AGPL-3.0-or-later. Symbole: [OpenMoji](https://openmoji.org/), CC BY-SA 4.0 (Nachweise in `public/kategorien/` und `public/symbole/`).

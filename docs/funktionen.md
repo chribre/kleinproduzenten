@@ -44,4 +44,4 @@
 
 ## Was die Seite lädt
 
-Alles kommt vom eigenen Server: Skripte, Schriften, Symbole, die Kartenbibliothek MapLibre. Einzige Ausnahme sind die Kartenkacheln von OpenFreeMap (nur Kartendaten, keine Skripte; einstellbar mit `MAP_STYLE_URL`).
+Alles kommt vom eigenen Server: Skripte, Schriften, Symbole (grundsätzlich von OpenMoji, CC BY-SA 4.0, für ein einheitliches Bild), die Kartenbibliothek MapLibre. Einzige Ausnahme sind die Kartenkacheln von OpenFreeMap (nur Kartendaten, keine Skripte; einstellbar mit `MAP_STYLE_URL`).
