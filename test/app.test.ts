@@ -928,7 +928,7 @@ test('product list: title recognises the product, offer shows the season bar', {
   assert.deepEqual(map.features[0].properties.season.months, [6, 7, 8, 9, 10, 11]);
 
   // The form offers the suggestions
-  assert.match(await (await app!.request('/angebote/neu', { headers: { cookie: seller } })).text(), /<option value="Karotte">Möhre<\/option>/);
+  assert.match(await (await app!.request('/angebote/neu', { headers: { cookie: seller } })).text(), /<option value="Karotte"><\/option>/);
 });
 
 test('admins maintain the product list', { skip }, async () => {

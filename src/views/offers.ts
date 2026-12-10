@@ -150,6 +150,12 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
 // Values that prefill the form (empty, when editing, or after an error)
 export type OfferFormValues = Record<string, string>;
 
+// All product names and other names, each only once, sorted
+function suggestionWords(products: Product[]): string[] {
+  const words = products.flatMap((p) => [p.name, ...p.synonyms.split(',').map((s) => s.trim())]).filter(Boolean);
+  return [...new Set(words)].sort((a, b) => a.localeCompare(b, 'de'));
+}
+
 export function offerForm(options: {
   action: string;
   values: OfferFormValues;
@@ -174,10 +180,11 @@ export function offerForm(options: {
       <input name="title" id="title" required minlength="3" maxlength="120" value="${v('title')}" placeholder="z. B. Zucchini aus dem Garten"
         list="produkte" autocomplete="off">
     </label>
-    <!-- Suggestions while typing: product names and other names (synonyms) -->
+    <!-- Suggestions while typing: product names and other names (synonyms), each once.
+         No label text: Firefox would show the label instead of the value, so
+         "Austernseitling" would appear as a second "Austernpilz". -->
     <datalist id="produkte">
-      ${products.map((p) => html`<option value="${p.name}"></option>${p.synonyms.split(',').map((s) => s.trim()).filter(Boolean)
-        .map((s) => html`<option value="${s}">${p.name}</option>`)}`)}
+      ${suggestionWords(products).map((word) => html`<option value="${word}"></option>`)}
     </datalist>
     <!-- Recognised product: product-pick.js fills product_id and shows its season.
          "0" = none (removed), empty = the server guesses from the title. -->
