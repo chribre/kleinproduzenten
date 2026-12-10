@@ -556,9 +556,8 @@ ul.badges li.verified { border-color: var(--green); }
 .profile-sticky {
   position: fixed; left: 0; right: 0; z-index: 15;
   background: #fff; border-bottom: 1px solid var(--border); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-  transform: translateY(-120%); opacity: 0; transition: transform 0.15s, opacity 0.15s; pointer-events: none;
+  opacity: 0; pointer-events: none; /* sticky-name.js sets the opacity while scrolling */
 }
-.profile-sticky.visible { transform: none; opacity: 1; }
 .profile-sticky > div { max-width: 1100px; margin: 0 auto; padding: 0.4rem 1rem; display: flex; gap: 0.6rem; align-items: center; }
 .profile-sticky .avatar { width: 36px; height: 36px; font-size: 1.1rem; }
 
