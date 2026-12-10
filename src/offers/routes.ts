@@ -14,7 +14,7 @@ import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { getOwnProfile } from '../users/profile.ts';
 import { findBlockedTerm, getSettings } from '../admin/repository.ts';
 import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, formatRemainingUntil, formatAge, imageUrl, offerUrl } from './format.ts';
-import { isMember, latestPost, listMyGroups, type GroupPost } from '../groups/repository.ts';
+import { isMember, latestPosts, listMyGroups, type GroupNews } from '../groups/repository.ts';
 import {
   confirmPermanentOffer,
   createOffer,
@@ -31,7 +31,10 @@ import {
   updateOffer,
   type Offer,
   setOfferGroup,
+  setOfferProduct,
 } from './repository.ts';
+import { getProduct, listProducts, matchProduct } from '../products/repository.ts';
+import { seasonText } from '../products/season.ts';
 import { publishOffer, unpublishOffer } from '../federation/outbox.ts';
 import { findRemoteOffersOnMap, type RemoteOffer } from '../federation/remote-offers.ts';
 
@@ -55,6 +58,7 @@ async function formPage(
       isEdit,
       currentImage: options.currentImage,
       groups: (await listMyGroups(user.id)).filter((g) => g.accepted),
+      products: await listProducts(),
     }),
   });
 }
@@ -87,14 +91,14 @@ offerRoutes.get('/api/angebote', async (c) => {
 
   // Providers whose name matches the search (only when searching)
   let providers: { username: string; display_name: string }[] = [];
-  // Group view: only for members; the newest request of the groups comes along
+  // Group view: only for members; the newest request of each group comes along
   const groupIds = (c.req.query('nur_gruppe') ?? '').split(',').map(Number).filter((id) => id > 0).slice(0, 20);
-  let post: GroupPost | undefined;
+  let posts: GroupNews[] = [];
   if (groupIds.length > 0) {
     for (const id of groupIds) {
       if (viewerId === null || !(await isMember(id, viewerId))) return c.json({ error: 'keine Gruppe' }, 403);
     }
-    post = await latestPost(groupIds);
+    posts = await latestPosts(groupIds);
   }
   const inGroups = groupIds.length > 0 ? groupIds : undefined;
 
@@ -133,7 +137,14 @@ offerRoutes.get('/api/angebote', async (c) => {
     type: 'FeatureCollection',
     categories: presentCategories,
     providers: providers.map((p) => ({ username: p.username, displayName: p.display_name })),
-    post: post ? { groupId: post.group_id, displayName: post.display_name, body: post.body, age: formatAge(post.created_at) } : null,
+    // One green box per group in the list (at most two), with its newest request
+    posts: posts.map((p) => ({
+      groupId: p.group_id,
+      groupName: p.group_name,
+      displayName: p.display_name,
+      body: p.body,
+      age: p.created_at ? formatAge(p.created_at) : null,
+    })),
     features: [...offers.map((offer) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [offer.lon, offer.lat] },
@@ -153,6 +164,10 @@ offerRoutes.get('/api/angebote', async (c) => {
         description: offer.description.length > 280 ? offer.description.slice(0, 277) + '…' : offer.description,
         exact: offer.location_is_exact_public,
         groupName: offer.group_name,
+        // Season bar in the side panel (only products with a season)
+        season: offer.product_name && offer.season_months && offer.season_months.length > 0
+          ? { label: `Saison ${offer.product_name}: ${seasonText(offer.season_months)}`, months: offer.season_months }
+          : null,
         username: offer.username,
         displayName: offer.display_name,
         // Badges of the provider (verified if moderation confirmed them)
@@ -237,7 +252,15 @@ async function readOfferForm(
   const groupId = Number(text['sichtbarkeit']) || null;
   if (groupId !== null && !(await isMember(groupId, user.id))) errors.push('Diese Gruppe gibt es nicht (mehr).');
 
-  return { text, result, errors, newImage, removeImage: text['remove_image'] === 'on', groupId };
+  // Product (for the season bar): chosen in the form (product-pick.js),
+  // "0" = removed by the person, empty = guess from the title (without JavaScript)
+  const chosen = text['product_id'] ?? '';
+  const product = chosen === '0' ? undefined
+    : chosen !== '' ? await getProduct(Number(chosen) || 0)
+    : await matchProduct(text['title'] ?? '');
+  const productId = product?.id ?? null;
+
+  return { text, result, errors, newImage, removeImage: text['remove_image'] === 'on', groupId, productId };
 }
 
 // Form: new offer
@@ -258,7 +281,7 @@ offerRoutes.get('/angebote/neu', requireUser, async (c) => {
 
 offerRoutes.post('/angebote/neu', requireUser, async (c) => {
   const user = c.get('user')!;
-  const { text, result, errors, newImage, groupId } = await readOfferForm(c, user);
+  const { text, result, errors, newImage, groupId, productId } = await readOfferForm(c, user);
 
   if (!result.ok || errors.length > 0) {
     // Show the form again with the entered values and the errors
@@ -267,6 +290,7 @@ offerRoutes.post('/angebote/neu', requireUser, async (c) => {
 
   const id = await createOffer(user.id, result.value);
   await setOfferGroup(id, user.id, groupId);
+  await setOfferProduct(id, user.id, productId);
   if (newImage) await setOfferImage(id, user.id, newImage);
   await publishOffer(id, true);
   return c.redirect(offerUrl({ username: user.username, id }));
@@ -301,6 +325,7 @@ offerRoutes.get('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
     season_start: offer.season_start ? String(offer.season_start) : '',
     season_end: offer.season_end ? String(offer.season_end) : '',
     sichtbarkeit: offer.group_id ? String(offer.group_id) : '',
+    product_id: offer.product_id ? String(offer.product_id) : '0',
   };
 
   return c.html(await formPage(user, {
@@ -319,7 +344,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }
 
-  const { text, result, errors, newImage, removeImage, groupId } = await readOfferForm(c, user);
+  const { text, result, errors, newImage, removeImage, groupId, productId } = await readOfferForm(c, user);
 
   if (!result.ok || errors.length > 0) {
     const action = `/angebote/${offer.id}/bearbeiten`;
@@ -329,6 +354,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
   // updateOffer only changes offers of this account (see WHERE in repository.ts)
   await updateOffer(offer.id, user.id, result.value);
   await setOfferGroup(offer.id, user.id, groupId);
+  await setOfferProduct(offer.id, user.id, productId);
 
   // Photo: a new one replaces the old; "Foto entfernen" deletes it
   if (newImage || removeImage) {

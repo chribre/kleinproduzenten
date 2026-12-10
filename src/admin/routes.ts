@@ -33,6 +33,9 @@ import { newsForm } from '../views/news.ts';
 import { uploadedImages } from '../news/markdown.ts';
 import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { adminPage } from '../views/admin.ts';
+import { productEditPage, productListPage } from '../views/products.ts';
+import { createProduct, deleteProduct, getProduct, listProducts, parseProductForm, updateProduct } from '../products/repository.ts';
+import { findCategory } from '../offers/categories.ts';
 import { findAccountId, setModerator } from '../moderation/repository.ts';
 import { connectInstance, disconnectInstance, listConnections, listInstanceFollowers } from '../federation/connections.ts';
 import { publishNews, unpublishNews } from '../federation/outbox.ts';
@@ -242,6 +245,48 @@ adminRoutes.post('/admin/auszeichnungen/:id{[0-9]+}/loeschen', async (c) => {
 });
 
 // Image upload. public/news-editor.js then inserts the URL into the text.
+// Product list (suggestions and season bar in the offer form)
+const emptyProduct = { name: '', synonyms: '', category: '', months: [] };
+const isCategory = (key: string) => findCategory(key) !== undefined;
+
+adminRoutes.get('/admin/produkte', async (c) => {
+  const body = productListPage(await listProducts(), { values: emptyProduct, errors: [] });
+  return c.html(layout({ title: 'Produkte', user: c.get('user'), body }));
+});
+
+adminRoutes.post('/admin/produkte', async (c) => {
+  const { errors, value } = parseProductForm(await c.req.parseBody({ all: true }) as Record<string, string | string[]>, isCategory);
+  const duplicate = errors.length === 0 ? await createProduct(value) : null;
+  if (errors.length > 0 || duplicate) {
+    const body = productListPage(await listProducts(), { values: value, errors: duplicate ? [duplicate] : errors });
+    return c.html(layout({ title: 'Produkte', user: c.get('user'), body }), 400);
+  }
+  return c.redirect('/admin/produkte');
+});
+
+adminRoutes.get('/admin/produkte/:id{[0-9]+}', async (c) => {
+  const product = await getProduct(Number(c.req.param('id')));
+  if (!product) return c.html(layout({ title: 'Nicht gefunden', user: c.get('user'), body: notFound() }), 404);
+  return c.html(layout({ title: product.name, user: c.get('user'), body: productEditPage(product, product, []) }));
+});
+
+adminRoutes.post('/admin/produkte/:id{[0-9]+}', async (c) => {
+  const product = await getProduct(Number(c.req.param('id')));
+  if (!product) return c.html(layout({ title: 'Nicht gefunden', user: c.get('user'), body: notFound() }), 404);
+  const { errors, value } = parseProductForm(await c.req.parseBody({ all: true }) as Record<string, string | string[]>, isCategory);
+  const duplicate = errors.length === 0 ? await updateProduct(product.id, value) : null;
+  if (errors.length > 0 || duplicate) {
+    const body = productEditPage(product, value, duplicate ? [duplicate] : errors);
+    return c.html(layout({ title: product.name, user: c.get('user'), body }), 400);
+  }
+  return c.redirect('/admin/produkte');
+});
+
+adminRoutes.post('/admin/produkte/:id{[0-9]+}/loeschen', async (c) => {
+  await deleteProduct(Number(c.req.param('id')));
+  return c.redirect('/admin/produkte');
+});
+
 adminRoutes.post('/admin/bilder', async (c) => {
   const file = filesFrom((await c.req.parseBody())['image'])[0];
   if (!file) return c.json({ error: 'Kein Bild ausgewählt.' }, 400);

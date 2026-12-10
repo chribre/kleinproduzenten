@@ -3,6 +3,8 @@
 ## Angebote und Karte
 
 - Angebote mit Titel, Kategorie, Beschreibung, Menge, Preis (VB, fest oder zu verschenken), Foto, Abholort und Abholzeiten.
+- **Produkte:** Beim Tippen des Titels schlägt das Formular Produkte aus der Produktliste vor („Möh“ → „Möhre“, auch über andere Namen wie „Karotte“). Der Titel bleibt frei. Erkennt das Formular ein Produkt am Anfang des Titels („Möhren vom Feld“), wählt es die Kategorie vor und zeigt die Saison; bei Dauerangeboten mit einer zusammenhängenden Saison füllt es auch „Saison von/bis“ aus. Außerhalb der Saison erscheint nur ein freundlicher Hinweis (Lager, Glas, Gewächshaus?), nie eine Sperre. Das erkannte Produkt lässt sich mit „entfernen“ abwählen.
+- **Saisonbalken:** Angebote mit Produkt zeigen auf der Angebotsseite und aufgeklappt in der Liste einen Balken über das Jahr (Saisonmonate grün, auch geteilte Saisons wie Spinat im Frühjahr und Herbst) mit einer Markierung für heute. Ganzjährige Produkte haben keinen Balken.
 - Laufzeit beim Einstellen wählbar, Vorschlag passend zur Kategorie. Auf Wunsch fragt „Meine Seite“ kurz vor Ablauf, ob verlängert werden soll.
 - **Dauerangebote** laufen nicht fest ab, optional mit Saison (z. B. August bis Oktober). Nach etwa zwei Monaten fragt „Meine Seite“ dezent „Gibt es das noch?“; ohne Antwort wird das Angebot nach drei Monaten ausgeblendet, nicht gelöscht.
 - Karte über den ganzen Bildschirm. Herausgezoomt farbige Kreise (zusammengefasst), bei wenigen Orten Titel und Preis unter dem Punkt, nah dran eine kleine Liste mit Bildern.
@@ -36,6 +38,7 @@
 - Hausregeln (auf „Über“, bei der Registrierung zu bestätigen), Ausschlussliste von Begriffen, Impressum.
 - Eigenes CSS, z. B. `:root { --green: #6a1b9a; }` für eine andere Hauptfarbe.
 - Auszeichnungen, Einladungslinks.
+- Produktliste (`/admin/produkte`): Name, andere Namen, Kategorie und Saisonmonate. Etwa 160 Produkte sind vorinstalliert (Gemüse, Obst, Kräuter, Nüsse, Pilze, Verarbeitetes, Pflanzen) und lassen sich ändern, ergänzen oder löschen.
 - Neuigkeiten in Markdown (Tabellen, Aufgabenlisten, Bilder vom eigenen Server); Hilfe unter dem Textfeld.
 - Verbundene Instanzen, gesperrte oder erlaubte Domains, siehe [Föderation](foederation.md).
 

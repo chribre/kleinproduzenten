@@ -9,6 +9,7 @@ Geplant oder bewusst verschoben. Größere Ideen stehen in [docs/ideen.md](docs/
 - **Tippfehler-tolerante Suche** mit `pg_trgm`.
 - **Ortsdaten aufräumen:** genaue Orte abgelaufener Angebote nach 30 Tagen löschen.
 - **Gruppen über Instanzgrenzen** (Mitglieder anderer Server; braucht private Zustellung per ActivityPub).
+- **Saisonkalender:** Seite mit allen Produkten als Saisonbalken untereinander, Markierung für heute (aus der Produktliste).
 - **Warenwirtschaft:** API mit Zugangsschlüssel für gewerbliche Konten.
 - **Vollständiger Lizenztext** in `LICENSE`.
 

@@ -14,7 +14,8 @@
 import { sql } from './db.ts';
 import { migrate } from './migrate.ts';
 import { hashPassword } from './auth/passwords.ts';
-import { createOffer } from './offers/repository.ts';
+import { createOffer, setOfferProduct } from './offers/repository.ts';
+import { matchProduct } from './products/repository.ts';
 import { addGalleryImage, updateProfile } from './users/profile.ts';
 import { reply, startOrContinue, startOrContinueGeneral } from './messages/repository.ts';
 import type { OfferInput } from './offers/validation.ts';
@@ -593,6 +594,13 @@ await sql`
   WHERE random() < 0.75
     AND user_id IN (SELECT id FROM users WHERE email LIKE '%@test.invalid')
 `;
+
+// Recognise products in the titles (as the offer form does), for the season bars
+const allOffers = await sql<{ id: number; user_id: number; title: string }[]>`SELECT id, user_id, title FROM offers`;
+for (const offer of allOffers) {
+  const product = await matchProduct(offer.title);
+  if (product) await setOfferProduct(offer.id, offer.user_id, product.id);
+}
 
 console.log(`\nDone: ${providers.length + professionals.length} test accounts, ${offerCount} offers, 1 account without offers (kundin@test.invalid), 4 sample conversations, 2 groups.`);
 console.log(`Log in e.g. as ${providers[0]!.username}@test.invalid with the password "${PASSWORD}".`);

@@ -46,6 +46,9 @@ export type Offer = {
   image_path: string | null;
   group_id: number | null; // only for this group (never federated); null = for everyone
   group_name: string | null;
+  product_id: number | null; // product from the product list (see src/products/), for the season bar
+  product_name: string | null;
+  season_months: number[] | null; // months the product is in season; empty = all year
   created_at: Date;
 };
 
@@ -71,6 +74,9 @@ export const offerColumns = sql`
   offers.image_path,
   offers.group_id,
   (SELECT name FROM groups WHERE groups.id = offers.group_id) AS group_name,
+  offers.product_id,
+  (SELECT name FROM products WHERE products.id = offers.product_id) AS product_name,
+  (SELECT months FROM products WHERE products.id = offers.product_id) AS season_months,
   offers.created_at
 `;
 
@@ -295,6 +301,11 @@ export async function findOffersOfUser(userId: number): Promise<Offer[]> {
 // Who sees the offer: everyone (null) or only one group
 export async function setOfferGroup(offerId: number, userId: number, groupId: number | null): Promise<void> {
   await sql`UPDATE offers SET group_id = ${groupId} WHERE id = ${offerId} AND user_id = ${userId}`;
+}
+
+// Which product the offer is (null = none)
+export async function setOfferProduct(offerId: number, userId: number, productId: number | null): Promise<void> {
+  await sql`UPDATE offers SET product_id = ${productId} WHERE id = ${offerId} AND user_id = ${userId}`;
 }
 
 // Extend from now (or from the old end, if that is still in the future).

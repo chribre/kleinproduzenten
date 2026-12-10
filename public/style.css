@@ -177,6 +177,7 @@ form .chip, .chip {
 /* Group requests above the offers in the group tab */
 .group-posts-box { flex-shrink: 0; background: var(--green-light); border-radius: 8px; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
 .group-post { margin: 0 0 0.35rem; }
+.group-posts-box .group-name { display: block; font-size: 0.8rem; color: var(--green); margin-bottom: 0.2rem; }
 ul.group-posts { list-style: none; padding: 0; }
 ul.group-posts li { border-bottom: 1px solid var(--border); padding: 0.5rem 0; }
 ul.group-posts li p { margin: 0 0 0.2rem; }
@@ -493,3 +494,23 @@ ul.badges li.verified { border-color: var(--green); }
 .member-card .avatar.initial { font-size: 1.5rem; }
 .member-card p { margin: 0.15rem 0; }
 .member-card.pending { opacity: 0.7; }
+
+/* Season bar (src/views/season.ts, map.js seasonBar): 12 months, a marker for today */
+.season-bar { margin: 0.75rem 0; max-width: 28rem; }
+.season-title { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.2rem; }
+.season-track { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; padding-top: 7px; }
+.season-track span {
+  font-size: 0.7rem; text-align: center; line-height: 1.4rem;
+  background: #eee; color: var(--muted); border-radius: 3px;
+}
+.season-track span.in { background: #9ccc65; color: #1b3a0a; }
+/* Today: small triangle above, dotted line through the bar */
+.season-today {
+  position: absolute; top: 0; bottom: -3px; width: 0;
+  border-left: 2px dotted #333; transform: translateX(-1px); pointer-events: none;
+}
+.season-today::before {
+  content: ''; position: absolute; top: -1px; left: -6px;
+  border: 5px solid transparent; border-top: 6px solid #333; border-bottom: 0;
+}
+.month-choice { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.25rem 1rem; }

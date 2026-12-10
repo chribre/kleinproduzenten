@@ -46,7 +46,7 @@ const state = {
   providers: [], // providers whose name matches the search
   lastSearch: '', // last search term (a new term fits the map to the results)
   groupIds: [], // chosen groups (tab "Gruppe"), empty = tab "Alle"
-  post: null, // newest request of the chosen groups
+  posts: [], // newest request of each chosen group (at most two boxes)
 };
 
 // In the group tab? (Only in area mode; the provider view ignores it.)
@@ -346,7 +346,7 @@ async function loadOffers(options = {}) {
   state.features = data.features;
   presentCategories = data.categories ?? [];
   state.providers = data.providers ?? [];
-  state.post = data.post ?? null;
+  state.posts = data.posts ?? [];
   updateCategoryIcons();
 
   // When opened via a link we only know the username; the first offer provides the display name.
@@ -530,7 +530,7 @@ function renderList() {
   }
 
   listElement.replaceChildren();
-  if (inGroup()) listElement.append(groupPosts());
+  if (inGroup()) listElement.append(...groupPosts());
 
   // When searching: matching providers above the offers
   if (searchTerm() && state.providers.length > 0) {
@@ -563,20 +563,23 @@ function renderList() {
   if (selected.length > 0) listElement.scrollTop = 0;
 }
 
-// The newest request of the groups ("Suche Erdbeeren") above the offers,
-// with a link to the group page (all requests, writing one)
+// One green box per selected group (at most two, the server picks them):
+// its newest request ("Suche Erdbeeren") and a link to the group page.
+// With several groups each box names its group.
 function groupPosts() {
-  const box = element('div', 'group-posts-box');
-  const post = state.post;
-  if (post) {
-    const item = element('p', 'group-post', post.body);
-    item.append(element('span', 'meta', ` – ${post.displayName}, ${post.age}`));
-    box.append(item);
-  }
-  const link = element('a', 'small', post ? 'Alle Gesuche, selbst schreiben →' : 'Gesuch schreiben →');
-  link.href = `/gruppen/${post ? post.groupId : state.groupIds[0]}#gesuche`;
-  box.append(link);
-  return box;
+  return state.posts.map((post) => {
+    const box = element('div', 'group-posts-box');
+    if (state.groupIds.length > 1) box.append(element('strong', 'group-name', post.groupName));
+    if (post.body) {
+      const item = element('p', 'group-post', post.body);
+      item.append(element('span', 'meta', ` – ${post.displayName}, ${post.age}`));
+      box.append(item);
+    }
+    const link = element('a', 'small', post.body ? 'Alle Gesuche, selbst schreiben →' : 'Gesuch schreiben →');
+    link.href = `/gruppen/${post.groupId}#gesuche`;
+    box.append(link);
+    return box;
+  });
 }
 
 // Select an offer (or collapse it again if it is already selected)
@@ -745,6 +748,7 @@ function offerDetails(feature) {
   details.append(facts);
 
   if (offer.description) details.append(element('p', 'description', offer.description));
+  if (offer.season) details.append(seasonBar(offer.season));
 
   const actions = element('div', 'card-actions');
   const page = element('a', 'button small', offer.remote ? `Auf ${offer.domain} ansehen` : 'Weitere Details');
@@ -770,6 +774,27 @@ function offerDetails(feature) {
   if (state.mode !== 'provider' && !offer.remote) actions.append(providerButton(offer, 'Alle von diesem Anbieter'));
   details.append(actions);
   return details;
+}
+
+// Season bar: 12 months, in-season ones coloured, a marker for today.
+// Same as src/views/season.ts on the offer page.
+function seasonBar(season) {
+  const bar = element('div', 'season-bar');
+  bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', season.label);
+  bar.append(element('div', 'season-title', season.label));
+  const track = element('div', 'season-track');
+  'JFMAMJJASOND'.split('').forEach((letter, i) => {
+    track.append(element('span', season.months.includes(i + 1) ? 'in' : '', letter));
+  });
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const today = element('i', 'season-today');
+  today.title = 'heute';
+  today.style.left = `${((now.getMonth() + (now.getDate() - 1) / daysInMonth) / 12) * 100}%`;
+  track.append(today);
+  bar.append(track);
+  return bar;
 }
 
 function addFact(list, label, value) {

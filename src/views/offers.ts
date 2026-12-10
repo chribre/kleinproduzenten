@@ -2,6 +2,8 @@
 
 import { badgeList } from './badges.ts';
 import { asset } from './asset.ts';
+import { seasonBar } from './season.ts';
+import type { Product } from '../products/repository.ts';
 import { html } from 'hono/html';
 import { config } from '../config.ts';
 import { categories, categoryIconUrl } from '../offers/categories.ts';
@@ -119,6 +121,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
     ${offer.hidden ? html`<p class="notice">Dieses Angebot wurde von den Admins ausgeblendet und ist für andere nicht sichtbar.</p>` : ''}
 
     ${offer.description ? html`<div class="description">${offer.description}</div>` : ''}
+    ${seasonBar(offer.product_name, offer.season_months)}
 
     <dl>
       <dt>Abholort</dt>
@@ -155,8 +158,9 @@ export function offerForm(options: {
   currentImage?: string | null; // when editing: the photo already uploaded
   commercial: boolean; // commercial account? Otherwise some categories are disabled
   groups: { id: number; name: string }[]; // own groups: the offer can be for one of them only
+  products: Product[]; // product list: suggestions for the title (product-pick.js)
 }) {
-  const { action, values, errors, isEdit, currentImage, commercial, groups } = options;
+  const { action, values, errors, isEdit, currentImage, commercial, groups, products } = options;
   const v = (name: string) => values[name] ?? '';
   const checked = (name: string) => (values[name] === 'on' ? 'checked' : '');
   const selected = (name: string, value: string) => (values[name] === value ? 'selected' : '');
@@ -167,8 +171,26 @@ export function offerForm(options: {
   ${errorList(errors)}
   <form method="post" action="${action}" class="offer-form" enctype="multipart/form-data">
     <label>Was bietest du an?
-      <input name="title" required minlength="3" maxlength="120" value="${v('title')}" placeholder="z. B. Zucchini aus dem Garten">
+      <input name="title" id="title" required minlength="3" maxlength="120" value="${v('title')}" placeholder="z. B. Zucchini aus dem Garten"
+        list="produkte" autocomplete="off">
     </label>
+    <!-- Suggestions while typing: product names and other names (synonyms) -->
+    <datalist id="produkte">
+      ${products.map((p) => html`<option value="${p.name}"></option>${p.synonyms.split(',').map((s) => s.trim()).filter(Boolean)
+        .map((s) => html`<option value="${s}">${p.name}</option>`)}`)}
+    </datalist>
+    <!-- Recognised product: product-pick.js fills product_id and shows its season.
+         "0" = none (removed), empty = the server guesses from the title. -->
+    <input type="hidden" name="product_id" id="product_id" value="${v('product_id')}"
+      data-products="${JSON.stringify(products.map((p) => ({ id: p.id, name: p.name, synonyms: p.synonyms, category: p.category, months: p.months })))}">
+    <p class="hint" id="product-info" hidden>
+      <span id="product-text"></span>
+      <button type="button" class="link" id="product-remove">entfernen</button>
+    </p>
+    <p class="notice" id="season-hint" hidden>
+      <span id="season-hint-text"></span> Aus dem Lager, dem Glas oder dem Gewächshaus? Dann schreib das gern dazu.
+      Mehr dazu in den <a href="/ueber">Hausregeln</a>.
+    </p>
 
     <label>Kategorie
       <select name="category" id="category" required>
@@ -287,5 +309,6 @@ export function offerForm(options: {
 
     <button type="submit" class="button">${isEdit ? 'Speichern' : 'Veröffentlichen'}</button>
   </form>
-  <script src="${asset('pick-location.js')}"></script>`;
+  <script src="${asset('pick-location.js')}"></script>
+  <script src="${asset('product-pick.js')}"></script>`;
 }

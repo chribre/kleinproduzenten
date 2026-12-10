@@ -136,16 +136,24 @@ export async function listPosts(groupId: number): Promise<GroupPost[]> {
   `;
 }
 
-// The newest request of these groups (shown above the offers in the group tab)
-export async function latestPost(groupIds: number[]): Promise<GroupPost | undefined> {
-  const [post] = await sql<GroupPost[]>`
-    SELECT group_posts.id, group_posts.group_id, group_posts.user_id, users.username, users.display_name, group_posts.body, group_posts.created_at
-    FROM group_posts JOIN users ON users.id = group_posts.user_id
-    WHERE group_posts.group_id IN ${sql(groupIds)} AND group_posts.ends_at > now()
-    ORDER BY group_posts.created_at DESC
-    LIMIT 1
+// Up to two of the selected groups, each with its newest request (if any).
+// Groups with the newest requests come first. The map shows one green box per group.
+export type GroupNews = { group_id: number; group_name: string; display_name: string | null; body: string | null; created_at: Date | null };
+export async function latestPosts(groupIds: number[]): Promise<GroupNews[]> {
+  return sql<GroupNews[]>`
+    SELECT groups.id AS group_id, groups.name AS group_name, post.display_name, post.body, post.created_at
+    FROM groups
+    LEFT JOIN LATERAL (
+      SELECT users.display_name, group_posts.body, group_posts.created_at
+      FROM group_posts JOIN users ON users.id = group_posts.user_id
+      WHERE group_posts.group_id = groups.id AND group_posts.ends_at > now()
+      ORDER BY group_posts.created_at DESC
+      LIMIT 1
+    ) AS post ON true
+    WHERE groups.id IN ${sql(groupIds)}
+    ORDER BY post.created_at DESC NULLS LAST, groups.name
+    LIMIT 2
   `;
-  return post;
 }
 
 export const MAX_POST_LENGTH = 160;

@@ -882,7 +882,7 @@ test('groups: invite and accept, group-only offers stay inside, requests, leavin
   // Requests: the newest one shows in the group tab; one per member and day
   await post(`${groupUrl}/gesuche`, { body: 'Suche Erdbeeren, wer hat?' }, friend);
   const groupView = await (await app!.request(`/api/angebote?bbox=12,53,14,54&nur_gruppe=${groupId}`, { headers: { cookie: founder } })).json();
-  assert.equal(groupView.post.body, 'Suche Erdbeeren, wer hat?');
+  assert.equal(groupView.posts[0].body, 'Suche Erdbeeren, wer hat?');
   const second = await post(`${groupUrl}/gesuche`, { body: 'Und Himbeeren?' }, friend);
   assert.equal(second.status, 400);
   assert.match(await second.text(), /ein Gesuch pro Tag/);
@@ -895,4 +895,68 @@ test('groups: invite and accept, group-only offers stay inside, requests, leavin
   await post(`${groupUrl}/loeschen`, {}, founder);
   assert.equal((await sql!`SELECT 1 FROM offers WHERE title = 'Gruppentomaten'`).length, 0);
   assert.equal((await sql!`SELECT 1 FROM offers WHERE title = 'Gruppenaepfel'`).length, 1);
+});
+
+test('product list: title recognises the product, offer shows the season bar', { skip }, async () => {
+  const seller = await register('saisonhof');
+  const offer = {
+    category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', place_name: 'Teststadt', duration_days: '7',
+  };
+  // Without JavaScript (empty product_id) the server recognises the product,
+  // also by another name and with a plural ending
+  await post('/angebote/neu', { ...offer, title: 'Karotten vom Feld', product_id: '' }, seller);
+  await post('/angebote/neu', { ...offer, title: 'Apfelsaft', category: 'saft', product_id: '' }, seller);
+  await post('/angebote/neu', { ...offer, title: 'Möhren ohne Balken', product_id: '0' }, seller);
+  const rows = await sql!`
+    SELECT offers.title, products.name FROM offers LEFT JOIN products ON products.id = offers.product_id
+    WHERE offers.user_id = (SELECT id FROM users WHERE username = 'saisonhof') ORDER BY offers.id`;
+  assert.deepEqual(rows.map((r) => [r['title'], r['name']]), [
+    ['Karotten vom Feld', 'Möhre'],
+    ['Apfelsaft', 'Apfelsaft'], // its own product, not "Apfel"
+    ['Möhren ohne Balken', null], // removed in the form
+  ]);
+
+  // Offer page and side panel show the season bar
+  const [carrots] = await sql!`SELECT id FROM offers WHERE title = 'Karotten vom Feld'`;
+  const page = await (await app!.request(`/saisonhof/${carrots!['id']}`)).text();
+  assert.match(page, /class="season-bar"/);
+  assert.match(page, /Saison Möhre: Jun–Nov/);
+  const map = await (await app!.request('/api/angebote?q=karotten')).json();
+  assert.deepEqual(map.features[0].properties.season.months, [6, 7, 8, 9, 10, 11]);
+
+  // The form offers the suggestions
+  assert.match(await (await app!.request('/angebote/neu', { headers: { cookie: seller } })).text(), /<option value="Karotte">Möhre<\/option>/);
+});
+
+test('admins maintain the product list', { skip }, async () => {
+  const admin = await register('produktadmin');
+  await sql!`UPDATE users SET is_admin = true WHERE username = 'produktadmin'`;
+  const someone = await register('produktgast');
+  await sql!`DELETE FROM products WHERE name LIKE 'Testfrucht%'`;
+
+  assert.equal((await app!.request('/admin/produkte', { headers: { cookie: someone } })).status, 403);
+  assert.equal((await post('/admin/produkte', { name: 'Testfrucht', category: 'obst' }, someone)).status, 403);
+
+  // Create with a split season; a second one with the same name is refused
+  const fields = new URLSearchParams({ name: 'Testfrucht', synonyms: 'Probefrucht ,  Prüffrucht', category: 'obst' });
+  for (const month of ['4', '5', '9']) fields.append('month', month);
+  const create = (body: URLSearchParams) => app!.request('/admin/produkte', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost', cookie: admin }, body: body.toString(),
+  });
+  assert.equal((await create(fields)).status, 302);
+  assert.equal((await create(fields)).status, 400);
+  const [fruit] = await sql!`SELECT id, synonyms, months FROM products WHERE name = 'Testfrucht'`;
+  assert.equal(fruit!['synonyms'], 'Probefrucht, Prüffrucht');
+  assert.deepEqual(fruit!['months'], [4, 5, 9]);
+  assert.match(await (await app!.request('/admin/produkte', { headers: { cookie: admin } })).text(), /Apr–Mai, Sep/);
+
+  // Edit, then delete: the offer keeps its title but loses the product
+  await post(`/admin/produkte/${fruit!['id']}`, { name: 'Testfrucht neu', synonyms: '', category: 'obst', month: '7' }, admin);
+  assert.deepEqual((await sql!`SELECT months FROM products WHERE id = ${fruit!['id']}`)[0]!['months'], [7]);
+  await post('/angebote/neu', {
+    title: 'Testfrucht neu, reif', category: 'obst', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7',
+  }, admin);
+  await post(`/admin/produkte/${fruit!['id']}/loeschen`, {}, admin);
+  const [kept] = await sql!`SELECT product_id FROM offers WHERE title = 'Testfrucht neu, reif'`;
+  assert.equal(kept!['product_id'], null);
 });

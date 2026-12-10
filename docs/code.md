@@ -19,6 +19,8 @@ src/
   offers/          Kategorien, Ort vergröbern, Formularprüfung, Datenbank, Formatierung, Suche, Routen und Karten-API
   messages/        Gespräche und Nachrichten
   badges/          Auszeichnungen
+  groups/          Gruppen, Gesuche, wer welches Angebot sehen darf
+  products/        Produktliste mit Saison, Produkt im Titel erkennen
   news/            Markdown für Neuigkeiten
   site/            Neuigkeiten, Über, /instanz.css
   admin/           Instanz-Einstellungen, Meldungen

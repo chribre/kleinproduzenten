@@ -40,6 +40,7 @@ export function adminPage(data: {
     <a href="#einstellungen">Einstellungen</a> ·
     <a href="#einladungen">Einladungen</a> ·
     <a href="#auszeichnungen">Auszeichnungen</a> ·
+    <a href="#produkte">Produkte</a> ·
     <a href="#neuigkeiten">Neuigkeiten</a> ·
     <a href="#instanzen">Verbundene Instanzen</a>
   </p>
@@ -129,6 +130,13 @@ export function adminPage(data: {
         <input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
       <button type="submit" class="button">Hinzufügen</button>
     </form>
+  </section>
+
+  <section id="produkte" class="admin-section">
+    <h2>Produkte</h2>
+    <p class="hint">Liste der Produkte mit anderen Namen und Saison, z. B. „Möhre“ (auch „Karotte“), Juni bis November.
+      Das Angebotsformular schlägt sie beim Tippen vor und zeigt am Angebot einen Saisonbalken.</p>
+    <p><a class="button secondary" href="/admin/produkte">Produkte bearbeiten</a></p>
   </section>
 
   <section id="rollen" class="admin-section">
