@@ -13,6 +13,7 @@ const isExact = mapElement.dataset.exact === 'yes';
 
 const map = new maplibregl.Map({
   container: mapElement,
+  attributionControl: false, // credits are always visible as text (views/map-credit.ts)
   style: mapElement.dataset.style,
   center: position,
   zoom: 13,

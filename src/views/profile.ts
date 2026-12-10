@@ -4,6 +4,7 @@ import { badgeCheckboxes, badgeList } from './badges.ts';
 import type { Badge } from '../badges/repository.ts';
 import { asset } from './asset.ts';
 import { html } from 'hono/html';
+import { mapCredit } from './map-credit.ts';
 import { config } from '../config.ts';
 import { MAX_GALLERY_IMAGES, type GalleryImage, type Profile } from '../users/profile.ts';
 import type { CurrentUser } from '../auth/sessions.ts';
@@ -86,7 +87,7 @@ export function profilePage(options: {
               data-style="${config.mapStyleUrl}" data-lat="${profile.lat}" data-lon="${profile.lon}" data-zoom="13"
               data-offer-lat="${profile.lat}" data-offer-lon="${profile.lon}"
               data-exact="${profile.location_is_exact_public ? 'yes' : 'no'}"
-              data-places="${JSON.stringify(places)}"></div>
+              data-places="${JSON.stringify(places)}">${mapCredit()}</div>
             <p class="meta">${profile.location_is_exact_public ? 'Genauer Standort' : 'Ungefährer Standort (Umkreis ca. 400 m)'}${places.length > 0 ? html`, <span class="dot"></span> Orte der Angebote` : ''}</p>`
           : ''}
       </aside>
@@ -197,7 +198,7 @@ export function profileForm(
       <legend>Ort</legend>
       <p class="hint">Bitte gib deinen Standort an, der für die meisten deiner Angebote gilt. Im Zweifelsfall reicht es, ungefähr auf deinen Ort zu tippen. Öffentlich gezeigt wird nur ein Umkreis von etwa 400 m.</p>
       <div id="pick-map" class="map small" data-style="${config.mapStyleUrl}"
-        data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}"></div>
+        data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}">${mapCredit()}</div>
       <input type="hidden" name="lat" id="lat" value="${v('lat')}">
       <input type="hidden" name="lon" id="lon" value="${v('lon')}">
       <label>Ortsbezeichnung

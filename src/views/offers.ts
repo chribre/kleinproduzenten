@@ -5,6 +5,7 @@ import { asset } from './asset.ts';
 import { seasonBar } from './season.ts';
 import type { Product } from '../products/repository.ts';
 import { html } from 'hono/html';
+import { mapCredit } from './map-credit.ts';
 import { config } from '../config.ts';
 import { categories, categoryIconUrl } from '../offers/categories.ts';
 import type { Offer } from '../offers/repository.ts';
@@ -92,7 +93,7 @@ export function mapPage(filterGroups: string[], myGroups: { id: number; name: st
       </div>
       <div id="list" class="offer-list" aria-live="polite"></div>
     </aside>
-    <div id="map" class="map-full" ${mapAttributes()}></div>
+    <div id="map" class="map-full" ${mapAttributes()}>${mapCredit()}</div>
   </div>
   <script src="${asset('map.js')}"></script>`;
 }
@@ -134,7 +135,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
 
     <div id="map" class="map small" ${mapAttributes()}
       data-offer-lat="${offer.lat}" data-offer-lon="${offer.lon}"
-      data-exact="${offer.location_is_exact_public ? 'yes' : 'no'}"></div>
+      data-exact="${offer.location_is_exact_public ? 'yes' : 'no'}">${mapCredit()}</div>
 
     ${isOwner
       ? html`<p class="actions"><a class="button" href="/angebote/${offer.id}/bearbeiten">Bearbeiten</a>
@@ -251,7 +252,7 @@ export function offerForm(options: {
       <legend>Abholort</legend>
       <p class="hint">Vorausgefüllt ist dein Standort aus dem Profil. Zum Ändern auf die Karte tippen.
         Öffentlich gezeigt wird nur ein Umkreis von etwa 400 m, nicht der genaue Punkt.</p>
-      <div id="pick-map" class="map small" ${mapAttributes()}></div>
+      <div id="pick-map" class="map small" ${mapAttributes()}>${mapCredit()}</div>
       <input type="hidden" name="lat" id="lat" value="${v('lat')}">
       <input type="hidden" name="lon" id="lon" value="${v('lon')}">
       <label>Ortsbezeichnung (freiwillig)

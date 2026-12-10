@@ -84,6 +84,7 @@ const savedView = JSON.parse(sessionStorage.getItem('kartenansicht') || 'null');
 
 const map = new maplibregl.Map({
   container: mapElement,
+  attributionControl: false, // credits are always visible as text (views/map-credit.ts)
   style: mapElement.dataset.style,
   center: savedView ? savedView.center : [Number(mapElement.dataset.lon), Number(mapElement.dataset.lat)],
   zoom: savedView ? savedView.zoom : Number(mapElement.dataset.zoom),

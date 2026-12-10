@@ -14,6 +14,7 @@
 import { asset } from '../views/asset.ts';
 import { Hono } from 'hono';
 import { html } from 'hono/html';
+import { mapCredit } from '../views/map-credit.ts';
 import { sql } from '../db.ts';
 import { errorList, layout } from '../views/layout.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
@@ -59,7 +60,7 @@ function registerForm(values: Record<string, string>, errors: string[], settings
         Im Zweifelsfall reicht es, ungefähr auf deinen Ort zu tippen.
         Öffentlich gezeigt wird nur ein Umkreis von etwa 400 m.</p>
       <div id="pick-map" class="map small" data-style="${config.mapStyleUrl}"
-        data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}"></div>
+        data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}">${mapCredit()}</div>
       <input type="hidden" name="lat" id="lat" value="${values['lat'] ?? ''}">
       <input type="hidden" name="lon" id="lon" value="${values['lon'] ?? ''}">
       <label>Ortsname
