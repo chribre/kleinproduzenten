@@ -472,3 +472,5 @@ ul.badges li.verified { border-color: var(--green); }
 .report summary::-webkit-details-marker { display: none; }
 .report .flag { width: 1.2em; height: 1.2em; vertical-align: -0.25em; margin-right: 0.25em; }
 .table-search { width: 100%; max-width: 420px; margin: 0.3rem 0 0.6rem; }
+.badge-edit { display: block; margin: 0.2rem 0 0.4rem; }
+.badge-edit summary { cursor: pointer; color: var(--green); text-decoration: underline; font-size: 0.9rem; }

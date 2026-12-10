@@ -39,6 +39,23 @@ export async function createBadge(name: string, description: string, imagePath: 
   `;
 }
 
+// Changes name, description, filter group and (if given) the image.
+// Returns the old image when it was replaced or removed, so the file can be deleted.
+export async function updateBadge(
+  badgeId: number,
+  changes: { name: string; description: string; filterGroup: string; imagePath: string | null; keepImage: boolean },
+): Promise<string | null> {
+  const [old] = await sql<{ image_path: string | null }[]>`SELECT image_path FROM badges WHERE id = ${badgeId}`;
+  if (!old) return null;
+  const imagePath = changes.keepImage ? old.image_path : changes.imagePath;
+  await sql`
+    UPDATE badges SET name = ${changes.name}, description = ${changes.description},
+      filter_group = ${changes.filterGroup}, image_path = ${imagePath}
+    WHERE id = ${badgeId}
+  `;
+  return old.image_path !== imagePath ? old.image_path : null;
+}
+
 // Also removes the badge from all profiles and offers (ON DELETE CASCADE).
 // Returns the image, so the file can be deleted.
 export async function deleteBadge(badgeId: number): Promise<string | null> {

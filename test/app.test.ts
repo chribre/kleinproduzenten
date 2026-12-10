@@ -632,6 +632,17 @@ test('moderation: role from admin, warnings, verified badges', { skip }, async (
   const page = await (await app!.request('/gewarnt')).text();
   assert.match(page, /Bioland ✓/);
   assert.match(page, /gewerblich/);
+
+  // Only admins may take a verification back
+  const revoke = `/moderation/pruefen/${warned!['id']}/${badge!['id']}/zuruecknehmen`;
+  assert.equal((await post(revoke, {}, modCookie)).status, 403);
+  await post(revoke, {}, admin.cookie);
+  const [claim] = await sql!`SELECT verified FROM user_badges WHERE badge_id = ${badge!['id']}`;
+  assert.equal(claim!['verified'], false);
+
+  // Admins can edit a badge; the profile shows the new name
+  await post(`/admin/auszeichnungen/${badge!['id']}`, { name: 'Bioland e. V.', description: 'Anbauverband', filter_group: 'Bio' }, admin.cookie);
+  assert.match(await (await app!.request('/gewarnt')).text(), /Bioland e\. V\./);
 });
 
 test('reports: one open per offer and at most 5 per day', { skip }, async () => {

@@ -64,7 +64,7 @@ export function moderationPage(data: {
     <h2>Auszeichnungen prüfen</h2>
     <p class="hint">Anbietende wählen Auszeichnungen selbst aus. Habt ihr eine geprüft (z. B. das Bio-Zertifikat gesehen),
       bekommt sie ein ✓ und den Hinweis „Von der Moderation geprüft“. Ändert jemand seine Auszeichnungen, bleiben
-      die geprüften erhalten; neu ausgewählte sind wieder ungeprüft.</p>
+      die geprüften erhalten; neu ausgewählte sind wieder ungeprüft. Zurücknehmen können nur Admins.</p>
     ${claims.length === 0
       ? html`<p class="meta">Noch niemand hat Auszeichnungen am Profil.</p>`
       : html`<input type="search" class="table-search" data-filter="pruef-tabelle" placeholder="Anbieter oder Auszeichnung suchen …" aria-label="Auszeichnungen durchsuchen">
@@ -75,9 +75,11 @@ export function moderationPage(data: {
               <td><a href="/${c.username}">${c.display_name}</a></td>
               <td>${c.badge_name}</td>
               <td>${c.verified ? 'geprüft ✓' : html`<span class="meta">Selbstauskunft</span>`}</td>
-              <td><form method="post" action="/moderation/pruefen/${c.user_id}/${c.badge_id}/${c.verified ? 'zuruecknehmen' : 'bestaetigen'}">
-                <button type="submit" class="link">${c.verified ? 'Zurücknehmen' : 'Bestätigen'}</button>
-              </form></td>
+              <td>${c.verified && !isAdmin
+                ? ''
+                : html`<form method="post" action="/moderation/pruefen/${c.user_id}/${c.badge_id}/${c.verified ? 'zuruecknehmen' : 'bestaetigen'}">
+                    <button type="submit" class="link">${c.verified ? 'Zurücknehmen' : 'Bestätigen'}</button>
+                  </form>`}</td>
             </tr>`,
           )}</tbody>
         </table>`}

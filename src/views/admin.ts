@@ -115,7 +115,8 @@ export function adminPage(data: {
             <form method="post" action="/admin/auszeichnungen/${b.id}/loeschen" class="inline"
               onsubmit="return confirm('Auszeichnung löschen? Sie verschwindet auch bei allen Profilen und Angeboten.')">
               <button type="submit" class="link danger">Löschen</button>
-            </form></li>`,
+            </form>
+            ${badgeEditForm(b)}</li>`,
         )}</ul>`}
     <form method="post" action="/admin/auszeichnungen" class="offer-form" enctype="multipart/form-data">
       <label>Name <input name="name" required minlength="2" maxlength="40" placeholder="z. B. Naturnaher Garten"></label>
@@ -216,4 +217,20 @@ function federationSection(data: Parameters<typeof adminPage>[0]) {
       <button type="submit">Speichern</button>
     </form>
   </section>`;
+}
+
+// Editing a badge: collapsed below its name
+function badgeEditForm(badge: Badge) {
+  return html`
+  <details class="badge-edit">
+    <summary>Bearbeiten</summary>
+    <form method="post" action="/admin/auszeichnungen/${badge.id}" class="offer-form" enctype="multipart/form-data">
+      <label>Name <input name="name" required minlength="2" maxlength="40" value="${badge.name}"></label>
+      <label>Kurze Erklärung <input name="description" maxlength="200" value="${badge.description}"></label>
+      <label>Im Kartenfilter anbieten als <input name="filter_group" maxlength="40" value="${badge.filter_group}"></label>
+      <label>Neues Bild (ersetzt das bisherige) <input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+      ${badge.image_path ? html`<label class="check"><input type="checkbox" name="remove_image"> Bild entfernen</label>` : ''}
+      <button type="submit">Speichern</button>
+    </form>
+  </details>`;
 }

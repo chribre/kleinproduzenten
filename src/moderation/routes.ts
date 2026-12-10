@@ -4,7 +4,7 @@
 //   GET  /moderation                                 everything on one page
 //   POST /moderation/konten/:id/freigeben|ablehnen|sperren|entsperren
 //   POST /moderation/meldungen/:id/angebot-ausblenden|konto-sperren|erledigt
-//   POST /moderation/pruefen/:userId/:badgeId/bestaetigen|zuruecknehmen   verify a profile badge
+//   POST /moderation/pruefen/:userId/:badgeId/bestaetigen|zuruecknehmen   verify a profile badge (taking back: admins only)
 //   POST /moderation/warnungen                       send a warning to an account
 //   POST /warnungen/:id/verstanden                   (anyone) acknowledge your own warning
 
@@ -81,8 +81,11 @@ moderationRoutes.post('/moderation/meldungen/:id{[0-9]+}/:action{angebot-ausblen
   return c.redirect('/moderation#meldungen');
 });
 
+// Moderators may only verify; taking a verification back is up to admins
 moderationRoutes.post('/moderation/pruefen/:userId{[0-9]+}/:badgeId{[0-9]+}/:action{bestaetigen|zuruecknehmen}', async (c) => {
-  await setBadgeVerified(Number(c.req.param('userId')), Number(c.req.param('badgeId')), c.req.param('action') === 'bestaetigen');
+  const verify = c.req.param('action') === 'bestaetigen';
+  if (!verify && !c.get('user')!.is_admin) return c.text('Nur Admins können eine Prüfung zurücknehmen.', 403);
+  await setBadgeVerified(Number(c.req.param('userId')), Number(c.req.param('badgeId')), verify);
   return c.redirect('/moderation#pruefen');
 });
 

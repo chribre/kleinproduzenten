@@ -12,6 +12,7 @@
 //   POST /admin/neuigkeiten/:id                  save changes
 //   POST /admin/neuigkeiten/:id/loeschen         delete a post and its uploaded images
 //   POST /admin/auszeichnungen                   new badge (e.g. "Öko-zertifiziert")
+//   POST /admin/auszeichnungen/:id                  edit a badge
 //   POST /admin/auszeichnungen/:id/loeschen
 //   POST /admin/bilder                           upload an image for a post (answers with JSON)
 //   POST /admin/instanzen                        connect with another instance (federation)
@@ -20,7 +21,7 @@
 //
 //   POST /melden                                 report to moderation (any signed-in user, max. 5 per day)
 
-import { createBadge, deleteBadge, listBadges } from '../badges/repository.ts';
+import { createBadge, deleteBadge, listBadges, updateBadge } from '../badges/repository.ts';
 import { Hono } from 'hono';
 import { requireAdmin, requireUser } from '../auth/sessions.ts';
 import { html } from 'hono/html';
@@ -200,6 +201,36 @@ adminRoutes.post('/admin/auszeichnungen', async (c) => {
     imagePath = upload.path;
   }
   await createBadge(name, description, imagePath, filterGroup);
+  return c.redirect('/admin#auszeichnungen');
+});
+
+// Edit a badge. A new image replaces the old one; "remove_image" removes it.
+adminRoutes.post('/admin/auszeichnungen/:id{[0-9]+}', async (c) => {
+  const form = await c.req.parseBody();
+  const name = String(form['name'] ?? '').trim().slice(0, 40);
+  if (name.length < 2) return c.redirect('/admin#auszeichnungen');
+
+  let imagePath: string | null = null;
+  const file = filesFrom(form['image'])[0];
+  if (file) {
+    const upload = await saveImage(file);
+    if (!upload.ok) return c.text(upload.error, 400);
+    imagePath = upload.path;
+  }
+  try {
+    const oldImage = await updateBadge(Number(c.req.param('id')), {
+      name,
+      description: String(form['description'] ?? '').trim().slice(0, 200),
+      filterGroup: String(form['filter_group'] ?? '').trim().slice(0, 40),
+      imagePath,
+      keepImage: !file && form['remove_image'] !== 'on',
+    });
+    if (oldImage) await deleteImage(oldImage);
+  } catch {
+    // Name already taken by another badge (UNIQUE): keep everything as it was
+    if (imagePath) await deleteImage(imagePath);
+    return c.text('Eine Auszeichnung mit diesem Namen gibt es schon.', 400);
+  }
   return c.redirect('/admin#auszeichnungen');
 });
 
