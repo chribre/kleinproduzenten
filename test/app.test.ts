@@ -29,7 +29,7 @@ const { migrate } = databaseUrl ? await import('../src/migrate.ts') : { migrate:
 before(async () => {
   if (!sql || !migrate) return;
   await migrate();
-  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows, invites, reports, news, badges, remote_actors, deliveries RESTART IDENTITY CASCADE`;
+  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows, invites, reports, news, badges, remote_actors, deliveries, groups RESTART IDENTITY CASCADE`;
   await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = '', blocked_domains = '', federation_mode = 'blocklist', allowed_domains = '', is_private = false`;
 });
 
@@ -828,4 +828,59 @@ test('private instance: only login pages without account, no federation', { skip
   } finally {
     await sql!`UPDATE instance_settings SET is_private = false`;
   }
+});
+
+test('groups: invite and accept, group-only offers stay inside, requests, leaving', { skip }, async () => {
+  const founder = await register('gruender');
+  const friend = await register('freundin');
+  const stranger = await register('fremder');
+  const offer = { category: 'gemuese', price_type: 'free', duration_days: '7', lat: '53.5', lon: '13.1', place_name: 'Dorf' };
+  const titles = async (query: string, cookie = '') => {
+    const response = await app!.request(`/api/angebote?${query}`, { headers: { cookie } });
+    if (!response.ok) return response.status;
+    return (await response.json()).features.map((f: { properties: { title: string } }) => f.properties.title).sort();
+  };
+
+  // Found a group, invite: the invitation waits on the dashboard
+  const created = await post('/gruppen', { name: 'Gartenfreunde', description: '' }, founder);
+  const groupUrl = created.headers.get('location')!;
+  const groupId = groupUrl.split('/').pop()!;
+  await post(`${groupUrl}/einladen`, { username: '@freundin' }, founder);
+  assert.match(await (await app!.request('/uebersicht', { headers: { cookie: friend } })).text(), /lädt dich in die Gruppe „Gartenfreunde“ ein/);
+  assert.equal((await app!.request(groupUrl, { headers: { cookie: friend } })).status, 404);
+  await post(`${groupUrl}/annehmen`, {}, friend);
+  assert.equal((await app!.request(groupUrl, { headers: { cookie: friend } })).status, 200);
+  assert.equal((await app!.request(groupUrl, { headers: { cookie: stranger } })).status, 404);
+
+  // One offer for everyone, one only for the group
+  await post('/angebote/neu', { ...offer, title: 'Gruppentomaten', sichtbarkeit: groupId }, founder);
+  await post('/angebote/neu', { ...offer, title: 'Gruppenaepfel' }, founder);
+  const [tomatoes] = await sql!`SELECT id FROM offers WHERE title = 'Gruppentomaten'`;
+  assert.deepEqual(await titles('q=gruppen'), ['Gruppenaepfel']);
+  assert.deepEqual(await titles('q=gruppen', stranger), ['Gruppenaepfel']);
+  assert.deepEqual(await titles('q=gruppen', friend), ['Gruppenaepfel', 'Gruppentomaten']);
+  assert.deepEqual(await titles(`nur_gruppe=${groupId}`, friend), ['Gruppenaepfel', 'Gruppentomaten']);
+  assert.equal(await titles(`nur_gruppe=${groupId}`, stranger), 403);
+  assert.doesNotMatch(await (await app!.request('/gruender')).text(), /Gruppentomaten/);
+  assert.equal((await app!.request(`/gruender/${tomatoes!['id']}`, { headers: { cookie: stranger } })).status, 404);
+  assert.equal((await app!.request(`/gruender/${tomatoes!['id']}`, { headers: { cookie: friend } })).status, 200);
+  // Never federated
+  assert.equal((await app!.request(`/ap/angebote/${tomatoes!['id']}`)).status, 404);
+  assert.doesNotMatch(await (await app!.request('/ap/u/gruender/outbox')).text(), /Gruppentomaten/);
+  // Only members can post offers for the group
+  assert.equal((await post('/angebote/neu', { ...offer, title: 'Fremde Sache', sichtbarkeit: groupId }, stranger)).status, 400);
+
+  // Requests: visible in the group tab
+  await post(`${groupUrl}/gesuche`, { body: 'Suche Erdbeeren, wer hat?' }, friend);
+  const groupView = await (await app!.request(`/api/angebote?nur_gruppe=${groupId}`, { headers: { cookie: founder } })).json();
+  assert.equal(groupView.posts[0].body, 'Suche Erdbeeren, wer hat?');
+
+  // Leaving deletes one's group-only offers; deleting the group deletes the rest
+  await post('/angebote/neu', { ...offer, title: 'Freundinnenkohl', sichtbarkeit: groupId }, friend);
+  await post(`${groupUrl}/verlassen`, {}, friend);
+  assert.equal((await sql!`SELECT 1 FROM offers WHERE title = 'Freundinnenkohl'`).length, 0);
+  assert.deepEqual(await titles('q=gruppen', friend), ['Gruppenaepfel']);
+  await post(`${groupUrl}/loeschen`, {}, founder);
+  assert.equal((await sql!`SELECT 1 FROM offers WHERE title = 'Gruppentomaten'`).length, 0);
+  assert.equal((await sql!`SELECT 1 FROM offers WHERE title = 'Gruppenaepfel'`).length, 1);
 });

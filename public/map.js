@@ -4,6 +4,10 @@
 //   area      all offers in the visible map area (default), with search and filters
 //   provider  all offers of one provider (e.g. after clicking a provider name)
 //
+// Members of groups also get the tabs "Alle" and "Gruppe". The group tab shows
+// the offers of the group's members (everywhere, not only in the map area)
+// and the group's requests above them.
+//
 // On phones the list is a bottom sheet with three heights: peek (heading
 // only), half (half the screen), full. Dragging or tapping the handle
 // changes the height.
@@ -27,6 +31,8 @@ const closeProviderButton = document.getElementById('close-provider');
 const providerPageLink = document.getElementById('provider-page');
 const panel = document.getElementById('panel');
 const sheetHandle = document.getElementById('sheet-handle');
+const panelTabs = document.getElementById('panel-tabs'); // only for group members
+const groupSelect = document.getElementById('group-select');
 
 // What is shown right now
 const state = {
@@ -38,7 +44,14 @@ const state = {
   fitted: false, // has the map already been fitted to the provider's offers?
   providers: [], // providers whose name matches the search
   lastSearch: '', // last search term (a new term fits the map to the results)
+  groupId: null, // chosen group (tab "Gruppe"), null = tab "Alle"
+  posts: [], // the group's requests
 };
+
+// In the group tab? (Only in area mode; the provider view ignores it.)
+function inGroup() {
+  return state.mode === 'area' && state.groupId !== null;
+}
 
 // Is a search term entered? Then we search everywhere, not only in the map area.
 function searchTerm() {
@@ -50,6 +63,13 @@ const startProvider = new URLSearchParams(location.search).get('anbieter');
 if (startProvider) {
   state.mode = 'provider';
   state.provider = { username: startProvider, displayName: startProvider };
+}
+
+// Or with ?gruppe=3 (link from the group page)?
+const startGroup = new URLSearchParams(location.search).get('gruppe');
+if (groupSelect && startGroup && [...(groupSelect.options ?? [groupSelect])].some((o) => o.value === startGroup)) {
+  groupSelect.value = startGroup;
+  state.groupId = startGroup;
 }
 
 // ---------- Create the map ----------
@@ -165,7 +185,7 @@ map.on('moveend', () => {
   const center = map.getCenter();
   sessionStorage.setItem('kartenansicht', JSON.stringify({ center: [center.lng, center.lat], zoom: map.getZoom() }));
   // During a search the results stay the same wherever the map moves
-  if (state.mode === 'area' && !searchTerm()) loadOffers();
+  if (state.mode === 'area' && !searchTerm() && !inGroup()) loadOffers();
   else renderPlaceMarkers();
 });
 
@@ -239,15 +259,31 @@ function filtersChanged() {
 
 closeProviderButton.addEventListener('click', switchToArea);
 
+// Tabs "Alle" / "Gruppe", and the choice of group (with several groups)
+panelTabs?.addEventListener('click', (event) => {
+  const tab = event.target.closest('button[data-tab]');
+  if (!tab) return;
+  chooseGroup(tab.dataset.tab === 'gruppe' ? groupSelect.value : null);
+});
+groupSelect?.addEventListener('change', () => chooseGroup(groupSelect.value));
+
+function chooseGroup(groupId) {
+  state.mode = 'area';
+  state.groupId = groupId;
+  history.replaceState(null, '', groupId ? `/?gruppe=${groupId}` : '/');
+  updatePanelHeader();
+  loadOffers({ fitMap: groupId !== null });
+}
+
 // Load right away, even if map tiles are still missing (or the tile service is unreachable)
 updatePanelHeader();
-loadOffers();
+loadOffers({ fitMap: inGroup() });
 
 // ---------- Switching modes ----------
 
 function switchToArea() {
   state.mode = 'area';
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', state.groupId ? `/?gruppe=${state.groupId}` : '/');
   updatePanelHeader();
   loadOffers();
 }
@@ -267,6 +303,12 @@ function updatePanelHeader() {
   closeProviderButton.hidden = state.mode !== 'provider';
   providerPageLink.hidden = state.mode !== 'provider';
   if (state.provider) providerPageLink.href = `/${state.provider.username}`;
+  if (panelTabs) {
+    panelTabs.hidden = state.mode === 'provider';
+    for (const tab of panelTabs.querySelectorAll('button')) {
+      tab.setAttribute('aria-pressed', String((tab.dataset.tab === 'gruppe') === (state.groupId !== null)));
+    }
+  }
 }
 
 // ---------- Loading offers ----------
@@ -278,8 +320,9 @@ async function loadOffers(options = {}) {
     params.set('anbieter', state.provider.username);
   } else {
     const bounds = map.getBounds();
-    // With a search term the server searches everywhere and ignores the area
-    if (!searchTerm()) {
+    if (inGroup()) params.set('nur_gruppe', state.groupId);
+    // With a search term or in a group the server searches everywhere and ignores the area
+    if (!searchTerm() && !inGroup()) {
       params.set('bbox', [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].join(','));
     }
     const filters = new FormData(filterForm);
@@ -298,6 +341,7 @@ async function loadOffers(options = {}) {
   state.features = data.features;
   presentCategories = data.categories ?? [];
   state.providers = data.providers ?? [];
+  state.posts = data.posts ?? [];
   updateCategoryIcons();
 
   // When opened via a link we only know the username; the first offer provides the display name.
@@ -473,12 +517,15 @@ function renderList() {
   if (state.mode === 'provider') {
     headingElement.textContent = `${count} ${count === 1 ? 'Angebot' : 'Angebote'} von ${state.provider.displayName}`;
   } else if (searchTerm()) {
-    headingElement.textContent = `${count} Treffer für „${searchTerm()}“ (überall)`;
+    headingElement.textContent = `${count} Treffer für „${searchTerm()}“${inGroup() ? ' in der Gruppe' : ' (überall)'}`;
+  } else if (inGroup()) {
+    headingElement.textContent = `${count} ${count === 1 ? 'Angebot' : 'Angebote'} in der Gruppe`;
   } else {
     headingElement.textContent = `${count} ${count === 1 ? 'Angebot' : 'Angebote'} im Kartenausschnitt`;
   }
 
   listElement.replaceChildren();
+  if (inGroup()) listElement.append(groupPosts());
 
   // When searching: matching providers above the offers
   if (searchTerm() && state.providers.length > 0) {
@@ -491,6 +538,8 @@ function renderList() {
   if (count === 0) {
     const text = state.mode !== 'area'
       ? 'Keine aktiven Angebote.'
+      : inGroup() && !searchTerm()
+        ? 'In der Gruppe gibt es gerade keine Angebote.'
       : searchTerm()
         ? 'Keine Angebote gefunden. Versuche einen anderen Begriff.'
         : 'Hier gibt es gerade nichts Passendes. Verschiebe die Karte, zoome heraus oder ändere die Suche.';
@@ -507,6 +556,20 @@ function renderList() {
   // With a selection jump to the top of the list. Deliberately only the list
   // scrolls (no scrollIntoView): on phones that would also pull up the sheet.
   if (selected.length > 0) listElement.scrollTop = 0;
+}
+
+// The group's requests ("Suche Erdbeeren") above the offers, with a link to write one
+function groupPosts() {
+  const box = element('div', 'group-posts-box');
+  for (const post of state.posts) {
+    const item = element('p', 'group-post', post.body);
+    item.append(element('span', 'meta', ` – ${post.displayName}, ${post.age}`));
+    box.append(item);
+  }
+  const link = element('a', 'small', state.posts.length > 0 ? 'Zur Gruppe, Gesuch schreiben →' : 'Gesuch schreiben →');
+  link.href = `/gruppen/${state.groupId}#gesuche`;
+  box.append(link);
+  return box;
 }
 
 // Select an offer (or collapse it again if it is already selected)
@@ -670,6 +733,7 @@ function offerDetails(feature) {
   facts.append(element('dt', '', 'Anbieter'), providerValue);
   addFact(facts, 'Menge', offer.quantity);
   addFact(facts, 'Abholung', offer.pickupInfo);
+  addFact(facts, 'Nur für', offer.groupName ? `Gruppe „${offer.groupName}“` : '');
   addFact(facts, 'Ort', offer.exact ? `${offer.placeName} (genauer Ort)` : `${offer.placeName || 'ohne Angabe'} (ungefähr)`);
   details.append(facts);
 

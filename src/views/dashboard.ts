@@ -4,6 +4,7 @@
 //   - header with profile picture and links to the own provider page and editing
 //   - own offers to manage (ending soonest first)
 //   - latest messages
+//   - groups: invitations, own groups, founding one
 //   - offers of followed providers
 //   - followed accounts on other instances (@name@domain) with their offers
 
@@ -18,6 +19,8 @@ import { categoryColor, formatRemainingUntil, needsExtensionPrompt, needsStillTh
 import type { RemoteFollow } from '../federation/follows.ts';
 import type { RemoteOffer } from '../federation/remote-offers.ts';
 import { inboxList } from './messages.ts';
+import { groupsSection } from './groups.ts';
+import type { MyGroup } from '../groups/repository.ts';
 import { avatar, offerTile } from './profile.ts';
 
 export const LATEST_MESSAGES = 3;
@@ -35,6 +38,7 @@ export function dashboard(options: {
   remoteOffers: (RemoteOffer & { actor_id: number })[];
   remoteError: string; // failed attempt to follow, shown above the form
   remoteInput: string;
+  groups: MyGroup[]; // own groups and open invitations
   warnings: Warning[]; // unread warnings from moderation
 }) {
   const { user, avatarPath, ownOffers, conversations, followed, followedOffers, warnings } = options;
@@ -73,6 +77,8 @@ export function dashboard(options: {
         <p><a href="/nachrichten">Alle Nachrichten</a></p>
       </aside>
     </div>
+
+    ${groupsSection(options.groups)}
 
     <h2>Von Anbietern, denen du folgst</h2>
     ${followed.length === 0

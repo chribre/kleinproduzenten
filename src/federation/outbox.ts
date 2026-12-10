@@ -31,6 +31,8 @@ async function followerInboxes(options: { userId?: number; instance: boolean }):
 export async function publishOffer(offerId: number, isNew: boolean): Promise<void> {
   const offer = await getOffer(offerId);
   if (!offer) return;
+  // Group-only offers never leave this instance (Delete in case it was public before)
+  if (offer.group_id !== null) return isNew ? undefined : unpublishOffer(offer);
   if (!offer.is_active) return unpublishOffer(offer);
 
   const note = offerNote(offer);

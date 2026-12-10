@@ -9,6 +9,7 @@
 // Messages stay on this instance. Federated direct messages are listed in
 // ROADMAP.md.
 
+import { canSeeOffer } from '../groups/repository.ts';
 import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
@@ -43,7 +44,7 @@ messageRoutes.post('/angebote/:id{[0-9]+}/anfragen', requireUser, async (c) => {
   const body = await readBody(c);
 
   // Only active offers, not your own, and only with text
-  if (!offer || !offer.is_active || offer.user_id === user.id || !body) {
+  if (!offer || !offer.is_active || offer.user_id === user.id || !body || !(await canSeeOffer(offer, user.id))) {
     return c.redirect(offer ? `/${offer.username}/${offer.id}` : '/');
   }
 

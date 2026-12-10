@@ -9,6 +9,7 @@ import { categoriesMatching, likePattern } from './search.ts';
 import { sql } from '../db.ts';
 import { coarsen } from './location.ts';
 import type { OfferInput } from './validation.ts';
+import { offerVisibleTo } from '../groups/repository.ts';
 
 // An offer as the pages show it. The exact location is deliberately NOT
 // included, unless the provider made it public.
@@ -44,6 +45,8 @@ export type Offer = {
   is_active: boolean;
   hidden: boolean; // hidden by moderation
   image_path: string | null;
+  group_id: number | null; // only for this group (never federated); null = for everyone
+  group_name: string | null;
   created_at: Date;
 };
 
@@ -68,6 +71,8 @@ export const offerColumns = sql`
     AND NOT offers.hidden AND users.status = 'active') AS is_active,
   offers.hidden,
   offers.image_path,
+  offers.group_id,
+  (SELECT name FROM groups WHERE groups.id = offers.group_id) AS group_name,
   offers.created_at
 `;
 
@@ -160,6 +165,8 @@ export type MapFilter = {
   filterGroups?: string[];
   // search term: matches title, description, provider name, category or badge
   search?: string;
+  // only offers of this group's members (public ones and those for this group)
+  groupId?: number;
 };
 
 // Order of the offer list in the side panel:
@@ -189,7 +196,8 @@ const listOrder = sql`${listGroup},
 // the area, several offers per provider still end up near the top.
 //
 // "runde" (round) numbers the offers of each provider (1 = their best).
-export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
+// viewerId: the signed-in person (group-only offers), null for everyone else.
+export async function findOffersOnMap(filter: MapFilter, viewerId: number | null): Promise<Offer[]> {
   return sql<Offer[]>`
     SELECT ${offerColumns},
       row_number() OVER (PARTITION BY offers.user_id ORDER BY ${listOrder}) AS runde
@@ -198,6 +206,11 @@ export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
       AND offers.starts_at <= now()
       AND offers.ends_at > now()
       AND in_saison(offers.season_start, offers.season_end)
+      AND ${offerVisibleTo(viewerId)}
+      ${filter.groupId
+        ? sql`AND offers.user_id IN (SELECT user_id FROM group_members WHERE group_id = ${filter.groupId} AND accepted)
+              AND (offers.group_id IS NULL OR offers.group_id = ${filter.groupId})`
+        : sql``}
       ${filter.bbox
         ? sql`AND offers.location_public && ST_MakeEnvelope(${filter.bbox[0]}, ${filter.bbox[1]}, ${filter.bbox[2]}, ${filter.bbox[3]}, 4326)::geography`
         : sql``}
@@ -254,7 +267,7 @@ export async function findProvidersMatching(search: string) {
 }
 
 // All active offers of one provider (side panel "all offers of …").
-export async function findActiveOffersOfUsername(username: string): Promise<Offer[]> {
+export async function findActiveOffersOfUsername(username: string, viewerId: number | null): Promise<Offer[]> {
   return sql<Offer[]>`
     SELECT ${offerColumns}
     FROM offers JOIN users ON users.id = offers.user_id
@@ -263,6 +276,7 @@ export async function findActiveOffersOfUsername(username: string): Promise<Offe
       AND offers.starts_at <= now()
       AND offers.ends_at > now()
       AND in_saison(offers.season_start, offers.season_end)
+      AND ${offerVisibleTo(viewerId)}
     ORDER BY ${listOrder}
     LIMIT 500
   `;
@@ -280,6 +294,11 @@ export async function findOffersOfUser(userId: number): Promise<Offer[]> {
              CASE WHEN offers.status = 'active' AND offers.ends_at > now() THEN offers.ends_at END ASC,
              offers.ends_at DESC
   `;
+}
+
+// Who sees the offer: everyone (null) or only one group
+export async function setOfferGroup(offerId: number, userId: number, groupId: number | null): Promise<void> {
+  await sql`UPDATE offers SET group_id = ${groupId} WHERE id = ${offerId} AND user_id = ${userId}`;
 }
 
 // Extend from now (or from the old end, if that is still in the future).

@@ -13,7 +13,8 @@ import { DURATIONS, parseOfferForm } from './validation.ts';
 import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
 import { getOwnProfile } from '../users/profile.ts';
 import { findBlockedTerm, getSettings } from '../admin/repository.ts';
-import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, formatRemainingUntil, imageUrl, offerUrl } from './format.ts';
+import { formatPrice, formatQuantity, categoryLabel, categoryColor, formatRemaining, formatRemainingUntil, formatAge, imageUrl, offerUrl } from './format.ts';
+import { canSeeOffer, isMember, listMyGroups, listPosts, type GroupPost } from '../groups/repository.ts';
 import {
   confirmPermanentOffer,
   createOffer,
@@ -29,6 +30,7 @@ import {
   markTaken,
   updateOffer,
   type Offer,
+  setOfferGroup,
 } from './repository.ts';
 import { publishOffer, unpublishOffer } from '../federation/outbox.ts';
 import { findRemoteOffersOnMap, type RemoteOffer } from '../federation/remote-offers.ts';
@@ -53,14 +55,17 @@ async function formPage(
       isEdit,
       currentImage: options.currentImage,
       badges: { all: await listBadges(), selected: options.selectedBadges },
+      groups: (await listMyGroups(user.id)).filter((g) => g.accepted),
     }),
   });
 }
 
 // Home page with the map
 offerRoutes.get('/', async (c) => {
-  const groups = await listFilterGroups();
-  return c.html(layout({ title: 'Karte', user: c.get('user'), head: mapHead, body: mapPage(groups), fullscreen: true }));
+  const user = c.get('user');
+  const filterGroups = await listFilterGroups();
+  const myGroups = user ? (await listMyGroups(user.id)).filter((g) => g.accepted) : [];
+  return c.html(layout({ title: 'Karte', user, head: mapHead, body: mapPage(filterGroups, myGroups), fullscreen: true }));
 });
 
 // Map API: returns offers as GeoJSON (a standard format for points on maps
@@ -70,6 +75,7 @@ offerRoutes.get('/', async (c) => {
 //   /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst,gemuese&free=1   all in the map area
 //   /api/angebote?q=apfel&category=obst&free=1                           search everywhere
 //   /api/angebote?anbieter=gartenhof                                     all of one provider
+//   /api/angebote?nur_gruppe=3                                           all of a group's members (members only)
 //   optional &gruppe=Bio,Naturnaher%20Garten: only offers with a badge from these filter groups
 offerRoutes.get('/api/angebote', async (c) => {
   const username = c.req.query('anbieter');
@@ -82,30 +88,41 @@ offerRoutes.get('/api/angebote', async (c) => {
 
   // Providers whose name matches the search (only when searching)
   let providers: { username: string; display_name: string }[] = [];
+  // Group view: only for members; the group's requests come along
+  const groupId = Number(c.req.query('nur_gruppe')) || undefined;
+  let posts: GroupPost[] = [];
+  if (groupId) {
+    if (viewerId === null || !(await isMember(groupId, viewerId))) return c.json({ error: 'keine Gruppe' }, 403);
+    posts = await listPosts(groupId);
+  }
 
   if (username) {
-    offers = await findActiveOffersOfUsername(username);
+    offers = await findActiveOffersOfUsername(username, viewerId);
   } else {
     const search = (c.req.query('q') ?? '').trim().slice(0, 100);
     const bbox = (c.req.query('bbox') ?? '').split(',').map(Number);
     const hasBbox = bbox.length === 4 && bbox.every((n) => Number.isFinite(n));
-    // With a search term we search everywhere, otherwise only in the map area
-    if (!search && !hasBbox) {
+    // With a search term or a group we search everywhere, otherwise only in the map area
+    if (!search && !hasBbox && !groupId) {
       return c.json({ error: 'bbox, q oder anbieter fehlt' }, 400);
     }
     // Several categories are comma separated; unknown ones are ignored
     const categories = (c.req.query('category') ?? '').split(',').filter((key) => findCategory(key));
     const filter = {
-      bbox: search ? undefined : (bbox as [number, number, number, number]),
+      bbox: search || groupId || !hasBbox ? undefined : (bbox as [number, number, number, number]),
       freeOnly: c.req.query('free') === '1',
       filterGroups: (c.req.query('gruppe') ?? '').split(',').map((g) => g.trim()).filter(Boolean).slice(0, 20),
       search: search || undefined,
+      groupId,
     };
-    offers = await findOffersOnMap({ ...filter, categories });
-    remote = await findRemoteOffersOnMap({ ...filter, categories }, viewerId);
+    offers = await findOffersOnMap({ ...filter, categories }, viewerId);
+    // Offers from other instances do not belong to a group
+    if (!groupId) remote = await findRemoteOffersOnMap({ ...filter, categories }, viewerId);
     // With a category selected we query again without it, so the buttons of
     // the other categories stay visible.
-    const all = categories.length > 0 ? [...(await findOffersOnMap(filter)), ...(await findRemoteOffersOnMap(filter, viewerId))] : [...offers, ...remote];
+    const all = categories.length > 0
+      ? [...(await findOffersOnMap(filter, viewerId)), ...(groupId ? [] : await findRemoteOffersOnMap(filter, viewerId))]
+      : [...offers, ...remote];
     presentCategories = [...new Set(all.map((offer) => offer.category))];
     if (search) providers = await findProvidersMatching(search);
   }
@@ -114,6 +131,7 @@ offerRoutes.get('/api/angebote', async (c) => {
     type: 'FeatureCollection',
     categories: presentCategories,
     providers: providers.map((p) => ({ username: p.username, displayName: p.display_name })),
+    posts: posts.map((p) => ({ id: p.id, username: p.username, displayName: p.display_name, body: p.body, age: formatAge(p.created_at) })),
     features: [...offers.map((offer) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [offer.lon, offer.lat] },
@@ -132,6 +150,7 @@ offerRoutes.get('/api/angebote', async (c) => {
         // Short version for the side panel; the full text is on the offer page
         description: offer.description.length > 280 ? offer.description.slice(0, 277) + '…' : offer.description,
         exact: offer.location_is_exact_public,
+        groupName: offer.group_name,
         username: offer.username,
         displayName: offer.display_name,
         // Badges of offer and provider together, each only once
@@ -216,8 +235,12 @@ async function readOfferForm(
     else errors.push(upload.error);
   }
 
+  // Only for one group? Only groups the person belongs to.
+  const groupId = Number(text['sichtbarkeit']) || null;
+  if (groupId !== null && !(await isMember(groupId, user.id))) errors.push('Diese Gruppe gibt es nicht (mehr).');
+
   const badgeIds = badgeIdsFrom(raw['badge']);
-  return { text, result, errors, newImage, removeImage: text['remove_image'] === 'on', badgeIds };
+  return { text, result, errors, newImage, removeImage: text['remove_image'] === 'on', badgeIds, groupId };
 }
 
 // Form: new offer
@@ -238,7 +261,7 @@ offerRoutes.get('/angebote/neu', requireUser, async (c) => {
 
 offerRoutes.post('/angebote/neu', requireUser, async (c) => {
   const user = c.get('user')!;
-  const { text, result, errors, newImage, badgeIds } = await readOfferForm(c, user);
+  const { text, result, errors, newImage, badgeIds, groupId } = await readOfferForm(c, user);
 
   if (!result.ok || errors.length > 0) {
     // Show the form again with the entered values and the errors
@@ -246,6 +269,7 @@ offerRoutes.post('/angebote/neu', requireUser, async (c) => {
   }
 
   const id = await createOffer(user.id, result.value);
+  await setOfferGroup(id, user.id, groupId);
   await setOfferBadges(id, badgeIds);
   if (newImage) await setOfferImage(id, user.id, newImage);
   await publishOffer(id, true);
@@ -280,6 +304,7 @@ offerRoutes.get('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
     duration_days: offer.is_permanent ? 'dauer' : '7',
     season_start: offer.season_start ? String(offer.season_start) : '',
     season_end: offer.season_end ? String(offer.season_end) : '',
+    sichtbarkeit: offer.group_id ? String(offer.group_id) : '',
   };
 
   return c.html(await formPage(user, {
@@ -299,7 +324,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }
 
-  const { text, result, errors, newImage, removeImage, badgeIds } = await readOfferForm(c, user);
+  const { text, result, errors, newImage, removeImage, badgeIds, groupId } = await readOfferForm(c, user);
 
   if (!result.ok || errors.length > 0) {
     const action = `/angebote/${offer.id}/bearbeiten`;
@@ -308,6 +333,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
 
   // updateOffer only changes offers of this account (see WHERE in repository.ts)
   await updateOffer(offer.id, user.id, result.value);
+  await setOfferGroup(offer.id, user.id, groupId);
   await setOfferBadges(offer.id, badgeIds);
 
   // Photo: a new one replaces the old; "Foto entfernen" deletes it

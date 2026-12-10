@@ -21,6 +21,7 @@ import { siteRoutes } from './site/routes.ts';
 import { adminRoutes } from './admin/routes.ts';
 import { moderationRoutes } from './moderation/routes.ts';
 import { federationRoutes } from './federation/routes.ts';
+import { groupRoutes } from './groups/routes.ts';
 import { layout, notFound } from './views/layout.ts';
 
 export const app = new Hono();
@@ -65,6 +66,7 @@ app.route('/', messageRoutes);
 app.route('/', siteRoutes);
 app.route('/', adminRoutes);
 app.route('/', moderationRoutes);
+app.route('/', groupRoutes);
 // Last: /username matches almost any path (see users/routes.ts)
 app.route('/', userRoutes);
 

@@ -35,6 +35,7 @@ import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
 import { findOffersOfFollowed, follow, isFollowing, listFollowed, unfollow } from './follows.ts';
 import { listConversations } from '../messages/repository.ts';
 import { dashboard } from '../views/dashboard.ts';
+import { canSeeOffer, listMyGroups } from '../groups/repository.ts';
 import { followRemote, listRemoteFollows, unfollowRemote } from '../federation/follows.ts';
 import { findRemoteOffersOfFollowed } from '../federation/remote-offers.ts';
 import type { CurrentUser } from '../auth/sessions.ts';
@@ -58,6 +59,7 @@ async function dashboardPage(user: CurrentUser, remoteError = '', remoteInput = 
     remoteOffers: await findRemoteOffersOfFollowed(user.id),
     remoteError,
     remoteInput,
+    groups: await listMyGroups(user.id),
     warnings: await unreadWarnings(user.id),
   });
   return layout({ title: 'Meine Seite', user, body });
@@ -191,7 +193,7 @@ userRoutes.get(`/:username{${USERNAME}}`, async (c) => {
   const profile = await getProfile(c.req.param('username'));
   if (!profile) return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
 
-  const offers = await findActiveOffersOfUsername(profile.username);
+  const offers = await findActiveOffersOfUsername(profile.username, user?.id ?? null);
   const gallery = await listGallery(profile.id);
   const following = user ? await isFollowing(user.id, profile.id) : false;
   return c.html(
@@ -211,8 +213,13 @@ userRoutes.get(`/:username{${USERNAME}}/:id{[0-9]+}`, async (c) => {
   const isOwner = user?.id === offer?.user_id;
 
   // The offer must belong to the provider in the URL.
-  // Expired or taken offers are visible only to their owner.
-  if (!offer || offer.username !== c.req.param('username') || (!offer.is_active && !isOwner)) {
+  // Expired or taken offers are visible only to their owner; group-only
+  // offers to the group (and to moderation, which has to judge reports).
+  const isModeration = user !== null && (user.is_admin || user.is_moderator);
+  if (
+    !offer || offer.username !== c.req.param('username') || (!offer.is_active && !isOwner) ||
+    !(isModeration || (await canSeeOffer(offer, user?.id ?? null)))
+  ) {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }
 

@@ -8,7 +8,7 @@ Geplant oder bewusst verschoben. Größere Ideen stehen in [docs/ideen.md](docs/
 - **Instanzname und Logo** in den Instanz-Einstellungen statt in `.env`.
 - **Tippfehler-tolerante Suche** mit `pg_trgm`.
 - **Ortsdaten aufräumen:** genaue Orte abgelaufener Angebote nach 30 Tagen löschen.
-- **Gruppen** unterhalb einer Instanz (Ortsteile, Vereine).
+- **Gruppen über Instanzgrenzen** (Mitglieder anderer Server; braucht private Zustellung per ActivityPub).
 - **Warenwirtschaft:** API mit Zugangsschlüssel für gewerbliche Konten.
 - **Vollständiger Lizenztext** in `LICENSE`.
 

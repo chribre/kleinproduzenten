@@ -43,7 +43,8 @@ function mapAttributes() {
 //   - the result list: a side panel on large screens, a bottom sheet that
 //     can be pulled up on phones
 // public/map.js fills the list.
-export function mapPage(filterGroups: string[]) {
+// myGroups: the signed-in person's groups; with any, the panel gets the tabs "Alle" and "Gruppe"
+export function mapPage(filterGroups: string[], myGroups: { id: number; name: string }[]) {
   return html`
   <div class="map-app">
     <form class="search" id="filters" role="search" onsubmit="return false">
@@ -74,6 +75,15 @@ export function mapPage(filterGroups: string[]) {
     <aside class="side-panel" id="panel" data-sheet="peek">
       <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Liste größer oder kleiner ziehen"></button>
       <div class="panel-head">
+        ${myGroups.length > 0
+          ? html`<div class="panel-tabs" id="panel-tabs">
+              <button type="button" data-tab="alle" aria-pressed="true">Alle</button>
+              <button type="button" data-tab="gruppe" aria-pressed="false">Gruppe</button>
+              ${myGroups.length > 1
+                ? html`<select id="group-select" aria-label="Gruppe">${myGroups.map((g) => html`<option value="${g.id}">${g.name}</option>`)}</select>`
+                : html`<input type="hidden" id="group-select" value="${myGroups[0]!.id}">`}
+            </div>`
+          : ''}
         <!-- Both buttons only appear in the provider view -->
         <button type="button" class="link" id="close-provider" hidden>← Alle im Kartenausschnitt</button>
         <p class="panel-heading" id="panel-heading"></p>
@@ -103,6 +113,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
     <img class="offer-image ${offer.image_path ? '' : 'placeholder'}" src="${imageUrl(offer)}" alt="" style="background:${categoryColor(offer.category)}">
     <p class="category">${categoryLabel(offer.category)}</p>
     <h1>${offer.title}</h1>
+    ${offer.group_name ? html`<p class="notice">Nur für die Gruppe „${offer.group_name}“ sichtbar.</p>` : ''}
     ${badgeList(offer.badges)}
     <p class="price">${formatPrice(offer)}${quantity ? html` · ${quantity}` : ''}</p>
     <p class="remaining ${offer.is_active ? '' : 'inactive'}">${formatRemaining(offer)}${offer.is_permanent ? '' : html` (bis ${formatDate(offer.ends_at)})`}</p>
@@ -145,8 +156,9 @@ export function offerForm(options: {
   currentImage?: string | null; // when editing: the photo already uploaded
   badges: { all: Badge[]; selected: number[] }; // badges to choose from
   commercial: boolean; // commercial account? Otherwise some categories are disabled
+  groups: { id: number; name: string }[]; // own groups: the offer can be for one of them only
 }) {
-  const { action, values, errors, isEdit, currentImage, badges, commercial } = options;
+  const { action, values, errors, isEdit, currentImage, badges, commercial, groups } = options;
   const v = (name: string) => values[name] ?? '';
   const checked = (name: string) => (values[name] === 'on' ? 'checked' : '');
   const selected = (name: string, value: string) => (values[name] === value ? 'selected' : '');
@@ -227,6 +239,16 @@ export function offerForm(options: {
     </fieldset>
 
     ${badgeCheckboxes(badges.all, badges.selected)}
+
+    ${groups.length > 0
+      ? html`<label>Wer sieht das?
+          <select name="sichtbarkeit">
+            <option value="">Alle</option>
+            ${groups.map((g) => html`<option value="${g.id}" ${selected('sichtbarkeit', String(g.id))}>Nur Gruppe „${g.name}“</option>`)}
+          </select>
+          <span class="hint">Angebote nur für eine Gruppe erscheinen nirgends öffentlich und gehen nicht an andere Instanzen.</span>
+        </label>`
+      : ''}
 
     <fieldset>
       <legend>Laufzeit</legend>

@@ -22,6 +22,7 @@
 //   POST /melden                                 report to moderation (any signed-in user, max. 5 per day)
 
 import { createBadge, deleteBadge, listBadges, updateBadge } from '../badges/repository.ts';
+import { canSeeOffer } from '../groups/repository.ts';
 import { Hono } from 'hono';
 import { requireAdmin, requireUser } from '../auth/sessions.ts';
 import { html } from 'hono/html';
@@ -254,7 +255,8 @@ adminRoutes.post('/melden', requireUser, async (c) => {
   const user = c.get('user')!;
   const form = await c.req.parseBody();
   const reason = String(form['reason'] ?? '').trim().slice(0, 1000);
-  const offer = form['offer_id'] ? await getOffer(Number(form['offer_id'])) : undefined;
+  const found = form['offer_id'] ? await getOffer(Number(form['offer_id'])) : undefined;
+  const offer = found && (await canSeeOffer(found, user.id)) ? found : undefined;
   const profile = form['username'] ? await getProfile(String(form['username'])) : undefined;
 
   if (!reason || (!offer && !profile)) {

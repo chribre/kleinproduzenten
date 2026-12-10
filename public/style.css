@@ -169,6 +169,18 @@ form .chip, .chip {
 .panel-head [hidden] { display: none; }
 .panel-head #provider-page { margin-bottom: 0.6rem; }
 .panel-heading { margin: 0.5rem 0; color: var(--muted); font-size: 0.9rem; }
+/* Tabs "Alle" / "Gruppe" (only for group members) */
+.panel-tabs { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.6rem; }
+.panel-tabs button { padding: 0.25rem 0.8rem; border-radius: 999px; font-size: 0.9rem; background: #fff; color: var(--text); border: 1px solid var(--border); }
+.panel-tabs button[aria-pressed="true"] { background: var(--green); color: #fff; border-color: var(--green); }
+.panel-tabs select { width: auto; margin: 0; padding: 0.2rem; font-size: 0.9rem; }
+/* Group requests above the offers in the group tab */
+.group-posts-box { flex-shrink: 0; background: var(--green-light); border-radius: 8px; padding: 0.5rem 0.75rem; font-size: 0.9rem; }
+.group-post { margin: 0 0 0.35rem; }
+ul.group-posts { list-style: none; padding: 0; }
+ul.group-posts li { border-bottom: 1px solid var(--border); padding: 0.5rem 0; }
+ul.group-posts li p { margin: 0 0 0.2rem; }
+.new-group summary { cursor: pointer; color: var(--green); text-decoration: underline; }
 .offer-list { flex: 1; overflow-y: auto; padding: 0 1rem 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
 
 .offer-card { flex-shrink: 0; display: flex; gap: 0.75rem; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }

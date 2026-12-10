@@ -103,7 +103,7 @@ federationRoutes.get(`/ap/u/:username{${USERNAME}}`, (c) => userActor(c, c.req.p
 federationRoutes.get(`/ap/u/:username{${USERNAME}}/outbox`, async (c) => {
   const username = c.req.param('username');
   if (!(await getProfile(username))) return c.json({ error: 'not found' }, 404);
-  const notes = (await findActiveOffersOfUsername(username)).map(offerNote);
+  const notes = (await findActiveOffersOfUsername(username, null)).map(offerNote);
   return activityJson(c, collection(ap.userOutbox(username), notes, notes.length));
 });
 
@@ -117,7 +117,7 @@ federationRoutes.get(`/ap/u/:username{${USERNAME}}/followers`, async (c) => {
 federationRoutes.get('/ap/instanz', async (c) => activityJson(c, instanceActor((await instanceKeys()).publicKey)));
 
 federationRoutes.get('/ap/instanz/outbox', async (c) => {
-  const notes = (await findOffersOnMap({})).map(offerNote);
+  const notes = (await findOffersOnMap({}, null)).map(offerNote);
   return activityJson(c, collection(ap.instanceOutbox, notes, notes.length));
 });
 
@@ -128,7 +128,7 @@ federationRoutes.get('/ap/instanz/followers', async (c) => {
 
 async function offerObject(c: Context, id: number) {
   const offer = await getOffer(id);
-  if (!offer || !offer.is_active) return c.json({ error: 'not found' }, 404);
+  if (!offer || !offer.is_active || offer.group_id !== null) return c.json({ error: 'not found' }, 404);
   return activityJson(c, { '@context': CONTEXT, ...offerNote(offer) });
 }
 

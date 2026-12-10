@@ -17,7 +17,8 @@
 - Kontoart **privat** oder **gewerblich**. Manche Kategorien (Wurst und Fleisch) nur für gewerbliche Konten.
 - **Nachrichten:** „Anfragen“ unter einem Angebot oder „Nachricht senden“ auf der Anbieterseite.
 - **Folgen:** Angebote gefolgter Anbietender stehen auf „Meine Seite“.
-- **Auszeichnungen** (z. B. „Bioland“, „Natur im Garten“): Admins legen sie an, optional mit Logo; Anbietende wählen sie selbst aus. Auf der Kachel steht ein Siegel-Logo am rechten Rand oder ein Text-Chip mit „+N“; alle stehen auf der Angebotsseite. Von der Moderation geprüfte bekommen ein ✓.
+- **Gruppen:** Jede Person kann eine Gruppe gründen und andere per Benutzername einladen; Eingeladene sagen auf „Meine Seite“ zu. Auf der Karte zeigt der Reiter „Gruppe“ die Angebote der Mitglieder (überall, nicht nur im Ausschnitt) und darüber die Gesuche der Gruppe („Suche Erdbeeren“, 14 Tage sichtbar). Angebote können „Nur für Gruppe X“ sein: Sie erscheinen nirgends öffentlich und werden nicht föderiert. Wer austritt oder entfernt wird, verliert seine Gruppen-Angebote dort; das Löschen der Gruppe löscht auch sie. Die Gründerin oder der Gründer lädt ein, entfernt Mitglieder und Gesuche und löscht die Gruppe; Sperren bleibt Sache der Moderation, die gemeldete Gruppen-Angebote ansehen kann.
+- **Auszeichnungen** (z. B. „Bioland“, „Natur im Garten“): Admins legen sie an, optional mit Logo; Anbietende wählen sie selbst aus. Auf der Kachel steht ein Siegel-Logo am rechten Rand oder ein Text-Chip mit „+N“; alle stehen auf der Angebotsseite. Von der Moderation geprüfte bekommen ein ✓; zurücknehmen kann das nur ein Admin.
 
 ## Rollen
 

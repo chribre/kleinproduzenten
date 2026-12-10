@@ -56,6 +56,14 @@ export function formatRemainingUntil(endsAt: Date, now: Date = new Date()): stri
   return `noch ${days} Tage`;
 }
 
+// Age of a post: "heute", "gestern", "vor 3 Tagen"
+export function formatAge(createdAt: Date, now: Date = new Date()): string {
+  const days = Math.floor((now.getTime() - createdAt.getTime()) / (24 * 60 * 60 * 1000));
+  if (days <= 0) return 'heute';
+  if (days === 1) return 'gestern';
+  return `vor ${days} Tagen`;
+}
+
 // Season as text, e.g. "Aug–Okt"
 export function seasonLabel(offer: Offer): string {
   if (!offer.season_start || !offer.season_end) return 'ganzjährig';

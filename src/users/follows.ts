@@ -5,6 +5,7 @@
 
 import { sql } from '../db.ts';
 import { offerColumns, type Offer } from '../offers/repository.ts';
+import { offerVisibleTo } from '../groups/repository.ts';
 
 export async function follow(followerId: number, followeeId: number): Promise<void> {
   if (followerId === followeeId) return; // you cannot follow yourself
@@ -45,6 +46,7 @@ export async function findOffersOfFollowed(userId: number): Promise<Offer[]> {
     JOIN follows ON follows.followee_id = offers.user_id AND follows.follower_id = ${userId}
     WHERE offers.status = 'active' AND NOT offers.hidden AND users.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()
       AND in_saison(offers.season_start, offers.season_end)
+      AND ${offerVisibleTo(userId)}
     ORDER BY offers.created_at DESC
     LIMIT 500
   `;

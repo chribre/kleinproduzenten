@@ -314,6 +314,42 @@ await sql`
   SELECT ${kundin!.id}, id FROM users WHERE username IN ('peenehof', 'roebeler_imkerei')
 `;
 
+// ---------- Groups ----------
+
+// "Gartenfreunde Seenplatte", founded by gartenhof_lindner: Kerstin and Peenehof
+// are members, Anke Penzlin is invited. One offer is only for the group,
+// and there are two requests.
+const [garden] = await sql<{ id: number }[]>`
+  INSERT INTO groups (name, description, owner_id)
+  SELECT 'Gartenfreunde Seenplatte', 'Wir tauschen Überschüsse aus unseren Gärten.', id FROM users WHERE username = 'gartenhof_lindner'
+  RETURNING id
+`;
+await sql`
+  INSERT INTO group_members (group_id, user_id, accepted)
+  SELECT ${garden!.id}, id, username <> 'anke_penzlin' FROM users
+  WHERE username IN ('gartenhof_lindner', 'peenehof', 'anke_penzlin') OR id = ${kundin!.id}
+`;
+await sql`
+  UPDATE offers SET group_id = ${garden!.id}
+  WHERE id = (SELECT min(offers.id) FROM offers JOIN users ON users.id = offers.user_id WHERE users.username = 'gartenhof_lindner')
+`;
+await sql`
+  INSERT INTO group_posts (group_id, user_id, body, created_at)
+  SELECT ${garden!.id}::int, id, 'Suche Erdbeerpflanzen zum Tauschen, wer hat Ableger?', now() - interval '2 days' FROM users WHERE username = 'peenehof'
+  UNION ALL
+  SELECT ${garden!.id}::int, ${kundin!.id}::int, 'Hat jemand Rhabarber übrig? Ich backe am Wochenende.', now()
+`;
+
+// A second group with an open invitation for Kerstin (shown on her dashboard)
+const [bees] = await sql<{ id: number }[]>`
+  INSERT INTO groups (name, owner_id) SELECT 'Imkerrunde Röbel', id FROM users WHERE username = 'roebeler_imkerei' RETURNING id
+`;
+await sql`
+  INSERT INTO group_members (group_id, user_id, accepted)
+  SELECT ${bees!.id}::int, id, true FROM users WHERE username = 'roebeler_imkerei'
+  UNION ALL SELECT ${bees!.id}::int, ${kundin!.id}::int, false
+`;
+
 // ---------- Admin, house rules, news, report, application ----------
 
 // Admin account for trying the instance settings. Log in: admin@test.invalid
