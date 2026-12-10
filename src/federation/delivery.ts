@@ -58,7 +58,7 @@ export function startDeliveryWorker(): void {
     try {
       await processDeliveries();
     } catch (error) {
-      console.error('Zustellung fehlgeschlagen:', error);
+      console.error('Delivery failed:', error);
     } finally {
       running = false;
     }

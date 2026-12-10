@@ -186,7 +186,7 @@ await migrate();
 
 // Delete old test accounts (offers and sessions go with them via ON DELETE CASCADE)
 const removed = await sql`DELETE FROM users WHERE email LIKE '%@test.invalid'`;
-if (removed.count > 0) console.log(`${removed.count} alte Testkonten gelöscht.`);
+if (removed.count > 0) console.log(`${removed.count} old test accounts deleted.`);
 
 const passwordHash = await hashPassword(PASSWORD);
 
@@ -231,7 +231,7 @@ for (const provider of providers) {
   // Sample images for the gallery ("beispiel:" = bundled file, not an upload)
   for (const image of provider.gallery) await addGalleryImage(user!.id, `beispiel:${image}`);
 
-  console.log(`${provider.name} (${provider.town}): ${count} ${count === 1 ? 'Angebot' : 'Angebote'}`);
+  console.log(`${provider.name} (${provider.town}): ${count} ${count === 1 ? 'offer' : 'offers'}`);
 }
 
 // Sample conversation: the second test account asks the first, the first replies.
@@ -517,7 +517,7 @@ for (const pro of professionals) {
     await createOffer(user!.id, offer);
     offerCount++;
   }
-  console.log(`${pro.name} (${pro.town}): ${vegetables.length} Angebote`);
+  console.log(`${pro.name} (${pro.town}): ${vegetables.length} offers`);
 }
 
 // Peenehof is a commercial farm and also offers sausage
@@ -594,10 +594,10 @@ await sql`
     AND user_id IN (SELECT id FROM users WHERE email LIKE '%@test.invalid')
 `;
 
-console.log(`\nFertig: ${providers.length + professionals.length} Testkonten, ${offerCount} Angebote, 1 Konto ohne Angebote (kundin@test.invalid), 4 Beispiel-Gespräche.`);
-console.log(`Anmelden z. B. mit ${providers[0]!.username}@test.invalid und dem Passwort "${PASSWORD}".`);
-console.log(`Instanz-Einstellungen: admin@test.invalid (gleiches Passwort), dann „Admin“ im Menü.`);
-console.log(`Moderation: moderation@test.invalid (gleiches Passwort), dann „Moderation“ im Menü.`);
-console.log('Tipp: In .env MAP_CENTER=53.5,12.95,9 setzen, dann startet die Karte über der Seenplatte.');
+console.log(`\nDone: ${providers.length + professionals.length} test accounts, ${offerCount} offers, 1 account without offers (kundin@test.invalid), 4 sample conversations, 2 groups.`);
+console.log(`Log in e.g. as ${providers[0]!.username}@test.invalid with the password "${PASSWORD}".`);
+console.log('Instance settings: admin@test.invalid (same password), then "Admin" in the menu.');
+console.log('Moderation: moderation@test.invalid (same password), then "Moderation" in the menu.');
+console.log('Tip: set MAP_CENTER=53.5,12.95,9 in .env, then the map starts over the Seenplatte.');
 
 await sql.end();

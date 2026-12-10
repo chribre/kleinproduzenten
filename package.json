@@ -1,7 +1,7 @@
 {
   "name": "kleinproduzenten",
   "version": "0.1.0",
-  "description": "Kartenbasierte Kleinanzeigen für Lebensmittel, selbst hostbar und föderiert",
+  "description": "Map-based classifieds for food, self-hostable and federated",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",

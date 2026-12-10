@@ -13,5 +13,5 @@ await migrate();
 startDeliveryWorker();
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(`${config.instanceName} läuft auf http://localhost:${info.port}`);
+  console.log(`${config.instanceName} running on http://localhost:${info.port}`);
 });

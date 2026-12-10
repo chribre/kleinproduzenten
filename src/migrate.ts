@@ -26,7 +26,7 @@ export async function migrate(): Promise<void> {
   // Before the first release all migrations were merged into 001_schema.sql.
   // A database created with the old files cannot be upgraded: recreate it.
   if (doneNames.has('001_grundgeruest.sql')) {
-    throw new Error('Die Datenbank stammt aus einer Testversion vor 001_schema.sql. Bitte neu anlegen (siehe docs/installation.md).');
+    throw new Error('This database comes from a test version before 001_schema.sql. Please recreate it (see docs/installation.md).');
   }
 
   const files = (await readdir(folder)).filter((f) => f.endsWith('.sql')).sort();
@@ -34,7 +34,7 @@ export async function migrate(): Promise<void> {
   for (const file of files) {
     if (doneNames.has(file)) continue;
 
-    console.log(`Migration läuft: ${file}`);
+    console.log(`Running migration: ${file}`);
     const content = await readFile(join(folder, file), 'utf8');
 
     // One transaction per file: either the whole file applies or nothing does.
@@ -48,6 +48,6 @@ export async function migrate(): Promise<void> {
 // When started directly (npm run migrate): migrate and exit.
 if (import.meta.filename === process.argv[1]) {
   await migrate();
-  console.log('Migrationen fertig.');
+  console.log('Migrations done.');
   await sql.end();
 }

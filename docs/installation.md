@@ -19,7 +19,7 @@ Alle Einstellungen stehen in [.env.example](../.env.example).
 
 ## Datenbank neu anlegen
 
-Nötig für Testinstallationen von vor dem Dezember 2026: Damals bestand das Schema aus 16 einzelnen Dateien, heute aus `migrations/001_schema.sql`. Beim Start erscheint dann der Hinweis „Bitte neu anlegen“. Alle Konten und Angebote gehen dabei verloren.
+Nötig für Testinstallationen von vor dem Dezember 2026: Damals bestand das Schema aus 16 einzelnen Dateien, heute aus `migrations/001_schema.sql`. Beim Start erscheint dann der Hinweis „Please recreate it“. Alle Konten und Angebote gehen dabei verloren.
 
 ```sh
 docker compose down

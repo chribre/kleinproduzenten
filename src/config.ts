@@ -6,7 +6,7 @@
 function read(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
   if (value === undefined || value === '') {
-    throw new Error(`Die Einstellung ${name} fehlt. Siehe .env.example.`);
+    throw new Error(`The setting ${name} is missing. See .env.example.`);
   }
   return value;
 }

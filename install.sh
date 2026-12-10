@@ -9,18 +9,18 @@
 set -e
 
 if ! command -v docker >/dev/null 2>&1; then
-  echo "Docker fehlt. Installation: https://docs.docker.com/engine/install/"
+  echo "Docker is missing. Installation: https://docs.docker.com/engine/install/"
   exit 1
 fi
 
 if [ -f .env ]; then
-  echo ".env gibt es schon. Starte mit den vorhandenen Einstellungen."
+  echo ".env already exists. Starting with the existing settings."
 else
-  printf "Domain der Instanz (z. B. ernte.dorf-a.de, leer = localhost): "
+  printf "Domain of the instance (e.g. ernte.dorf-a.de, empty = localhost): "
   read -r domain
-  printf "Name der Instanz (z. B. Ernte Dorf A): "
+  printf "Name of the instance (e.g. Ernte Dorf A): "
   read -r name
-  printf "Kartenmitte als Breite,Länge,Zoom (leer = Deutschland): "
+  printf "Map centre as latitude,longitude,zoom (empty = Germany): "
   read -r center
 
   password=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
@@ -32,12 +32,12 @@ MAP_CENTER=${center:-51.16,10.45,6}
 MAP_STYLE_URL=https://tiles.openfreemap.org/styles/liberty
 TIMEZONE=Europe/Berlin
 ENV
-  echo ".env geschrieben."
+  echo ".env written."
 fi
 
 docker compose up -d --build
 
 domain=$(grep '^DOMAIN=' .env | cut -d= -f2)
 echo
-echo "Fertig: https://$domain"
-echo "Das erste Konto, das sich dort registriert, wird Admin. Am besten gleich selbst anlegen."
+echo "Done: https://$domain"
+echo "The first account registered there becomes admin. Best create it yourself right away."
