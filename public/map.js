@@ -28,7 +28,6 @@ const listElement = document.getElementById('list');
 const headingElement = document.getElementById('panel-heading');
 const filterForm = document.getElementById('filters');
 const closeProviderButton = document.getElementById('close-provider');
-const providerPageLink = document.getElementById('provider-page');
 const panel = document.getElementById('panel');
 const sheetHandle = document.getElementById('sheet-handle');
 const groupMenu = document.getElementById('group-menu'); // only for group members
@@ -310,8 +309,6 @@ function switchToProvider(provider) {
 function updatePanelHeader() {
   // The provider view has a button back to the map area and a link to the provider page
   closeProviderButton.hidden = state.mode !== 'provider';
-  providerPageLink.hidden = state.mode !== 'provider';
-  if (state.provider) providerPageLink.href = `/${state.provider.username}`;
   if (groupMenu) {
     groupMenu.hidden = state.mode === 'provider';
     groupAll.checked = state.groupIds.length === 0;

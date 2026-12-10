@@ -86,10 +86,9 @@ export function mapPage(filterGroups: string[], myGroups: { id: number; name: st
     <aside class="side-panel" id="panel" data-sheet="peek">
       <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Liste größer oder kleiner ziehen"></button>
       <div class="panel-head">
-        <!-- Both buttons only appear in the provider view -->
+        <!-- Only in the provider view: back to all offers in the map area -->
         <button type="button" class="link" id="close-provider" hidden>← Alle im Kartenausschnitt</button>
         <p class="panel-heading" id="panel-heading"></p>
-        <a class="button small" id="provider-page" hidden>Zur Anbieterseite →</a>
       </div>
       <div id="list" class="offer-list" aria-live="polite"></div>
     </aside>
