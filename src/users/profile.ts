@@ -1,7 +1,7 @@
-// Anbieterprofile: lesen, prüfen und speichern.
+// Provider profiles: read, validate and save.
 //
-// Ein Profil gehört zu genau einem Konto (Tabelle users). Öffentlich sichtbar
-// sind Name, Bild, Beschreibung, Verfügbarkeitszeiten und der ungefähre Ort.
+// A profile belongs to exactly one account (table users). Public are the name,
+// picture, description, availability and the approximate location.
 
 import { userBadgesJson, type BadgeLabel } from '../badges/repository.ts';
 import { sql } from '../db.ts';
@@ -14,13 +14,13 @@ export type Profile = {
   bio: string;
   availability: string;
   place_name: string;
-  lat: number | null; // öffentlicher Ort (vergröbert oder freigegeben)
+  lat: number | null; // public location (coarsened, or exact if allowed)
   lon: number | null;
   location_is_exact_public: boolean;
   avatar_path: string | null;
   website: string;
-  account_type: 'privat' | 'gewerblich'; // Garten/Hobby oder Hof/Betrieb
-  badges: BadgeLabel[]; // Auszeichnungen (siehe src/badges)
+  account_type: 'privat' | 'gewerblich'; // private garden or commercial farm/business
+  badges: BadgeLabel[]; // badges and seals (see src/badges)
 };
 
 export async function getProfile(username: string): Promise<Profile | undefined> {
@@ -29,12 +29,12 @@ export async function getProfile(username: string): Promise<Profile | undefined>
            ST_Y(location_public::geometry) AS lat, ST_X(location_public::geometry) AS lon,
            location_is_exact_public, avatar_path, website, account_type,
            ${userBadgesJson} AS badges
-    FROM users WHERE username = ${username} AND status = 'active' -- gesperrte und noch nicht freigegebene Konten sind unsichtbar
+    FROM users WHERE username = ${username} AND status = 'active' -- blocked and pending accounts are invisible
   `;
   return rows[0];
 }
 
-// Für das Bearbeiten: dazu der genaue Ort, den nur die Person selbst sieht
+// For editing: includes the exact location, visible only to the owner
 export async function getOwnProfile(userId: number) {
   const rows = await sql<(Profile & { exact_lat: number | null; exact_lon: number | null })[]>`
     SELECT id, username, display_name, bio, availability, place_name,
@@ -51,10 +51,10 @@ export type ProfileInput = {
   bio: string;
   availability: string;
   placeName: string;
-  location: Point | null; // null = kein Ort (nur bei alten Konten; Formulare verlangen einen)
+  location: Point | null; // null = no location (old accounts only; forms require one)
   locationIsExactPublic: boolean;
-  website?: string; // eigene Webseite (leer = keine); fehlt das Feld, bleibt die alte
-  accountType?: 'privat' | 'gewerblich'; // fehlt das Feld, bleibt die alte
+  website?: string; // own website ('' = none); undefined keeps the current value
+  accountType?: 'privat' | 'gewerblich'; // undefined keeps the current value
 };
 
 export function parseProfileForm(form: Record<string, string>):
@@ -75,14 +75,14 @@ export function parseProfileForm(form: Record<string, string>):
   const placeName = text('place_name');
   if (placeName.length > 100) errors.push('Die Ortsangabe darf höchstens 100 Zeichen lang sein.');
 
-  // Webseite: freiwillig; ohne http(s):// davor ergänzen wir https://
+  // Website is optional; https:// is added when no scheme is given
   let website = text('website');
   if (website !== '' && !/^https?:\/\//i.test(website)) website = `https://${website}`;
   if (website !== '' && (website.length > 200 || !URL.canParse(website))) {
     errors.push('Die Webseite sieht nicht wie eine Adresse aus (z. B. www.mein-hof.de).');
   }
 
-  // Der Standort ist Pflicht (die Seite arbeitet mit einer Karte)
+  // A location is required (the site is map based)
   const location: Point = { lat: Number(text('lat')), lon: Number(text('lon')) };
   if (text('lat') === '' || text('lon') === '' || !isValidPoint(location)) {
     errors.push('Bitte tippe auf der Karte auf deinen Standort.');
@@ -99,7 +99,7 @@ export function parseProfileForm(form: Record<string, string>):
 }
 
 export async function updateProfile(userId: number, input: ProfileInput): Promise<void> {
-  // Wie bei Angeboten: öffentlich nur der vergröberte Punkt, außer freigegeben
+  // As with offers: publicly only the coarsened point, unless the exact one is allowed
   const exact = input.location;
   const shown = exact && !input.locationIsExactPublic ? coarsen(exact) : exact;
   const toWkt = (p: Point | null) => (p ? `SRID=4326;POINT(${p.lon} ${p.lat})` : null);
@@ -120,17 +120,17 @@ export async function updateProfile(userId: number, input: ProfileInput): Promis
 }
 
 // ---------------------------------------------------------------------------
-// Profilbild und Bildergalerie
+// Profile picture and gallery
 //
-// In der Datenbank steht nur der Dateiname. Die Datei selbst speichert
-// bzw. löscht src/uploads.ts.
+// The database stores only the file name; src/uploads.ts saves and deletes
+// the files.
 
 export const MAX_GALLERY_IMAGES = 12;
 
 export type GalleryImage = { id: number; path: string };
 
-// Setzt ein neues Profilbild (oder null = keins) und gibt das alte zurück,
-// damit die alte Datei gelöscht werden kann.
+// Sets a new profile picture (or null = none) and returns the old one, so its
+// file can be deleted.
 export async function setAvatar(userId: number, path: string | null): Promise<string | null> {
   const [old] = await sql<{ avatar_path: string | null }[]>`SELECT avatar_path FROM users WHERE id = ${userId}`;
   await sql`UPDATE users SET avatar_path = ${path} WHERE id = ${userId}`;
@@ -147,8 +147,8 @@ export async function addGalleryImage(userId: number, path: string): Promise<voi
   await sql`INSERT INTO profile_images (user_id, path) VALUES (${userId}, ${path})`;
 }
 
-// Löscht nur Bilder, die zu diesem Konto gehören. Gibt die Dateinamen der
-// gelöschten Bilder zurück.
+// Deletes only images of this account. Returns the file names of the deleted
+// images.
 export async function removeGalleryImages(userId: number, ids: number[]): Promise<string[]> {
   if (ids.length === 0) return [];
   const rows = await sql<{ path: string }[]>`

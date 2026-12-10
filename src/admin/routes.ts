@@ -1,21 +1,21 @@
-// Instanz-Einstellungen (/admin): nur für Admins (das erste Konto einer Instanz ist automatisch Admin).
+// Instance settings (/admin): admins only (the first account of an instance becomes admin).
 //
-//   GET  /admin                                  alles auf einer Seite
-//   POST /admin/einstellungen                    Registrierungsmodus, Hausregeln, Ausschlussliste, Impressum, eigenes CSS
-//   POST /admin/einladungen                      neuen Einladungslink erzeugen
+//   GET  /admin                                  everything on one page
+//   POST /admin/einstellungen                    registration mode, house rules, blocked terms, imprint, custom CSS
+//   POST /admin/einladungen                      create an invite link
 //   POST /admin/einladungen/:code/loeschen
-//   POST /admin/moderation                       Moderationsrolle vergeben (Meldungen, Anträge, Konten: siehe /moderation)
+//   POST /admin/moderation                       grant the moderator role (reports, applications, accounts: see /moderation)
 //   POST /admin/moderation/:id/entziehen
-//   GET  /admin/neuigkeiten/neu                  Formular für einen neuen Beitrag
-//   POST /admin/neuigkeiten                      Beitrag veröffentlichen
-//   GET  /admin/neuigkeiten/:id                  Beitrag bearbeiten
-//   POST /admin/neuigkeiten/:id                  Änderungen speichern
-//   POST /admin/neuigkeiten/:id/loeschen         Beitrag und seine hochgeladenen Bilder löschen
-//   POST /admin/auszeichnungen                   neue Auszeichnung (z. B. „Öko-zertifiziert“)
+//   GET  /admin/neuigkeiten/neu                  form for a new post
+//   POST /admin/neuigkeiten                      publish a post
+//   GET  /admin/neuigkeiten/:id                  edit a post
+//   POST /admin/neuigkeiten/:id                  save changes
+//   POST /admin/neuigkeiten/:id/loeschen         delete a post and its uploaded images
+//   POST /admin/auszeichnungen                   new badge (e.g. "Öko-zertifiziert")
 //   POST /admin/auszeichnungen/:id/loeschen
-//   POST /admin/bilder                           Bild für einen Beitrag hochladen (antwortet mit JSON)
+//   POST /admin/bilder                           upload an image for a post (answers with JSON)
 //
-//   POST /melden                                 Meldung an die Moderation (für alle Angemeldeten, max. 5 pro Tag)
+//   POST /melden                                 report to moderation (any signed-in user, max. 5 per day)
 
 import { createBadge, deleteBadge, listBadges } from '../badges/repository.ts';
 import { Hono } from 'hono';
@@ -49,10 +49,10 @@ import {
 
 export const adminRoutes = new Hono();
 
-// Höchstzahl Meldungen pro Konto in 24 Stunden (Moderation und Admins ausgenommen)
+// Maximum reports per account in 24 hours (moderators and admins exempt)
 const REPORTS_PER_DAY = 5;
 
-// Alle Admin-Adressen verlangen ein Admin-Konto
+// Every admin path requires an admin account
 adminRoutes.use('/admin', requireAdmin);
 adminRoutes.use('/admin/*', requireAdmin);
 
@@ -68,7 +68,7 @@ adminRoutes.get('/admin', async (c) => {
   return c.html(layout({ title: 'Instanz-Einstellungen', user: c.get('user'), body }));
 });
 
-// Formulartext holen, Leerraum am Rand entfernen und auf eine Höchstlänge kürzen
+// Form text: trimmed and cut to a maximum length
 async function readForm(c: { req: { parseBody: () => Promise<unknown> } }) {
   const form = (await c.req.parseBody()) as Record<string, string>;
   return (name: string, max: number) => (form[name] ?? '').trim().slice(0, max);
@@ -97,7 +97,7 @@ adminRoutes.post('/admin/einladungen/:code/loeschen', async (c) => {
   return c.redirect('/admin#einladungen');
 });
 
-// Moderationsrolle vergeben (Auswahl im Formular) oder entziehen
+// Grant the moderator role (picked in the form) or revoke it
 adminRoutes.post('/admin/moderation', async (c) => {
   const field = await readForm(c);
   const userId = await findAccountId(field('account', 100));
@@ -147,7 +147,7 @@ adminRoutes.post('/admin/neuigkeiten/:id{[0-9]+}/loeschen', async (c) => {
   return c.redirect('/admin#neuigkeiten');
 });
 
-// Neue Auszeichnung, optional mit Bild (z. B. Logo eines Gütesiegels; JPEG, PNG oder WebP)
+// New badge, optionally with an image (e.g. a seal logo; JPEG, PNG or WebP)
 adminRoutes.post('/admin/auszeichnungen', async (c) => {
   const form = await c.req.parseBody();
   const name = String(form['name'] ?? '').trim().slice(0, 40);
@@ -172,7 +172,7 @@ adminRoutes.post('/admin/auszeichnungen/:id{[0-9]+}/loeschen', async (c) => {
   return c.redirect('/admin#auszeichnungen');
 });
 
-// Bild hochladen. Das Skript public/news-editor.js fügt die Adresse dann in den Text ein.
+// Image upload. public/news-editor.js then inserts the URL into the text.
 adminRoutes.post('/admin/bilder', async (c) => {
   const file = filesFrom((await c.req.parseBody())['image'])[0];
   if (!file) return c.json({ error: 'Kein Bild ausgewählt.' }, 400);
@@ -181,7 +181,7 @@ adminRoutes.post('/admin/bilder', async (c) => {
   return c.json({ url: uploadUrl(upload.path) });
 });
 
-// Meldung von Angemeldeten: entweder zu einem Angebot (offer_id) oder zu einem Konto (username)
+// Report by a signed-in user: about an offer (offer_id) or an account (username)
 adminRoutes.post('/melden', requireUser, async (c) => {
   const user = c.get('user')!;
   const form = await c.req.parseBody();
@@ -195,8 +195,8 @@ adminRoutes.post('/melden', requireUser, async (c) => {
   const target = { offerId: offer?.id ?? null, userId: offer ? null : profile!.id };
   const back = offer ? `/${offer.username}/${offer.id}` : `/${profile!.username}`;
 
-  // Gegen Missbrauch (Moderation und Admins ausgenommen): pro Angebot bzw. Konto nur eine
-  // offene Meldung, und höchstens REPORTS_PER_DAY Meldungen in 24 Stunden
+  // Abuse protection (moderators and admins exempt): one open report per offer
+  // or account, and at most REPORTS_PER_DAY reports in 24 hours
   if (!user.is_admin && !user.is_moderator) {
     const limits = await reportLimits(user.id, target.offerId, target.userId);
     const problem = limits.open_same > 0

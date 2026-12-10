@@ -1,4 +1,4 @@
-/* Gestaltung der Seiten. Bewusst schlicht: gut lesbar, auch auf alten Handys. */
+/* Site styles. Deliberately plain: readable, also on old phones. */
 
 :root {
   --green: #33691e;
@@ -10,13 +10,13 @@
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
   line-height: 1.5;
-  accent-color: var(--green); /* Häkchen und Auswahlknöpfe in Grün */
+  accent-color: var(--green); /* checkboxes and radio buttons in green */
 }
 
 body { margin: 0; }
 main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
 a { color: var(--green); }
-/* hidden soll immer verstecken, auch wenn eine Regel display setzt */
+/* hidden always hides, even when a rule sets display */
 [hidden] { display: none !important; }
 textarea.code { font-family: ui-monospace, monospace; font-size: 0.85rem; }
 .season { display: flex; gap: 1rem; flex-wrap: wrap; }
@@ -24,17 +24,17 @@ textarea.code { font-family: ui-monospace, monospace; font-size: 0.85rem; }
 .topbar {
   display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between;
   padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); background: var(--green-light);
-  position: sticky; top: 0; z-index: 20; /* bleibt beim Scrollen oben stehen */
+  position: sticky; top: 0; z-index: 20; /* stays on top while scrolling */
 }
 .topbar nav { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-/* Links neben dem Titel (Karte, Neuigkeiten, Über), rechts die Konto-Links */
+/* Next to the title: map, news, about; on the right: account links */
 .menu { flex: 1; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
 .site-nav a { text-decoration: none; color: var(--text); }
 .site-nav a:hover { color: var(--green); text-decoration: underline; }
 .brand { font-weight: 700; font-size: 1.2rem; text-decoration: none; }
 .menu-toggle, .back-link { display: none; }
 
-/* Handy: Kopfzeile in einer Zeile, Navigation hinter dem Menüknopf */
+/* Phones: header in one line, navigation behind the menu button */
 @media (max-width: 760px) {
   .topbar { flex-wrap: nowrap; padding: 0.4rem 0.75rem; }
   .back-link { display: inline; text-decoration: none; font-size: 1.4rem; line-height: 1; padding: 0.2rem 0.4rem 0.2rem 0; }
@@ -50,7 +50,7 @@ textarea.code { font-family: ui-monospace, monospace; font-size: 0.85rem; }
   }
   .topbar.open .menu { display: flex; }
   .topbar nav { flex-direction: column; align-items: stretch; gap: 0; }
-  /* Im Menü sehen alle Einträge gleich aus: schlichter Text, eine Zeile pro Eintrag */
+  /* In the menu all entries look the same: plain text, one line each */
   .topbar nav > a, .topbar nav > form { padding: 0.75rem 1rem; border-top: 1px solid #eee; }
   .topbar .menu a, .topbar .menu button.link {
     color: var(--text); text-decoration: none; background: none; border: none; border-radius: 0;
@@ -58,7 +58,7 @@ textarea.code { font-family: ui-monospace, monospace; font-size: 0.85rem; }
   }
   .topbar .menu a { border-top: 1px solid #eee; }
   .topbar .menu a.button { margin: 0; padding: 0.75rem 1rem; }
-  /* Konto-Einträge als eigene, leicht grün getönte Gruppe; "Angebot einstellen" grün hervorgehoben */
+  /* Account entries as their own lightly tinted group; "Angebot einstellen" highlighted */
   .topbar .user-nav { background: var(--green-light); border-top: 2px solid #c5e1a5; }
   .topbar .user-nav > a, .topbar .user-nav > form { border-top-color: #dcedc8; }
   .topbar .menu .user-nav a.button { color: var(--green); font-weight: 600; }
@@ -72,7 +72,7 @@ button.link { background: none; border: none; color: var(--green); padding: 0; t
 button.danger, .danger { color: var(--danger); }
 form.inline { display: inline; }
 
-/* Formulare */
+/* Forms */
 form label { display: block; margin: 0.75rem 0; }
 form input:not([type=checkbox]):not([type=radio]), form select, form textarea {
   display: block; width: 100%; box-sizing: border-box; margin-top: 0.25rem;
@@ -86,27 +86,27 @@ fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 1rem 0; 
 .hint { color: var(--muted); font-size: 0.9rem; }
 .errors { border: 1px solid var(--danger); background: #ffebee; border-radius: 8px; padding: 0.5rem 1rem; margin: 1rem 0; }
 
-/* Karte */
+/* Map */
 .map { width: 100%; height: 60vh; min-height: 320px; border-radius: 8px; }
 .map.small { height: 280px; min-height: 0; margin: 0.5rem 0; }
 
-/* Startseite: Kopfzeile oben, darunter die Karte über die ganze restliche Höhe.
-   Suchfeld und Ergebnisliste schweben über der Karte. */
+/* Home page: header on top, the map fills the remaining height.
+   Search field and result list float above the map. */
 body.fullscreen { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 body.fullscreen main { flex: 1; width: 100%; max-width: none; margin: 0; padding: 0; min-height: 0; }
 .map-app { position: relative; height: 100%; overflow: hidden; }
-/* .map-app davor: MapLibre setzt selbst position: relative, das soll hier nicht gelten */
+/* .map-app prefix: MapLibre sets position: relative itself, which must not apply here */
 .map-app .map-full { position: absolute; inset: 0; height: auto; }
 
-/* Suchfeld mit Filter-Chips */
+/* Search field with filter chip */
 .search {
   position: absolute; z-index: 3; top: 10px; left: 10px; right: 10px;
   display: flex; flex-direction: column; gap: 8px; margin: 0;
-  pointer-events: none; /* die leere Fläche zwischen den Chips lässt Klicks zur Karte durch */
+  pointer-events: none; /* the empty area between chips passes clicks to the map */
 }
 .search > * { pointer-events: auto; }
 form.search input.search-input {
-  -webkit-appearance: none; appearance: none; /* sonst ignorieren manche Browser die runden Ecken */
+  -webkit-appearance: none; appearance: none; /* otherwise some browsers ignore rounded corners */
   margin: 0; padding: 0.7rem 1rem; border: none; border-radius: 999px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22); background: #fff; font-size: 1rem;
 }
@@ -120,9 +120,9 @@ form .chip, .chip {
   padding: 0.3rem 0.8rem; border-radius: 999px; background: #fff; white-space: nowrap;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); font-size: 0.9rem;
 }
-.chip input { position: absolute; opacity: 0; pointer-events: none; } /* Häkchen unsichtbar, der Chip färbt sich */
+.chip input { position: absolute; opacity: 0; pointer-events: none; } /* checkbox invisible, the chip changes colour */
 .chip:has(input:checked) { background: var(--green); color: #fff; }
-/* Kategorie-Chip mit aufklappendem Feld voller Häkchen */
+/* Filter chip with a dropdown panel of checkboxes */
 .chip-menu { position: relative; flex-shrink: 0; }
 .chip-menu summary { list-style: none; }
 .chip-menu summary::-webkit-details-marker { display: none; }
@@ -133,12 +133,12 @@ form .chip, .chip {
 }
 .chip-panel label.check { margin: 0.35rem 0; white-space: nowrap; }
 .chip-panel hr { border: none; border-top: 1px solid var(--border); margin: 0.4rem 0; }
-/* Offenes Filter-Feld liegt über den runden Kategorie-Knöpfen und der Liste */
+/* The open filter panel lies above the round category buttons and the list */
 .search:has(details[open]) { z-index: 6; }
 .chip:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
 
-/* Runde Kategorie-Knöpfe (nur Kategorien im Kartenausschnitt), senkrecht neben der Liste.
-   Auf dem Handy ausgeblendet: dort reicht der Chip „Filter“. */
+/* Round category buttons (only categories in the map area), vertically next to the list.
+   Hidden on phones: the "Filter" chip is enough there. */
 .category-icons {
   position: absolute; z-index: 3; top: 104px; left: 10px; right: 56px;
   display: none; gap: 8px; overflow-x: auto; padding: 3px; scrollbar-width: none;
@@ -157,7 +157,7 @@ form .chip, .chip {
   .category-icons button { width: 48px; height: 48px; }
 }
 
-/* Ergebnisliste */
+/* Result list */
 .side-panel { display: flex; flex-direction: column; background: #fff; min-height: 0; z-index: 4; }
 .panel-head { display: flex; flex-direction: column; align-items: flex-start; padding: 0 1rem; }
 .panel-head button.link { font-size: 0.85rem; margin-top: 0.25rem; }
@@ -173,7 +173,7 @@ form .chip, .chip {
 .offer-card.selected .category-stripe { display: none; }
 .card-provider { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
 .card-provider .provider { margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-/* Zugeklappte Kacheln sind alle gleich hoch: vier Zeilen, jede einzeilig mit „…“ */
+/* Collapsed tiles all have the same height: four lines, each single-line with "…" */
 .offer-card:not(.selected) { height: 6rem; }
 .offer-card:not(.selected) .card-image { min-height: 0; }
 .offer-card:not(.selected) .card-body { justify-content: center; }
@@ -182,7 +182,7 @@ form .chip, .chip {
 .card-provider ul.badges { flex-wrap: nowrap; margin: 0; flex-shrink: 0; }
 .card-provider ul.badges li { white-space: nowrap; }
 ul.badges li.more { background: #fff; color: var(--muted); border-color: var(--border); }
-/* Siegel-Logo: zugeklappt am rechten Rand mittig, aufgeklappt klein hinter dem Ort */
+/* Seal logo: collapsed at the right edge, centred; expanded small after the place */
 .card-seal { align-self: center; flex-shrink: 0; padding-right: 0.6rem; }
 .card-seal .seal { display: block; height: 28px; max-width: 44px; object-fit: contain; }
 .card-body .seal { vertical-align: middle; height: 18px; max-width: 40px; object-fit: contain; }
@@ -209,10 +209,10 @@ ul.badges li.more { background: #fff; color: var(--muted); border-color: var(--b
 
 img.placeholder { object-fit: contain; }
 
-/* Nah dran: Punkt mit Angebotsliste darunter */
+/* Close up: dot with an offer list below */
 .place-marker { display: flex; flex-direction: column; align-items: center; }
 .place-dot { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.4); }
-/* Ort mit dem ausgewählten Angebot: gelber Ring wie bei den Kreisen */
+/* Place with the selected offer: yellow ring as on the circles */
 .place-marker.selected .place-dot { width: 20px; height: 20px; border: 5px solid #ffd600; }
 .place-marker.selected { z-index: 2; }
 .place-list {
@@ -228,9 +228,9 @@ img.placeholder { object-fit: contain; }
 .place-list.compact { min-width: 0; max-width: 170px; padding: 2px; }
 .place-list.compact .place-item { padding: 2px 6px; }
 
-/* Handy: Liste als Blatt am unteren Rand, das man hochziehen kann.
-   Das Blatt ist immer gleich hoch und wird nur nach unten verschoben;
-   data-sheet (gesetzt von map.js) bestimmt, wie viel davon zu sehen ist. */
+/* Phones: the list is a bottom sheet that can be pulled up.
+   The sheet always has the same height and is only moved down;
+   data-sheet (set by map.js) decides how much of it is visible. */
 @media (max-width: 760px) {
   .side-panel {
     position: absolute; left: 0; right: 0; bottom: 0; height: calc(100% - 64px);
@@ -250,12 +250,12 @@ img.placeholder { object-fit: contain; }
     margin-left: -20px; border-radius: 3px; background: #c4c4c4;
   }
   .panel-heading { margin-top: 0; }
-  /* Kartenknöpfe unter das Suchfeld rücken */
+  /* Move the map buttons below the search field */
   .map-app .maplibregl-ctrl-top-right { top: 100px; }
-  .map-app .maplibregl-ctrl-bottom-right { bottom: 76px; } /* Hinweis „MapLibre“ über dem Blatt */
+  .map-app .maplibregl-ctrl-bottom-right { bottom: 76px; } /* "MapLibre" attribution above the sheet */
 }
 
-/* Große Bildschirme: Suchfeld oben links, Chips rechts daneben, Liste darunter */
+/* Large screens: search field top left, chips next to it, list below */
 @media (min-width: 761px) {
   .search { top: 12px; left: 12px; right: 60px; flex-direction: row; align-items: center; gap: 12px; }
   form.search input.search-input { flex: 0 0 370px; box-sizing: border-box; }
@@ -267,7 +267,7 @@ img.placeholder { object-fit: contain; }
   }
 }
 
-/* Angebot */
+/* Offer */
 .offer-detail { max-width: 700px; }
 .offer-provider { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; font-weight: 600; text-decoration: none; }
 .avatar.small { width: 36px; height: 36px; }
@@ -281,8 +281,7 @@ img.placeholder { object-fit: contain; }
 dl dt { font-weight: 600; margin-top: 0.5rem; }
 dl dd { margin: 0; }
 
-/* Meine Angebote */
-/* Eigene Angebote in der Übersicht: Kachel mit dezenten Knöpfen darunter */
+/* Own offers on the dashboard: tile with subtle buttons below */
 .own-tile { display: flex; flex-direction: column; }
 .own-tile .offer-tile { border-bottom-left-radius: 0; border-bottom-right-radius: 0; flex: 1; }
 .tile-actions {
@@ -296,7 +295,7 @@ dl dd { margin: 0; }
 .tile-actions select { display: inline-block; width: auto; margin: 0; padding: 0.15rem; font-size: inherit; }
 .tile-actions .soon { color: #8d6e00; font-weight: 600; }
 
-/* Anbieterseite */
+/* Provider page */
 .profile-head { display: flex; gap: 1rem; align-items: center; margin: 0.5rem 0 1rem; }
 .profile-head h1 { margin: 0; }
 .profile-head p { margin: 0.1rem 0; }
@@ -310,11 +309,11 @@ dl dd { margin: 0; }
 .profile-columns aside > h2:first-child { margin-top: 0; }
 .profile-columns aside .request-form { margin-top: 0.5rem; }
 
-/* Bildergalerie unter dem Kopf der Anbieterseite: eine Reihe, seitlich scrollbar */
+/* Image gallery below the provider page header: one row, scrolls sideways */
 .gallery { display: flex; gap: 0.5rem; overflow-x: auto; margin: 0 0 1.5rem; padding-bottom: 0.25rem; }
 .gallery img { height: 140px; width: auto; max-width: 240px; object-fit: cover; border-radius: 8px; display: block; }
 
-/* Bilder im Formular "Profil bearbeiten" / "Angebot bearbeiten" */
+/* Images in the profile and offer edit forms */
 .image-choice { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem; }
 .image-choice img { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; }
 .image-choice img.avatar { border-radius: 50%; }
@@ -337,7 +336,7 @@ dl dd { margin: 0; }
 .offer-tile img.placeholder { object-fit: contain; }
 .offer-tile .price { font-weight: 600; font-size: 0.95rem; }
 
-/* Nachrichten */
+/* Messages */
 .badge { display: inline-block; min-width: 1.2em; padding: 0 0.4em; border-radius: 999px; background: var(--danger); color: #fff; font-size: 0.8rem; text-align: center; }
 .request-form, .reply-form { max-width: 640px; margin-top: 1rem; }
 .inbox { list-style: none; padding: 0; max-width: 720px; }
@@ -352,13 +351,13 @@ dl dd { margin: 0; }
 .bubble { padding: 0.5rem 0.75rem; border-radius: 12px; white-space: pre-line; background: #f1f1f1; }
 .thread li.mine .bubble { background: var(--green-light); border: 1px solid #c5e1a5; }
 
-/* Kleiner Punkt in der Legende unter der Karte der Anbieterseite */
+/* Small dot in the legend below the provider page map */
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #f57c00; vertical-align: middle; }
 
-/* Folgen-Knopf: nach dem Folgen hell statt grün */
+/* Follow button: light instead of green once following */
 button.secondary, .button.secondary { background: #fff; color: var(--green); }
 
-/* Übersicht („Meine Seite“) */
+/* Dashboard ("Meine Seite") */
 .dashboard-columns { display: grid; grid-template-columns: 1fr 340px; gap: 2rem; }
 .dashboard h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
 .dashboard-columns aside h2:first-child, .dashboard-columns > div > h2:first-child { margin-top: 0; }
@@ -371,7 +370,7 @@ button.secondary, .button.secondary { background: #fff; color: var(--green); }
   .dashboard-columns { grid-template-columns: 1fr; }
 }
 
-/* ---------- Adminpanel, Meldungen, Neuigkeiten ---------- */
+/* ---------- Instance settings, moderation, news ---------- */
 .notice { padding: 0.5rem 0.75rem; border-radius: 6px; background: var(--green-light); border: 1px solid #c5e1a5; }
 .admin-toc { position: sticky; top: 3.2rem; background: #fff; padding: 0.4rem 0; border-bottom: 1px solid var(--border); z-index: 1; }
 .admin-section { margin: 2rem 0; }
@@ -391,7 +390,7 @@ table.accounts tr.inactive { color: var(--muted); }
 .report summary { cursor: pointer; }
 .report form { margin-top: 0.5rem; }
 .report textarea { width: 100%; }
-/* Neuigkeiten: Kacheln untereinander, Bild links (auf dem Handy oben) */
+/* News: tiles one below the other, image left (on phones on top) */
 .news-list { display: grid; gap: 1rem; max-width: 52rem; }
 .news-card {
   display: flex; gap: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 10px;
@@ -410,7 +409,7 @@ table.accounts tr.inactive { color: var(--muted); }
 .news-article { max-width: 42rem; }
 .news-article .markdown img { max-width: 100%; height: auto; border-radius: 6px; }
 .news-article .markdown { font-size: 1.05rem; }
-/* Erweitertes Markdown: Tabellen, Zitate, Code, Aufgabenlisten */
+/* Extended Markdown: tables, quotes, code, task lists */
 .markdown table { border-collapse: collapse; margin: 1rem 0; display: block; overflow-x: auto; max-width: 100%; }
 .markdown th, .markdown td { border: 1px solid #ddd; padding: 0.35rem 0.7rem; }
 .markdown th { background: #f4f4f1; text-align: left; }
@@ -429,33 +428,33 @@ table.accounts tr.inactive { color: var(--muted); }
 .markdown-help pre { margin: 0; font-size: 0.85rem; white-space: pre; }
 .news-form textarea { font-family: ui-monospace, monospace; font-size: 0.95rem; }
 .news-form input[type=file][hidden] { display: none; }
-/* Suche: passende Anbieter über der Trefferliste */
+/* Search: matching providers above the result list */
 .provider-hits { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; align-items: baseline; margin: 0 0 0.6rem; }
 
-/* Auszeichnungen als kleine Abzeichen */
+/* Badges as small pills */
 ul.badges { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0; margin: 0.3rem 0; }
 ul.badges li {
   padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.85rem;
   background: var(--green-light); border: 1px solid #aed581; color: var(--green);
 }
 ul.badges.small li { font-size: 0.75rem; padding: 0 0.45rem; }
-/* Logo eines Gütesiegels vor dem Namen */
+/* Seal logo before the name */
 ul.badges li { display: inline-flex; align-items: center; gap: 0.3rem; }
 ul.badges li img { height: 1.4em; width: auto; max-width: 3em; object-fit: contain; }
 ul.badges.small li img { height: 1.2em; }
 .badge-logo { height: 1.4em; width: auto; vertical-align: middle; margin-right: 0.3rem; }
 
-/* Warnung der Moderation auf „Meine Seite“ */
+/* Moderation warning on the dashboard */
 .warning-box { border: 1px solid #e0b252; background: #fff8e1; border-radius: 8px; padding: 0.75rem 1rem; margin: 0.5rem 0 1rem; }
 .warning-box p { margin: 0.3rem 0; }
 ul.badges li.verified { border-color: var(--green); }
-/* Instanz-Einstellungen: deutlich als heikler Bereich erkennbar */
+/* Instance settings: clearly marked as a sensitive area */
 .sensitive-note { border-left: 4px solid var(--danger); background: #fdecea; padding: 0.6rem 0.9rem; border-radius: 4px; }
 .inline-form { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.5rem; }
-/* Angebotsseite: Anbieter links, „Angebot melden“ rechts über dem Bild */
+/* Offer page: provider on the left, "report offer" on the right above the image */
 .offer-top { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .offer-top .report { margin-top: 0; }
-/* Das Formular klappt als Karte direkt darunter auf (über dem Bild) */
+/* The form opens as a card right below it (above the image) */
 .offer-top .report form {
   position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 5;
   background: #fff; border-radius: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); padding: 0.75rem 1rem;

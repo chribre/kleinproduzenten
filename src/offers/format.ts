@@ -1,4 +1,4 @@
-// Werte eines Angebots lesbar machen, z. B. "2,50 € pro kg" oder "noch 3 Tage".
+// Human-readable offer values, e.g. "2,50 € pro kg" or "noch 3 Tage".
 
 import { MONTHS, PERMANENT_ASK_DAYS } from './validation.ts';
 import { uploadUrl } from '../uploads.ts';
@@ -33,7 +33,7 @@ export function formatDate(value: Date): string {
   return date.format(value);
 }
 
-// "noch 3 Tage", "noch heute", "abgelaufen"
+// "noch 3 Tage" (3 days left), "läuft heute ab" (ends today), "abgelaufen" (expired)
 export function formatRemaining(offer: Offer, now: Date = new Date()): string {
   if (offer.status === 'taken') return 'vergeben';
   if (offer.is_permanent) {
@@ -45,35 +45,35 @@ export function formatRemaining(offer: Offer, now: Date = new Date()): string {
   if (ms <= 0) return 'abgelaufen';
   const hours = ms / (60 * 60 * 1000);
   if (hours < 12) return 'läuft heute ab';
-  // Aufrunden: Ein Angebot mit 30 Tagen Laufzeit zeigt "noch 30 Tage", nicht 29
+  // Round up: an offer running 30 days shows "noch 30 Tage", not 29
   const days = Math.ceil(hours / 24);
   if (days === 1) return 'noch 1 Tag';
   return `noch ${days} Tage`;
 }
 
-// Saison als Text, z. B. "Aug–Okt"
+// Season as text, e.g. "Aug–Okt"
 export function seasonLabel(offer: Offer): string {
   if (!offer.season_start || !offer.season_end) return 'ganzjährig';
   const short = (m: number) => MONTHS[m - 1]!.slice(0, 3);
   return `${short(offer.season_start)}–${short(offer.season_end)}`;
 }
 
-// Dauerangebot: Soll „Meine Seite“ fragen, ob es das noch gibt?
-// Ja, wenn die letzte Bestätigung lange her ist (oder es schon pausiert ist) und gerade Saison ist.
+// Permanent offer: should the dashboard ask whether it is still available?
+// Yes if the last confirmation is long ago (or it is already paused) and it is in season.
 export function needsStillThereQuestion(offer: Offer, now: Date = new Date()): boolean {
   if (!offer.is_permanent || offer.status === 'taken' || !offer.in_season) return false;
   return offer.ends_at.getTime() - now.getTime() < PERMANENT_ASK_DAYS * 24 * 60 * 60 * 1000;
 }
 
-// Für "Meine Angebote": Soll gefragt werden, ob verlängert wird?
-// Ja, wenn gewünscht und das Ende in weniger als 24 Stunden ist (oder schon vorbei).
+// Should the dashboard offer to extend this offer?
+// Yes if the owner asked for it and the offer ends within 24 hours (or has ended).
 export function needsExtensionPrompt(offer: Offer, now: Date = new Date()): boolean {
   if (offer.is_permanent || !offer.ask_before_expiry || offer.status === 'taken') return false;
   return offer.ends_at.getTime() - now.getTime() < 24 * 60 * 60 * 1000;
 }
 
-// Bild des Angebots oder, wenn es keins gibt, das Platzhalterbild.
-// Der Platzhalter ist durchsichtig; die Seite legt die Kategoriefarbe darunter.
+// Offer image, or the placeholder if there is none.
+// The placeholder is transparent; the page puts the category colour behind it.
 export function imageUrl(offer: Offer): string {
   return offer.image_path ? uploadUrl(offer.image_path) : '/static/placeholder.svg';
 }
@@ -82,7 +82,7 @@ export function categoryColor(key: string): string {
   return findCategory(key)?.color ?? '#607d8b';
 }
 
-// Adresse der Angebotsseite: /benutzername/nummer (z. B. /gartenhof/11)
+// URL of the offer page: /username/id (e.g. /gartenhof/11)
 export function offerUrl(offer: { username: string; id: number }): string {
   return `/${offer.username}/${offer.id}`;
 }

@@ -1,8 +1,8 @@
-// Benutzernamen, die nicht vergeben werden dürfen.
+// Usernames that cannot be registered.
 //
-// Anbieterseiten liegen direkt unter /benutzername. Deshalb darf niemand
-// "anmelden" oder "api" heißen, sonst wäre die Seite nicht mehr erreichbar.
-// Die Liste enthält auch Namen, die wir später für die Föderation brauchen.
+// Provider pages live directly at /username, so nobody may be called
+// "anmelden" or "api", or that page would become unreachable. The list also
+// holds names needed for federation.
 
 export const RESERVED_USERNAMES = new Set([
   'abmelden', 'admin', 'angebote', 'anmelden', 'api', 'about', 'datenschutz', 'gruppe', 'gruppen',

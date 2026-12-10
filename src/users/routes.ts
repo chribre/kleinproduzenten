@@ -1,14 +1,14 @@
-// Anbieterseiten, „Meine Seite“ und Profil bearbeiten.
+// Provider pages, "Meine Seite" (dashboard) and profile editing.
 //
-//   GET  /uebersicht          „Meine Seite“: eigene Angebote, Nachrichten, gefolgte Anbieter
-//   GET  /profil              Formular zum Bearbeiten des eigenen Profils
-//   POST /profil              Profil speichern
-//   GET  /benutzername        öffentliche Anbieterseite
-//   GET  /benutzername/11     Angebotsseite
-//   POST /benutzername/folgen     folgen (und /entfolgen: nicht mehr folgen)
+//   GET  /uebersicht          dashboard: own offers, messages, followed providers
+//   GET  /profil              edit form for the own profile
+//   POST /profil              save profile
+//   GET  /username            public provider page
+//   GET  /username/11         offer page
+//   POST /username/folgen     follow (and /entfolgen: unfollow)
 //
-// Diese Routen werden in app.ts als letzte eingebunden: /benutzername passt auf
-// fast jede Adresse, deshalb kommen alle festen Seiten (/anmelden usw.) vorher dran.
+// These routes are mounted last in app.ts: /username matches almost any path,
+// so all fixed pages (/anmelden etc.) must come first.
 
 import { unreadWarnings } from '../moderation/repository.ts';
 import { badgeIdsFrom, getUserBadgeIds, listBadges, setUserBadges } from '../badges/repository.ts';
@@ -17,7 +17,7 @@ import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
 import { mapHead, offerDetail } from '../views/offers.ts';
 import { profileForm, profilePage } from '../views/profile.ts';
-import { findActiveOffersOfUsername, getOffer } from '../offers/repository.ts';
+import { findActiveOffersOfUsername, findOffersOfUser, getOffer } from '../offers/repository.ts';
 import {
   MAX_GALLERY_IMAGES,
   addGalleryImage,
@@ -31,16 +31,15 @@ import {
 } from './profile.ts';
 import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
 import { findOffersOfFollowed, follow, isFollowing, listFollowed, unfollow } from './follows.ts';
-import { findOffersOfUser } from '../offers/repository.ts';
 import { listConversations } from '../messages/repository.ts';
 import { dashboard } from '../views/dashboard.ts';
 
 export const userRoutes = new Hono();
 
-// Gültige Benutzernamen (wie in der Datenbank): 3–30 Zeichen a–z, 0–9, _
+// Valid usernames (as in the database): 3–30 characters a–z, 0–9, _
 const USERNAME = '[a-z0-9_]{3,30}';
 
-// Übersicht („Meine Seite“)
+// Dashboard ("Meine Seite")
 userRoutes.get('/uebersicht', requireUser, async (c) => {
   const user = c.get('user')!;
   const profile = (await getOwnProfile(user.id))!;
@@ -56,7 +55,7 @@ userRoutes.get('/uebersicht', requireUser, async (c) => {
   return c.html(layout({ title: 'Meine Seite', user, body }));
 });
 
-// Folgen und nicht mehr folgen. Danach zurück zur Anbieterseite.
+// Follow and unfollow, then back to the provider page.
 userRoutes.post(`/:username{${USERNAME}}/folgen`, requireUser, async (c) => {
   const username = c.req.param('username') ?? '';
   const provider = await getProfile(username);
@@ -71,7 +70,7 @@ userRoutes.post(`/:username{${USERNAME}}/entfolgen`, requireUser, async (c) => {
   return c.redirect(`/${username}`);
 });
 
-// Formularwerte aus dem gespeicherten Profil
+// Form values from the stored profile
 async function profileValues(userId: number) {
   const profile = (await getOwnProfile(userId))!;
   return {
@@ -87,7 +86,7 @@ async function profileValues(userId: number) {
   };
 }
 
-// Die Bilder, die das Formular anzeigt (Profilbild und Galerie)
+// Images shown in the form (profile picture and gallery)
 async function profileImages(userId: number) {
   const profile = (await getOwnProfile(userId))!;
   return { avatar: profile.avatar_path, gallery: await listGallery(userId) };
@@ -103,11 +102,11 @@ userRoutes.get('/profil', requireUser, async (c) => {
 userRoutes.post('/profil', requireUser, async (c) => {
   const user = c.get('user')!;
 
-  // Das Formular enthält Text und Dateien. "all: true" liefert Felder, die
-  // mehrfach vorkommen (mehrere Galeriebilder, mehrere Häkchen), als Liste.
+  // The form contains text and files. "all: true" returns fields that occur
+  // several times (several gallery images, several checkboxes) as a list.
   const form = await c.req.parseBody({ all: true });
 
-  // Nur die Textfelder für die Prüfung der Profilangaben
+  // Only the text fields, for validating the profile data
   const text: Record<string, string> = {};
   for (const [name, value] of Object.entries(form)) {
     if (typeof value === 'string') text[name] = value;
@@ -115,7 +114,7 @@ userRoutes.post('/profil', requireUser, async (c) => {
   const result = parseProfileForm(text);
   const errors = result.ok ? [] : [...result.errors];
 
-  // Welche Bilder sollen weg, welche kommen dazu?
+  // Which images are removed, which are added?
   const removeIds = [form['remove_image'] ?? []].flat().map(Number).filter(Number.isInteger);
   const newAvatar = filesFrom(form['avatar'])[0];
   const newGallery = filesFrom(form['gallery']);
@@ -125,8 +124,8 @@ userRoutes.post('/profil', requireUser, async (c) => {
     errors.push(`Die Galerie kann höchstens ${MAX_GALLERY_IMAGES} Bilder enthalten.`);
   }
 
-  // Neue Bilder prüfen und speichern. Geht eins schief, werden die schon
-  // gespeicherten wieder gelöscht und nichts wird übernommen.
+  // Validate and save new images. If one fails, the ones already saved are
+  // deleted again and nothing is applied.
   const saved: string[] = [];
   if (errors.length === 0) {
     for (const file of newAvatar ? [newAvatar, ...newGallery] : newGallery) {
@@ -143,7 +142,7 @@ userRoutes.post('/profil', requireUser, async (c) => {
     return c.html(layout({ title: 'Profil bearbeiten', user, head: mapHead, body }), 400);
   }
 
-  // Alles in Ordnung: Angaben speichern, dann die Bilder
+  // All good: save the data, then the images
   await updateProfile(user.id, result.value);
   await setUserBadges(user.id, badgeIdsFrom(form['badge']));
 
@@ -161,7 +160,7 @@ userRoutes.post('/profil', requireUser, async (c) => {
   return c.redirect(`/${user.username}`);
 });
 
-// Anbieterseite
+// Provider page
 userRoutes.get(`/:username{${USERNAME}}`, async (c) => {
   const user = c.get('user');
   const profile = await getProfile(c.req.param('username'));
@@ -180,14 +179,14 @@ userRoutes.get(`/:username{${USERNAME}}`, async (c) => {
   );
 });
 
-// Angebotsseite
+// Offer page
 userRoutes.get(`/:username{${USERNAME}}/:id{[0-9]+}`, async (c) => {
   const user = c.get('user');
   const offer = await getOffer(Number(c.req.param('id')));
   const isOwner = user?.id === offer?.user_id;
 
-  // Das Angebot muss zum Anbieter in der Adresse gehören.
-  // Abgelaufene oder vergebene Angebote sehen nur die Anbietenden selbst.
+  // The offer must belong to the provider in the URL.
+  // Expired or taken offers are visible only to their owner.
   if (!offer || offer.username !== c.req.param('username') || (!offer.is_active && !isOwner)) {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }

@@ -1,23 +1,23 @@
-// Startseite: Karte über den ganzen Bildschirm mit Suchfeld und Ergebnisliste.
+// Home page: full-screen map with search field and result list.
 //
-// Die Liste hat zwei Ansichten ("Modi"):
-//   area      alle Angebote im sichtbaren Kartenausschnitt (Standard), mit Suche und Filtern
-//   provider  alle Angebote eines Anbieters (z. B. nach Klick auf "von Gartenhof Müller")
+// The list has two modes:
+//   area      all offers in the visible map area (default), with search and filters
+//   provider  all offers of one provider (e.g. after clicking a provider name)
 //
-// Auf dem Handy ist die Liste ein Blatt am unteren Rand ("Bottom Sheet") mit
-// drei Höhen: peek (nur Überschrift), half (halber Bildschirm), full (ganz).
-// Ziehen oder Tippen am Griff ändert die Höhe.
+// On phones the list is a bottom sheet with three heights: peek (heading
+// only), half (half the screen), full. Dragging or tapping the handle
+// changes the height.
 //
-// Die Karte zeigt die Angebote je nachdem, wie viel Platz ist:
-//   weit weg    farbige Kreise; viele nahe Angebote werden zu einem Kreis mit Zahl zusammengefasst
-//   mittel      ab LABEL_ZOOM, wenn nur wenige Orte im Bild sind: Punkt mit Titel und Preis darunter
-//   nah dran    ab DETAIL_ZOOM: Punkt mit einer kleinen Liste samt Bildern darunter
+// The map shows offers depending on the available space:
+//   far away   coloured circles; nearby offers merge into a circle with a count
+//   medium     from LABEL_ZOOM, when only a few places are in view: dot with title and price
+//   close up   from DETAIL_ZOOM: dot with a small list including images
 
-// Hauptfarbe aus dem Stylesheet (--green), damit „Eigenes CSS“ im Adminpanel auch die Karte umfärbt
+// Main colour from the stylesheet (--green), so custom CSS recolours the map too
 const mainColor = getComputedStyle(document.documentElement).getPropertyValue('--green').trim() || '#33691e';
 const LABEL_ZOOM = 11;
 const DETAIL_ZOOM = 14;
-const MAX_LABELED_PLACES = 15; // mehr Orte mit Beschriftung würden die Karte zudecken
+const MAX_LABELED_PLACES = 15; // more labelled places would cover the map
 
 const mapElement = document.getElementById('map');
 const listElement = document.getElementById('list');
@@ -28,35 +28,35 @@ const providerPageLink = document.getElementById('provider-page');
 const panel = document.getElementById('panel');
 const sheetHandle = document.getElementById('sheet-handle');
 
-// Was gerade angezeigt wird
+// What is shown right now
 const state = {
   mode: 'area',
-  provider: null, // { username, displayName } im Modus provider
-  features: [], // zuletzt geladene Angebote
-  detailMarkers: [], // Ort-Markierungen mit Liste (nur nah dran)
-  selectedId: null, // ausgewähltes Angebot (in der Seitenleiste aufgeklappt)
-  fitted: false, // wurde die Karte schon auf die Angebote des Anbieters ausgerichtet?
-  providers: [], // Anbieter, deren Name zur Suche passt
-  lastSearch: '', // zuletzt gesuchter Begriff (bei neuem Begriff wird die Karte auf die Treffer ausgerichtet)
+  provider: null, // { username, displayName } in provider mode
+  features: [], // offers loaded last
+  detailMarkers: [], // place markers with a list (close up only)
+  selectedId: null, // selected offer (expanded in the side panel)
+  fitted: false, // has the map already been fitted to the provider's offers?
+  providers: [], // providers whose name matches the search
+  lastSearch: '', // last search term (a new term fits the map to the results)
 };
 
-// Ist gerade ein Suchbegriff eingegeben? Dann wird überall gesucht, nicht nur im Ausschnitt.
+// Is a search term entered? Then we search everywhere, not only in the map area.
 function searchTerm() {
   return state.mode === 'area' ? filterForm.elements.q.value.trim() : '';
 }
 
-// Wurde die Seite mit ?anbieter=… aufgerufen (Link von einer Angebotsseite)?
+// Was the page opened with ?anbieter=… (link from an offer page)?
 const startProvider = new URLSearchParams(location.search).get('anbieter');
 if (startProvider) {
   state.mode = 'provider';
   state.provider = { username: startProvider, displayName: startProvider };
 }
 
-// ---------- Karte anlegen ----------
+// ---------- Create the map ----------
 
-// Wo die Karte zuletzt stand, merkt sich der Browser für diesen Tab
-// (sessionStorage). Wer z. B. zu den Nachrichten wechselt und zurückkommt,
-// landet wieder am selben Ort statt am Startpunkt.
+// The browser remembers the last map position for this tab (sessionStorage),
+// so coming back from e.g. the messages returns to the same place instead
+// of the starting point.
 const savedView = JSON.parse(sessionStorage.getItem('kartenansicht') || 'null');
 
 const map = new maplibregl.Map({
@@ -68,11 +68,11 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), 'top-right');
 
-// Suchfeld und Liste liegen über der Karte. Mit diesem Innenabstand rechnet
-// die Karte beim Zentrieren und Einpassen den verdeckten Teil heraus, sonst
-// landen Angebote hinter der Liste oder dem Suchfeld.
-//   großer Bildschirm: Liste links
-//   Handy: Suchfeld oben, Listen-Blatt unten
+// Search field and list float above the map. With this padding the map
+// leaves out the covered parts when centring and fitting, so offers do not
+// end up behind the list or the search field.
+//   large screen: list on the left
+//   phone: search field on top, list sheet at the bottom
 const floatingPanel = window.matchMedia('(min-width: 761px)');
 function updateMapPadding() {
   if (floatingPanel.matches) {
@@ -91,11 +91,11 @@ map.on('load', () => {
     type: 'geojson',
     data: { type: 'FeatureCollection', features: [] },
     cluster: true,
-    clusterMaxZoom: DETAIL_ZOOM - 1, // ab DETAIL_ZOOM nicht mehr zusammenfassen
+    clusterMaxZoom: DETAIL_ZOOM - 1, // no clustering from DETAIL_ZOOM on
     clusterRadius: 40,
   });
 
-  // Diese drei Ebenen (Kreise) werden ausgeblendet, sobald die beschrifteten Ort-Markierungen übernehmen.
+  // These three circle layers are hidden as soon as the labelled place markers take over.
   map.addLayer({
     id: 'clusters',
     type: 'circle',
@@ -124,8 +124,8 @@ map.on('load', () => {
     },
   });
 
-  // Hervorhebung des ausgewählten Angebots: ein eigener, nicht zusammengefasster Punkt
-  // über allen anderen. So ist er auch zu sehen, wenn das Angebot in einem Sammelkreis steckt.
+  // Highlight of the selected offer: its own unclustered dot above all others,
+  // so it is visible even when the offer sits inside a cluster circle.
   map.addSource('selected', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({
     id: 'selected-point',
@@ -139,15 +139,14 @@ map.on('load', () => {
     },
   });
 
-  // Klick auf einen zusammengefassten Kreis: so weit hineinzoomen,
-  // dass alle darin enthaltenen Angebote nebeneinander zu sehen sind
+  // Click on a cluster: zoom in until all offers inside it are visible
   map.on('click', 'clusters', async (event) => {
     const cluster = event.features[0];
     const leaves = await map.getSource('offers').getClusterLeaves(cluster.properties.cluster_id, Infinity);
     fitMapTo(leaves, true);
   });
 
-  // Klick auf einen einzelnen Kreis: bis zur Detailansicht hineinzoomen
+  // Click on a single circle: zoom in to the detail view
   map.on('click', 'offer-points', (event) => {
     map.easeTo({ center: event.features[0].geometry.coordinates, zoom: DETAIL_ZOOM + 1 });
   });
@@ -160,34 +159,34 @@ map.on('load', () => {
   showOnMap(state.features);
 });
 
-// Im Modus "Ausschnitt" bei jeder Kartenbewegung neu laden.
-// In den anderen Modi bleiben die Angebote gleich, nur die Ort-Markierungen werden neu gezeichnet.
+// In area mode, reload on every map move.
+// In the other modes the offers stay the same; only the place markers are redrawn.
 map.on('moveend', () => {
   const center = map.getCenter();
   sessionStorage.setItem('kartenansicht', JSON.stringify({ center: [center.lng, center.lat], zoom: map.getZoom() }));
-  // Bei einer Suche bleiben die Treffer gleich, egal wohin man die Karte schiebt
+  // During a search the results stay the same wherever the map moves
   if (state.mode === 'area' && !searchTerm()) loadOffers();
   else renderPlaceMarkers();
 });
 
-// Suche und Filter. Sie gelten für den Kartenausschnitt; wer in der
-// Anbieter-Ansicht filtert, kommt deshalb zurück zum Ausschnitt.
+// Search and filters apply to the map area; filtering in the provider view
+// therefore returns to the area view.
 filterForm.addEventListener('change', filtersChanged);
 
-// Beim Tippen erst suchen, wenn eine kurze Pause entsteht (nicht bei jedem Buchstaben)
+// While typing, search only after a short pause (not on every letter)
 let searchTimer = null;
 filterForm.elements.q.addEventListener('input', () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(filtersChanged, 350);
 });
 
-// Filter-Feld (Kategorien, Siegel-Gruppen, „Zu verschenken“): Chip wird grün, wenn etwas gewählt ist;
-// Klick außerhalb schließt das Feld
+// Filter panel (categories, badge groups, "Zu verschenken"): the chip turns
+// green when something is selected
 const categoryMenu = document.getElementById('category-menu');
 const categorySummary = document.getElementById('category-summary');
 
 function updateCategoryLabel() {
-  // Der Chip heißt immer „Filter“; ist etwas gewählt, wird er grün
+  // The chip is always called "Filter"; it turns green when something is selected
   const anyChecked = categoryMenu.querySelector('input:checked') !== null;
   categorySummary.classList.toggle('active', anyChecked);
 }
@@ -196,8 +195,8 @@ categoryMenu.addEventListener('change', () => {
   updateCategoryIcons();
 });
 
-// Runde Kategorie-Knöpfe: Ein Klick setzt oder entfernt das passende Häkchen im Filter-Feld.
-// Sichtbar sind nur Kategorien, die es im Kartenausschnitt gibt (und gewählte, damit man sie abwählen kann).
+// Round category buttons: a click sets or clears the matching checkbox in the filter panel.
+// Only categories present in the map area are visible (plus selected ones, so they can be cleared).
 const categoryIcons = document.getElementById('category-icons');
 let presentCategories = [];
 
@@ -228,7 +227,7 @@ filterForm.addEventListener('reset', () => setTimeout(() => {
   updateCategoryIcons();
 }));
 
-// Klick außerhalb schließt das aufgeklappte Feld
+// A click outside closes the open panel
 document.addEventListener('click', (event) => {
   if (categoryMenu.open && !categoryMenu.contains(event.target)) categoryMenu.open = false;
 });
@@ -240,11 +239,11 @@ function filtersChanged() {
 
 closeProviderButton.addEventListener('click', switchToArea);
 
-// Sofort laden, auch wenn die Kartenkacheln noch fehlen (oder der Kartendienst nicht erreichbar ist)
+// Load right away, even if map tiles are still missing (or the tile service is unreachable)
 updatePanelHeader();
 loadOffers();
 
-// ---------- Modi wechseln ----------
+// ---------- Switching modes ----------
 
 function switchToArea() {
   state.mode = 'area';
@@ -254,7 +253,7 @@ function switchToArea() {
 }
 
 function switchToProvider(provider) {
-  // Suche und Filter gelten nicht für die Anbieter-Ansicht, deshalb leeren
+  // Search and filters do not apply to the provider view, so clear them
   filterForm.reset();
   state.mode = 'provider';
   state.provider = provider;
@@ -264,14 +263,13 @@ function switchToProvider(provider) {
 }
 
 function updatePanelHeader() {
-  // In der Anbieter-Ansicht gibt es einen Knopf zurück zum Kartenausschnitt
-  // und einen Link zur Anbieterseite
+  // The provider view has a button back to the map area and a link to the provider page
   closeProviderButton.hidden = state.mode !== 'provider';
   providerPageLink.hidden = state.mode !== 'provider';
   if (state.provider) providerPageLink.href = `/${state.provider.username}`;
 }
 
-// ---------- Angebote laden ----------
+// ---------- Loading offers ----------
 
 async function loadOffers(options = {}) {
   const params = new URLSearchParams();
@@ -280,7 +278,7 @@ async function loadOffers(options = {}) {
     params.set('anbieter', state.provider.username);
   } else {
     const bounds = map.getBounds();
-    // Mit Suchbegriff sucht der Server überall und ignoriert den Ausschnitt
+    // With a search term the server searches everywhere and ignores the area
     if (!searchTerm()) {
       params.set('bbox', [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].join(','));
     }
@@ -302,7 +300,7 @@ async function loadOffers(options = {}) {
   state.providers = data.providers ?? [];
   updateCategoryIcons();
 
-  // Beim Aufruf über einen Link kennen wir zuerst nur den Benutzernamen. Den Anzeigenamen liefert das erste Angebot.
+  // When opened via a link we only know the username; the first offer provides the display name.
   if (state.mode === 'provider' && data.features.length > 0) {
     state.provider.displayName = data.features[0].properties.displayName;
     updatePanelHeader();
@@ -311,7 +309,7 @@ async function loadOffers(options = {}) {
   renderList();
   showOnMap(state.features);
 
-  // Neuer Suchbegriff: Karte auf alle Treffer ausrichten
+  // New search term: fit the map to all results
   const search = searchTerm();
   if (search && search !== state.lastSearch) options.fitMap = true;
   state.lastSearch = search;
@@ -319,7 +317,7 @@ async function loadOffers(options = {}) {
   if (options.fitMap) {
     fitMapTo(state.features, true);
   } else if (state.mode === 'provider' && startProvider && !state.fitted) {
-    // Aufruf über einen Link: ohne Animation direkt an die richtige Stelle springen
+    // Opened via a link: jump to the right place without animation
     fitMapTo(state.features, false);
     state.fitted = true;
   }
@@ -332,7 +330,7 @@ function showOnMap(features) {
   highlightSelected();
 }
 
-// Das ausgewählte Angebot farbig hervorheben (gelber Ring)
+// Highlight the selected offer (yellow ring)
 function highlightSelected() {
   const selected = state.features.find((feature) => feature.properties.id === state.selectedId);
   const source = map.getSource('selected');
@@ -340,15 +338,15 @@ function highlightSelected() {
   return selected;
 }
 
-// Liegt das ausgewählte Angebot außerhalb des sichtbaren Ausschnitts, die Karte nur so weit
-// herauszoomen, bis es mit drin ist. Kein Flug dorthin: der bisherige Ausschnitt bleibt sichtbar.
+// If the selected offer is outside the visible area, zoom out just enough to
+// include it. No flight: the current area stays visible.
 function bringIntoView(feature) {
   const padding = map.getPadding();
   const canvas = map.getCanvas();
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  // Abstand zum Rand, damit der Punkt nicht an der Kante klebt. Unten mehr Platz,
-  // weil dort beim Hineinzoomen die Beschriftung unter dem Punkt hängt.
+  // Margin so the dot does not stick to the edge. More room at the bottom,
+  // where the label hangs below the dot when zoomed in.
   const margin = { top: 50, right: 60, bottom: 110, left: 60 };
   const point = map.project(feature.geometry.coordinates);
   const inside =
@@ -356,7 +354,7 @@ function bringIntoView(feature) {
     point.y >= padding.top + margin.top && point.y <= height - padding.bottom - margin.bottom;
   if (inside) return;
 
-  // sichtbarer Bereich (ohne die von Liste und Suchfeld verdeckten Teile) plus der Punkt
+  // visible area (without the parts covered by list and search field) plus the dot
   const bounds = new maplibregl.LngLatBounds(
     map.unproject([padding.left, height - padding.bottom]),
     map.unproject([width - padding.right, padding.top]),
@@ -365,11 +363,11 @@ function bringIntoView(feature) {
   map.fitBounds(bounds, { padding: margin, duration: 400 });
 }
 
-// Karte so verschieben, dass alle Angebote sichtbar sind
+// Move the map so all offers are visible
 function fitMapTo(features, animate) {
   if (features.length === 0) return;
-  // Die Karte kann erst ausgerichtet werden, wenn sie fertig geladen ist
-  // (isStyleLoaded() taugt dafür nicht: es ist auch kurz nach neuen Daten false)
+  // The map can only be fitted once it has loaded
+  // (isStyleLoaded() does not work here: it is briefly false after new data too)
   if (!mapReady) {
     map.once('load', () => fitMapTo(features, animate));
     return;
@@ -379,7 +377,7 @@ function fitMapTo(features, animate) {
   map.fitBounds(bounds, { padding: 100, maxZoom: DETAIL_ZOOM + 1, animate });
 }
 
-// ---------- Beschriftete Orte: Punkt mit Angeboten darunter ----------
+// ---------- Labelled places: dot with offers below ----------
 
 const CIRCLE_LAYERS = ['clusters', 'cluster-count', 'offer-points', 'selected-point'];
 
@@ -387,9 +385,9 @@ function renderPlaceMarkers() {
   for (const marker of state.detailMarkers) marker.remove();
   state.detailMarkers = [];
 
-  // Angebote, die auf dem Bildschirm nah beieinander liegen, zu einem Ort
-  // zusammenfassen. Sonst würden sich ihre Beschriftungen überdecken. Wegen der
-  // Vergröberung teilen sich ohnehin oft mehrere Angebote denselben Punkt.
+  // Merge offers that are close together on screen into one place, or their
+  // labels would overlap. Because of coarsening, several offers often share
+  // the same point anyway.
   const places = [];
   for (const feature of state.features) {
     const point = map.project(feature.geometry.coordinates);
@@ -401,12 +399,12 @@ function renderPlaceMarkers() {
     }
   }
 
-  // Ist genug Platz für Beschriftungen?
+  // Is there enough room for labels?
   const zoom = map.getZoom();
   const detailed = zoom >= DETAIL_ZOOM;
   const labeled = detailed || (zoom >= LABEL_ZOOM && places.length <= MAX_LABELED_PLACES);
 
-  // Entweder die Kreise oder die beschrifteten Orte zeigen, nie beides
+  // Show either the circles or the labelled places, never both
   for (const layer of CIRCLE_LAYERS) {
     if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', labeled ? 'none' : 'visible');
   }
@@ -421,13 +419,13 @@ function renderPlaceMarkers() {
 }
 
 const MAX_IN_MARKER = 3;
-const GROUP_PIXELS = 120; // Orte, die näher als so viele Pixel liegen, teilen sich eine Liste
+const GROUP_PIXELS = 120; // places closer than this many pixels share one list
 
 function distance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-// detailed = true: mit Vorschaubild, sonst nur Titel und Preis (kompakt)
+// detailed = true: with preview image, otherwise title and price only (compact)
 function placeMarker(features, detailed) {
   const box = element('div', 'place-marker');
   const dot = element('span', 'place-dot');
@@ -441,7 +439,7 @@ function placeMarker(features, detailed) {
     const offer = feature.properties;
     const link = element('a', 'place-item');
     link.href = `/${offer.username}/${offer.id}`;
-    // Klick zeigt die Details in der Seitenleiste, statt die Seite zu wechseln
+    // A click shows the details in the side panel instead of changing the page
     link.addEventListener('click', (event) => {
       event.preventDefault();
       selectOffer(offer.id);
@@ -466,10 +464,10 @@ function placeMarker(features, detailed) {
   return box;
 }
 
-// ---------- Seitenleiste ----------
+// ---------- Side panel ----------
 
-// Wir bauen die Elemente mit textContent statt innerHTML,
-// damit Text aus Angeboten nie als HTML ausgeführt wird.
+// Elements are built with textContent instead of innerHTML, so text from
+// offers is never interpreted as HTML.
 function renderList() {
   const count = state.features.length;
   if (state.mode === 'provider') {
@@ -482,7 +480,7 @@ function renderList() {
 
   listElement.replaceChildren();
 
-  // Bei einer Suche: passende Anbieter über den Angeboten
+  // When searching: matching providers above the offers
   if (searchTerm() && state.providers.length > 0) {
     const box = element('div', 'provider-hits');
     box.append(element('span', 'meta', 'Anbieter:'));
@@ -499,22 +497,22 @@ function renderList() {
     listElement.append(element('p', 'empty', text));
     return;
   }
-  // Das ausgewählte Angebot steht immer ganz oben, der Rest in der gewohnten Reihenfolge
+  // The selected offer is always on top, the rest in the usual order
   const selected = state.features.filter((feature) => feature.properties.id === state.selectedId);
   const others = state.features.filter((feature) => feature.properties.id !== state.selectedId);
   for (const feature of [...selected, ...others]) {
     listElement.append(offerCard(feature));
   }
 
-  // Mit Auswahl an den Anfang der Liste springen. Bewusst nur die Liste scrollen
-  // (kein scrollIntoView): Das würde auf dem Handy auch das Listen-Blatt aufziehen.
+  // With a selection jump to the top of the list. Deliberately only the list
+  // scrolls (no scrollIntoView): on phones that would also pull up the sheet.
   if (selected.length > 0) listElement.scrollTop = 0;
 }
 
-// Angebot auswählen (oder wieder zuklappen, wenn es schon ausgewählt ist)
+// Select an offer (or collapse it again if it is already selected)
 function selectOffer(id) {
   state.selectedId = state.selectedId === id ? null : id;
-  // Auf dem Handy das Listen-Blatt aufziehen, damit man die Details sieht
+  // On phones pull up the sheet, so the details are visible
   if (state.selectedId && panel.dataset.sheet === 'peek') setSheet('half');
   renderList();
   renderPlaceMarkers();
@@ -522,25 +520,25 @@ function selectOffer(id) {
   if (selected) bringIntoView(selected);
 }
 
-// ---------- Listen-Blatt auf dem Handy ----------
+// ---------- List sheet on phones ----------
 //
-// Das Blatt ist immer gleich hoch und wird nur nach unten verschoben (CSS
-// transform). Welche Höhe sichtbar ist, steht in data-sheet; style.css legt
-// die Verschiebung dafür fest.
+// The sheet always has the same height and is only moved down (CSS
+// transform). data-sheet holds the visible height; style.css defines the
+// offset for it.
 
 const SHEET_STATES = ['peek', 'half', 'full'];
 
 function setSheet(name) {
   panel.dataset.sheet = name;
-  panel.style.transform = ''; // Verschiebung beim Ziehen zurücknehmen, CSS übernimmt
+  panel.style.transform = ''; // undo the drag offset, CSS takes over
 }
 
-// Ziehen am Griff: das Blatt folgt dem Finger; beim Loslassen rastet es in
-// der nächsten Stufe ein. Ein Tippen ohne Ziehen schaltet eine Stufe weiter.
+// Dragging the handle: the sheet follows the finger and snaps to the nearest
+// height on release. A tap without dragging moves one step further.
 let drag = null;
 
 sheetHandle.addEventListener('pointerdown', (event) => {
-  if (floatingPanel.matches) return; // nur auf dem Handy
+  if (floatingPanel.matches) return; // phones only
   const offset = panel.getBoundingClientRect().top - panel.parentElement.getBoundingClientRect().top;
   drag = { startY: event.clientY, startOffset: offset, moved: 0 };
   sheetHandle.setPointerCapture(event.pointerId);
@@ -551,7 +549,7 @@ sheetHandle.addEventListener('pointermove', (event) => {
   if (!drag) return;
   drag.moved = event.clientY - drag.startY;
   const offset = Math.max(0, drag.startOffset + drag.moved);
-  // Die Grundposition aus CSS abziehen, weil transform relativ dazu verschiebt
+  // Subtract the base position from CSS, because transform is relative to it
   panel.style.transform = `translateY(${offset - panel.offsetTop}px)`;
 });
 
@@ -561,11 +559,11 @@ sheetHandle.addEventListener('pointerup', () => {
   const index = SHEET_STATES.indexOf(panel.dataset.sheet);
   let next;
   if (Math.abs(drag.moved) < 8) {
-    next = SHEET_STATES[(index + 1) % SHEET_STATES.length]; // getippt
+    next = SHEET_STATES[(index + 1) % SHEET_STATES.length]; // tapped
   } else if (drag.moved < 0) {
-    next = SHEET_STATES[Math.min(index + 1, 2)]; // nach oben gezogen
+    next = SHEET_STATES[Math.min(index + 1, 2)]; // dragged up
   } else {
-    next = SHEET_STATES[Math.max(index - 1, 0)]; // nach unten gezogen
+    next = SHEET_STATES[Math.max(index - 1, 0)]; // dragged down
   }
   drag = null;
   setSheet(next);
@@ -576,9 +574,9 @@ function offerCard(feature) {
   const isSelected = offer.id === state.selectedId;
   const card = element('article', isSelected ? 'offer-card selected' : 'offer-card');
 
-  // Auszeichnungen: Die erste mit Logo (z. B. Bioland) steht am rechten Rand
-  // der Kachel. Gibt es kein Logo, zeigen wir eine als Text-Chip und die
-  // übrigen nur als Anzahl („+2“). Alle stehen vollständig auf der Angebotsseite.
+  // Badges: the first one with a logo (e.g. Bioland) sits at the right edge
+  // of the tile. Without a logo one badge is shown as a text chip and the rest
+  // only as a count ("+2"). The offer page lists all of them.
   const badges = offer.badges || [];
   const seal = badges.find((badge) => badge.image);
 
@@ -590,7 +588,7 @@ function offerCard(feature) {
   image.addEventListener('click', () => selectOffer(offer.id));
 
   const body = element('div', 'card-body');
-  // Der Titel ist ein Knopf: Klick klappt die Details auf oder zu
+  // The title is a button: a click expands or collapses the details
   const title = element('button', 'card-title', offer.title);
   title.type = 'button';
   title.setAttribute('aria-expanded', String(isSelected));
@@ -600,7 +598,7 @@ function offerCard(feature) {
   const place = element('span', 'meta', [offer.placeName, offer.remaining].filter(Boolean).join(' · '));
   body.append(place);
 
-  // Siegel-Logo (Name als Tooltip)
+  // Seal logo (name as tooltip)
   let logo = null;
   if (seal) {
     logo = element('img', 'seal');
@@ -608,11 +606,11 @@ function offerCard(feature) {
     logo.alt = seal.name;
     logo.title = seal.verified ? `${seal.name} (von der Moderation geprüft)` : seal.name;
   }
-  // Aufgeklappt steht das Siegel klein hinter dem Ort
+  // Expanded: the seal sits small after the place
   if (logo && isSelected) place.append(' ', logo);
   if (!isSelected) {
-    // Unterste Zeile: Anbietername (Klick zeigt alle seine Angebote) und
-    // höchstens ein Chip. In der Liste eines einzelnen Anbieters fehlt der Name.
+    // Bottom line: provider name (click shows all their offers) and at most
+    // one chip. The name is left out in a single provider's list.
     const line = element('div', 'card-provider');
     if (state.mode !== 'provider') line.append(providerButton(offer, offer.displayName));
     if (!seal && badges.length > 0) line.append(badgeChips(badges));
@@ -621,12 +619,12 @@ function offerCard(feature) {
 
   if (isSelected) body.append(offerDetails(feature));
 
-  // Schmaler Streifen am rechten Rand in der Kategoriefarbe, Name als Tooltip
+  // Narrow stripe in the category colour at the right edge, name as tooltip
   const stripe = element('span', 'category-stripe');
   stripe.style.background = offer.color;
   stripe.title = offer.categoryLabel;
   card.append(image, body);
-  // Zugeklappt: Siegel am rechten Rand, senkrecht mittig
+  // Collapsed: seal at the right edge, vertically centred
   if (logo && !isSelected) {
     const sealBox = element('div', 'card-seal');
     sealBox.append(logo);
@@ -636,11 +634,11 @@ function offerCard(feature) {
   return card;
 }
 
-// Ein Text-Chip für die erste Auszeichnung, weitere als „+2“ (Namen im Tooltip)
+// A text chip for the first badge, the rest as "+2" (names in the tooltip)
 function badgeChips(badges) {
   const list = element('ul', 'badges small');
   const first = badges[0];
-  // ✓ = von der Moderation geprüft
+  // ✓ = verified by moderation
   const item = element('li', first.verified ? 'verified' : '', first.verified ? `${first.name} ✓` : first.name);
   item.title = first.verified ? `${first.name} (von der Moderation geprüft)` : first.name;
   list.append(item);
@@ -652,13 +650,13 @@ function badgeChips(badges) {
   return list;
 }
 
-// Aufgeklappte Details: Anbieter, Beschreibung, Abholzeit, Links
+// Expanded details: provider, description, pickup times, links
 function offerDetails(feature) {
   const offer = feature.properties;
   const details = element('div', 'card-details');
 
   const facts = element('dl');
-  // Anbieter als Link zur Anbieterseite
+  // Provider as a link to the provider page
   const providerLink = element('a', '', offer.displayName);
   providerLink.href = `/${offer.username}`;
   const providerValue = element('dd');
@@ -690,7 +688,7 @@ function addFact(list, label, value) {
   list.append(element('dt', '', label), element('dd', '', value));
 }
 
-// Knopf, der alle Angebote dieses Anbieters zeigt
+// Button that shows all offers of this provider
 function providerButton(offer, text) {
   const button = element('button', 'link provider', text);
   button.type = 'button';
@@ -700,7 +698,7 @@ function providerButton(offer, text) {
   return button;
 }
 
-// Das Platzhalterbild ganz zeigen (nicht beschneiden), echte Fotos füllen das Feld.
+// Show the placeholder image whole (not cropped); real photos fill the box.
 function markPlaceholder(img, src) {
   if (src.endsWith('/placeholder.svg')) img.classList.add('placeholder');
 }

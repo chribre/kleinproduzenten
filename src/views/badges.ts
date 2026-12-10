@@ -1,18 +1,18 @@
-// Auszeichnungen als kleine Abzeichen anzeigen und im Formular auswählen.
+// Badges as small pills, and their checkboxes in forms.
 
 import { html } from 'hono/html';
 import type { Badge, BadgeLabel } from '../badges/repository.ts';
 import { uploadUrl } from '../uploads.ts';
 
-// Abzeichen nebeneinander, z. B. [Öko-zertifiziert] [Naturnaher Garten].
-// Hat eine Auszeichnung ein Bild (Logo eines Gütesiegels), steht es vor dem Namen.
-// small: kleinere Variante für Kacheln
+// Pills side by side, e.g. [Öko-zertifiziert] [Naturnaher Garten].
+// A badge with an image (seal logo) shows it before the name.
+// small: smaller variant for tiles
 export function badgeList(badges: BadgeLabel[], small = false) {
   if (badges.length === 0) return '';
   return html`<ul class="badges ${small ? 'small' : ''}" aria-label="Auszeichnungen">${badges.map(
     (badge) => {
       const logo = badge.image ? html`<img src="${uploadUrl(badge.image)}" alt="">` : '';
-      // ✓ = von der Moderation geprüft
+      // ✓ = verified by moderation
       return badge.verified
         ? html`<li class="verified" title="Von der Moderation geprüft">${logo}${badge.name} ✓</li>`
         : html`<li>${logo}${badge.name}</li>`;
@@ -20,7 +20,7 @@ export function badgeList(badges: BadgeLabel[], small = false) {
   )}</ul>`;
 }
 
-// Häkchen für alle Auszeichnungen, die die Instanz kennt
+// Checkboxes for all badges of the instance
 export function badgeCheckboxes(all: Badge[], selected: number[]) {
   if (all.length === 0) return '';
   return html`

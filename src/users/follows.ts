@@ -1,15 +1,14 @@
-// Anbietern folgen: Datenbankzugriffe.
+// Following providers: database access.
 //
-// Vorerst nur innerhalb dieser Instanz. Mit der Föderation (Meilenstein 3)
-// wird daraus eine ActivityPub-"Follow"-Aktivität, sodass man auch Anbietern
-// auf anderen Instanzen (oder von Mastodon aus) folgen kann.
+// Local follows are rows in this table. Remote followers (other instances,
+// Mastodon) are handled by the federation module in src/federation.
 
 import { sql } from '../db.ts';
 import { offerColumns, type Offer } from '../offers/repository.ts';
 
 export async function follow(followerId: number, followeeId: number): Promise<void> {
-  if (followerId === followeeId) return; // sich selbst folgen geht nicht
-  // ON CONFLICT DO NOTHING: Wer schon folgt, folgt einfach weiter
+  if (followerId === followeeId) return; // you cannot follow yourself
+  // ON CONFLICT DO NOTHING: following twice changes nothing
   await sql`
     INSERT INTO follows (follower_id, followee_id) VALUES (${followerId}, ${followeeId})
     ON CONFLICT DO NOTHING
@@ -27,7 +26,7 @@ export async function isFollowing(followerId: number, followeeId: number): Promi
 
 export type FollowedProvider = { username: string; display_name: string; avatar_path: string | null };
 
-// Wem folgt diese Person? (alphabetisch)
+// Providers this person follows (alphabetically)
 export async function listFollowed(userId: number): Promise<FollowedProvider[]> {
   return sql<FollowedProvider[]>`
     SELECT users.username, users.display_name, users.avatar_path
@@ -37,7 +36,7 @@ export async function listFollowed(userId: number): Promise<FollowedProvider[]> 
   `;
 }
 
-// Aktive Angebote aller Anbieter, denen diese Person folgt, neueste zuerst
+// Active offers of all providers this person follows, newest first
 export async function findOffersOfFollowed(userId: number): Promise<Offer[]> {
   return sql<Offer[]>`
     SELECT ${offerColumns}

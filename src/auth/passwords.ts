@@ -1,13 +1,11 @@
-// Passwörter sicher speichern und prüfen.
+// Storing and checking passwords.
 //
-// Wir speichern nie das Passwort selbst, sondern nur einen "Hash": eine
-// Zeichenkette, aus der man das Passwort nicht zurückrechnen kann.
-// Dafür nutzen wir scrypt aus Node.js. Das Verfahren ist absichtlich langsam,
-// damit Angreifende nicht Millionen Passwörter pro Sekunde durchprobieren können.
+// We never store the password itself, only a hash from which it cannot be
+// recovered. scrypt (built into Node.js) is deliberately slow, so attackers
+// cannot try millions of passwords per second.
 //
-// Gespeichertes Format: "scrypt$<salt>$<hash>" (beides als Hex-Text).
-// Das Salt ist eine Zufallszahl pro Konto, damit gleiche Passwörter
-// unterschiedliche Hashes ergeben.
+// Stored format: "scrypt$<salt>$<hash>" (both hex). The salt is random per
+// account, so equal passwords give different hashes.
 
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -28,7 +26,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const expected = Buffer.from(hashHex, 'hex');
   const actual = await scryptAsync(password, Buffer.from(saltHex, 'hex'), expected.length);
 
-  // timingSafeEqual vergleicht immer gleich lange, damit man aus der
-  // Antwortzeit nichts über das Passwort ablesen kann.
+  // timingSafeEqual always takes the same time, so response times reveal
+  // nothing about the password.
   return timingSafeEqual(expected, actual);
 }

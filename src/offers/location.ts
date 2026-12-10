@@ -1,32 +1,32 @@
-// Standorte vergröbern (Datenschutz).
+// Coarsening locations (privacy).
 //
-// Der genaue Ort eines Gartens ist oft die Wohnadresse. Deshalb zeigen wir
-// öffentlich nur einen ungefähren Punkt.
+// The exact location of a garden is often someone's home address, so publicly
+// we only show an approximate point.
 //
-// Wie: Wir legen ein festes Gitter mit Zellen von etwa 400 × 400 Metern über
-// die Erde und ersetzen den echten Punkt durch die Mitte seiner Zelle.
+// How: a fixed grid of roughly 400 × 400 m cells covers the earth, and the
+// real point is replaced by the centre of its cell.
 //
-// Warum ein festes Gitter und kein zufälliges Verschieben? Bei Zufall würde
-// jedes neue Angebot vom selben Garten an einer anderen Stelle landen. Aus
-// vielen Angeboten könnte man dann den echten Ort ausrechnen (Mittelwert).
-// Beim Gitter landen alle Angebote vom selben Ort immer auf demselben Punkt.
+// Why a fixed grid instead of random jitter? With randomness every new offer
+// from the same garden would land somewhere else, and averaging many offers
+// would reveal the real place. With the grid all offers from one place
+// always land on the same point.
 
 export const GRID_METERS = 400;
 
-// So viele Meter entspricht ein Breitengrad (überall auf der Erde ungefähr gleich).
+// Metres per degree of latitude (roughly the same everywhere).
 const METERS_PER_DEGREE_LAT = 111_320;
 
 export type Point = { lat: number; lon: number };
 
 export function coarsen(point: Point, gridMeters: number = GRID_METERS): Point {
-  // 1. Breite (Nord-Süd): Zeilen des Gitters
+  // 1. Latitude (north–south): grid rows
   const latStep = gridMeters / METERS_PER_DEGREE_LAT;
   const row = Math.floor(point.lat / latStep);
   const lat = (row + 0.5) * latStep;
 
-  // 2. Länge (Ost-West): Ein Längengrad wird Richtung Pol schmaler.
-  //    Deshalb rechnen wir die Breite der Spalte für die Mitte der Zeile aus.
-  //    Weil die Zeilenmitte für alle Punkte der Zeile gleich ist, bleibt das Gitter fest.
+  // 2. Longitude (east–west): a degree of longitude shrinks towards the poles,
+  //    so the column width is computed for the middle of the row. That middle
+  //    is the same for every point in the row, so the grid stays fixed.
   const metersPerDegreeLon = METERS_PER_DEGREE_LAT * Math.cos((lat * Math.PI) / 180);
   const lonStep = gridMeters / metersPerDegreeLon;
   const column = Math.floor(point.lon / lonStep);
@@ -35,7 +35,7 @@ export function coarsen(point: Point, gridMeters: number = GRID_METERS): Point {
   return { lat: round(lat), lon: round(lon) };
 }
 
-// 5 Nachkommastellen sind etwa 1 Meter, genauer muss der Mittelpunkt nicht sein.
+// 5 decimal places are about 1 metre, precise enough for a cell centre.
 function round(value: number): number {
   return Math.round(value * 100_000) / 100_000;
 }

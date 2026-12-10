@@ -1,10 +1,10 @@
-// Führt alle noch nicht ausgeführten Migrationen aus dem Ordner migrations/ aus.
+// Runs all pending migrations from the migrations/ folder.
 //
-// Aufruf: npm run migrate
+// Run with `npm run migrate`.
 //
-// Jede Migration ist eine SQL-Datei. Welche schon gelaufen sind, merkt sich
-// die Tabelle schema_migrations. Die Dateien laufen in alphabetischer
-// Reihenfolge, deshalb beginnen ihre Namen mit 001_, 002_, …
+// Each migration is an SQL file. The table schema_migrations records which
+// ones have run. Files run in alphabetical order, hence the 001_, 002_, …
+// prefixes.
 
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -31,7 +31,7 @@ export async function migrate(): Promise<void> {
     console.log(`Migration läuft: ${file}`);
     const content = await readFile(join(folder, file), 'utf8');
 
-    // Alles in einer Transaktion: entweder klappt die ganze Datei oder nichts.
+    // One transaction per file: either the whole file applies or nothing does.
     await sql.begin(async (tx) => {
       await tx.unsafe(content);
       await tx`INSERT INTO schema_migrations (name) VALUES (${file})`;
@@ -39,7 +39,7 @@ export async function migrate(): Promise<void> {
   }
 }
 
-// Wenn die Datei direkt gestartet wird (npm run migrate), Migrationen ausführen und beenden.
+// When started directly (npm run migrate): migrate and exit.
 if (import.meta.filename === process.argv[1]) {
   await migrate();
   console.log('Migrationen fertig.');

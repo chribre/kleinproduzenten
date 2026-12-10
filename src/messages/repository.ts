@@ -1,7 +1,7 @@
-// Datenbankzugriffe für Nachrichten.
+// Database access for messages.
 //
-// Jede Funktion, die ein Gespräch liest oder beschreibt, prüft mit, dass die
-// angemeldete Person daran beteiligt ist. Fremde Gespräche sind nie sichtbar.
+// Every function that reads or writes a conversation also checks that the
+// signed-in person takes part in it. Other people's conversations are never visible.
 
 import { sql } from '../db.ts';
 
@@ -11,8 +11,8 @@ export type ConversationSummary = {
   id: number;
   offer_id: number | null;
   offer_title: string;
-  is_general: boolean; // true = Nachricht über die Anbieterseite, ohne Angebot
-  other_name: string; // die jeweils andere Person
+  is_general: boolean; // true = message from the provider page, not about an offer
+  other_name: string; // the other person
   other_username: string;
   i_am_provider: boolean;
   last_body: string;
@@ -40,8 +40,8 @@ export type Conversation = {
   other_username: string;
 };
 
-// Anfrage zu einem Angebot: vorhandenes Gespräch weiterführen oder neues anlegen.
-// Gibt die Nummer des Gesprächs zurück.
+// Request about an offer: continue the existing conversation or start a new one.
+// Returns the conversation id.
 export async function startOrContinue(options: {
   offerId: number;
   offerTitle: string;
@@ -50,7 +50,7 @@ export async function startOrContinue(options: {
   body: string;
 }): Promise<number> {
   return sql.begin(async (tx) => {
-    // ON CONFLICT: Gibt es das Gespräch schon, wird nur updated_at aktualisiert.
+    // ON CONFLICT: if the conversation exists, only updated_at changes.
     const [conversation] = await tx<{ id: number }[]>`
       INSERT INTO conversations (offer_id, offer_title, provider_id, requester_id)
       VALUES (${options.offerId}, ${options.offerTitle}, ${options.providerId}, ${options.requesterId})
@@ -65,9 +65,9 @@ export async function startOrContinue(options: {
   });
 }
 
-// Allgemeine Nachricht über die Anbieterseite, ohne Bezug auf ein Angebot.
-// Pro Paar (Anbieter, schreibende Person) gibt es genau ein solches Gespräch;
-// das stellt der Index conversations_general_idx sicher (Migration 005).
+// General message from the provider page, not about an offer.
+// There is exactly one such conversation per pair (provider, writer);
+// the index conversations_general_idx ensures that (migration 005).
 export async function startOrContinueGeneral(options: {
   providerId: number;
   requesterId: number;
@@ -88,7 +88,7 @@ export async function startOrContinueGeneral(options: {
   });
 }
 
-// Antwort in einem bestehenden Gespräch. Gibt false zurück, wenn die Person nicht beteiligt ist.
+// Reply in an existing conversation. Returns false if the person does not take part.
 export async function reply(conversationId: number, senderId: number, body: string): Promise<boolean> {
   return sql.begin(async (tx) => {
     const updated = await tx`
@@ -101,7 +101,7 @@ export async function reply(conversationId: number, senderId: number, body: stri
   });
 }
 
-// Postfach: alle Gespräche einer Person, neueste zuerst
+// Inbox: all conversations of a person, newest first
 export async function listConversations(userId: number): Promise<ConversationSummary[]> {
   return sql<ConversationSummary[]>`
     SELECT c.id, c.offer_id, c.offer_title, c.is_general,
@@ -112,7 +112,7 @@ export async function listConversations(userId: number): Promise<ConversationSum
              WHERE m.conversation_id = c.id AND m.sender_id <> ${userId} AND m.read_at IS NULL) AS unread
     FROM conversations c
     JOIN users other ON other.id = CASE WHEN c.provider_id = ${userId} THEN c.requester_id ELSE c.provider_id END
-    -- die jeweils letzte Nachricht des Gesprächs
+    -- the latest message of each conversation
     JOIN LATERAL (
       SELECT body, created_at FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1
     ) last ON true
@@ -143,7 +143,7 @@ export async function getMessages(conversationId: number): Promise<Message[]> {
   `;
 }
 
-// Alle Nachrichten der anderen Person in diesem Gespräch als gelesen markieren
+// Mark all messages of the other person in this conversation as read
 export async function markRead(conversationId: number, userId: number): Promise<void> {
   await sql`
     UPDATE messages SET read_at = now()
@@ -151,7 +151,7 @@ export async function markRead(conversationId: number, userId: number): Promise<
   `;
 }
 
-// Für die Zahl neben „Nachrichten“ in der Kopfzeile
+// For the unread count next to "Nachrichten" in the header
 export async function countUnread(userId: number): Promise<number> {
   const [row] = await sql<{ count: number }[]>`
     SELECT count(*)::int AS count

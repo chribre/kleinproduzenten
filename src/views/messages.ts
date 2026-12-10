@@ -1,4 +1,4 @@
-// HTML für das Postfach, einzelne Gespräche und das Anfrage-Formular.
+// HTML of the inbox, single conversations and the request form.
 
 import { html } from 'hono/html';
 import type { Conversation, ConversationSummary, Message } from '../messages/repository.ts';
@@ -7,9 +7,9 @@ import { config } from '../config.ts';
 
 const timeFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: config.timeZone });
 
-// Formular für eine neue Nachricht: unter einem Angebot ("Anfragen") und auf
-// der Anbieterseite ("Nachricht senden"). Nur für angemeldete Personen, die
-// nicht selbst die Empfänger sind.
+// Form for a new message: below an offer ("Anfragen") and on the provider
+// page ("Nachricht senden"). Only for signed-in people who are not the
+// recipient themselves.
 export function requestForm(
   action: string,
   options = { label: 'Nachricht an die anbietende Person', placeholder: 'Hallo, ist das Angebot noch verfügbar?', button: 'Anfragen' },
@@ -23,7 +23,7 @@ export function requestForm(
   </form>`;
 }
 
-// Worum es im Gespräch geht, für das Postfach
+// What the conversation is about, for the inbox
 function topic(c: ConversationSummary) {
   if (c.is_general) return c.i_am_provider ? 'Nachricht an dich' : 'Deine Nachricht';
   return `${c.i_am_provider ? 'Anfrage zu deinem Angebot' : 'Deine Anfrage'}: ${c.offer_title}`;
@@ -37,7 +37,7 @@ export function inbox(conversations: ConversationSummary[]) {
   return html`<h1>Nachrichten</h1>${inboxList(conversations)}`;
 }
 
-// Die Liste der Gespräche (auch für die Übersicht, dort nur die neuesten)
+// List of conversations (also on the dashboard, there only the latest)
 export function inboxList(conversations: ConversationSummary[]) {
   return html`
   <ul class="inbox">
@@ -59,7 +59,7 @@ export function inboxList(conversations: ConversationSummary[]) {
 }
 
 export function conversationPage(conversation: Conversation, messages: Message[], myId: number) {
-  // Bei allgemeinen Nachrichten gibt es kein Angebot, auf das wir verweisen
+  // General messages have no offer to link to
   const about = conversation.is_general
     ? html`Allgemeine Nachricht`
     : conversation.offer_id

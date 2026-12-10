@@ -1,8 +1,8 @@
-// Prüft die Eingaben aus dem Angebotsformular.
+// Validates the offer form.
 //
-// Alles, was aus einem Formular kommt, ist zunächst nur Text und kann falsch
-// oder absichtlich manipuliert sein. Diese Datei wandelt den Text in saubere
-// Werte um oder sammelt verständliche Fehlermeldungen.
+// Everything coming from a form is plain text and may be wrong or tampered
+// with. This file turns the text into clean values or collects readable
+// error messages.
 
 import { findCategory } from './categories.ts';
 import { isValidPoint, type Point } from './location.ts';
@@ -22,9 +22,9 @@ export type OfferInput = {
   pickupInfo: string;
   durationDays: number;
   askBeforeExpiry: boolean;
-  // Dauerangebot: läuft nicht fest ab, sondern bleibt nach jeder Bestätigung 90 Tage sichtbar
+  // Permanent offer: never expires, stays visible 90 days after each confirmation
   isPermanent: boolean;
-  seasonStart: number | null; // Monat 1–12, leer = ganzjährig
+  seasonStart: number | null; // month 1–12, null = all year
   seasonEnd: number | null;
 };
 
@@ -32,9 +32,9 @@ export const UNITS = ['Stück', 'kg', 'g', 'Liter', 'Glas', 'Bund', 'Kiste', 'T�
 export const DURATIONS = [3, 7, 14, 30];
 export const MAX_DURATION_DAYS = 60;
 
-// Dauerangebote: nach einer Bestätigung so viele Tage sichtbar …
+// Permanent offers: visible for this many days after a confirmation …
 export const PERMANENT_DAYS = 90;
-// … und so viele Tage vor Ablauf fragt „Meine Seite“ dezent „Gibt es das noch?“
+// … and this many days before that, the dashboard asks "Gibt es das noch?"
 export const PERMANENT_ASK_DAYS = 30;
 
 export const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -43,7 +43,7 @@ export type ValidationResult =
   | { ok: true; value: OfferInput }
   | { ok: false; errors: string[] };
 
-// form: die Felder des Formulars als einfache Liste von Name → Text
+// form: the form fields as name → text
 export function parseOfferForm(form: Record<string, string>): ValidationResult {
   const errors: string[] = [];
   const text = (name: string) => (form[name] ?? '').trim();
@@ -63,7 +63,7 @@ export function parseOfferForm(form: Record<string, string>): ValidationResult {
     errors.push('Bitte eine Kategorie wählen.');
   }
 
-  // Menge ist freiwillig. Deutsche Schreibweise mit Komma erlauben.
+  // Quantity is optional. German decimal comma is allowed.
   let quantity: number | null = null;
   let unit: string | null = null;
   if (text('quantity') !== '') {
@@ -82,7 +82,7 @@ export function parseOfferForm(form: Record<string, string>): ValidationResult {
   if (!['vb', 'fixed', 'free'].includes(priceType)) {
     errors.push('Bitte angeben, ob das Angebot etwas kostet.');
   }
-  // Bei VB ist ein Preis freiwillig, bei Festpreis Pflicht, bei "zu verschenken" leer.
+  // Price is optional for VB (negotiable), required for fixed, empty for free.
   if (priceType !== 'free' && text('price') !== '') {
     const euros = Number(text('price').replace(',', '.'));
     if (!Number.isFinite(euros) || euros < 0 || euros > 10_000) {
@@ -111,14 +111,14 @@ export function parseOfferForm(form: Record<string, string>): ValidationResult {
     errors.push('Die Abholzeiten dürfen höchstens 300 Zeichen lang sein.');
   }
 
-  // Laufzeit: Anzahl Tage oder "dauer" für ein Dauerangebot
+  // Duration: number of days, or "dauer" for a permanent offer
   const isPermanent = text('duration_days') === 'dauer';
   const durationDays = isPermanent ? PERMANENT_DAYS : Number(text('duration_days'));
   if (!isPermanent && (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_DURATION_DAYS)) {
     errors.push(`Die Laufzeit muss zwischen 1 und ${MAX_DURATION_DAYS} Tagen liegen.`);
   }
 
-  // Saison (nur bei Dauerangeboten): beide Monate oder keiner
+  // Season (permanent offers only): both months or none
   let seasonStart: number | null = null;
   let seasonEnd: number | null = null;
   if (isPermanent && (text('season_start') !== '' || text('season_end') !== '')) {

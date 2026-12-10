@@ -1,4 +1,4 @@
-// HTML für alles rund um Angebote: Karte, Detailseite, Formular, "Meine Angebote".
+// HTML for offers: map page, detail page, form.
 
 import { badgeCheckboxes, badgeList } from './badges.ts';
 import type { Badge } from '../badges/repository.ts';
@@ -23,33 +23,33 @@ import { requestForm } from './messages.ts';
 import { reportForm } from './report.ts';
 import { uploadUrl } from '../uploads.ts';
 
-// Kartenbibliothek MapLibre: wird von unserem eigenen Server ausgeliefert,
-// nicht von einem fremden CDN (Datenschutz).
+// Map library MapLibre: served from our own server, not from a third-party
+// CDN (privacy).
 export const mapHead = html`
   <link rel="stylesheet" href="/vendor/maplibre-gl.css">
   <script src="/vendor/maplibre-gl.js"></script>`;
 
-// Einstellungen für das Karten-Skript, als data-Attribute am Kartenelement
+// Settings for the map script, as data attributes on the map element
 function mapAttributes() {
   return html`data-style="${config.mapStyleUrl}"
     data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}"`;
 }
 
-// Startseite: Karte über den ganzen Bildschirm.
+// Home page: full-screen map.
 //
-// Darüber schweben (wie bei Google Maps):
-//   - das Suchfeld mit dem Chip „Filter“: klappt Häkchen auf für Kategorien,
-//     Filtergruppen der Auszeichnungen (z. B. „Bio“) und „Zu verschenken“
-//   - die Ergebnisliste: auf großen Bildschirmen links als Seitenleiste,
-//     auf dem Handy unten als Blatt, das man hochziehen kann ("Bottom Sheet")
-// Die Liste füllt public/map.js mit Inhalt.
+// Floating on top:
+//   - the search field with the "Filter" chip: opens checkboxes for categories,
+//     badge filter groups (e.g. "Bio") and "Zu verschenken" (free)
+//   - the result list: a side panel on large screens, a bottom sheet that
+//     can be pulled up on phones
+// public/map.js fills the list.
 export function mapPage(filterGroups: string[]) {
   return html`
   <div class="map-app">
     <form class="search" id="filters" role="search" onsubmit="return false">
       <input type="search" name="q" class="search-input" placeholder="Angebote suchen, z. B. Äpfel" aria-label="Angebote suchen" maxlength="100">
       <div class="chips" aria-label="Filter">
-<!-- Ein Chip „Filter“, der ein kleines Feld mit Häkchen aufklappt (mehrere wählbar) -->
+<!-- One "Filter" chip that opens a small panel with checkboxes (multiple choice) -->
         <details class="chip-menu" id="category-menu">
           <summary class="chip" id="category-summary">Filter ▾</summary>
           <div class="chip-panel">
@@ -65,7 +65,7 @@ export function mapPage(filterGroups: string[]) {
         </details>
       </div>
     </form>
-    <!-- Runde Kategorie-Knöpfe. map.js zeigt nur die, die es im Kartenausschnitt gibt. -->
+    <!-- Round category buttons. map.js shows only those present in the map area. -->
     <div class="category-icons" id="category-icons" aria-label="Kategorien im Kartenausschnitt">
       ${categories.map(
         (c) => html`<button type="button" data-category="${c.key}" title="${c.label}" aria-label="${c.label}" aria-pressed="false" style="--color:${c.color}" hidden><img src="${categoryIconUrl(c.key)}" alt=""></button>`,
@@ -74,7 +74,7 @@ export function mapPage(filterGroups: string[]) {
     <aside class="side-panel" id="panel" data-sheet="peek">
       <button type="button" class="sheet-handle" id="sheet-handle" aria-label="Liste größer oder kleiner ziehen"></button>
       <div class="panel-head">
-        <!-- Die beiden Knöpfe erscheinen nur in der Anbieter-Ansicht -->
+        <!-- Both buttons only appear in the provider view -->
         <button type="button" class="link" id="close-provider" hidden>← Alle im Kartenausschnitt</button>
         <p class="panel-heading" id="panel-heading"></p>
         <a class="button small" id="provider-page" hidden>Zur Anbieterseite →</a>
@@ -90,7 +90,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
   const quantity = formatQuantity(offer);
   return html`
   <article class="offer-detail">
-    <!-- Über dem Bild: links der Anbieter, rechts „Angebot melden“ (Formular klappt darunter auf) -->
+    <!-- Above the image: the provider on the left, "report offer" on the right (form opens below) -->
     <div class="offer-top">
       <a class="offer-provider" href="/${offer.username}">
         ${offer.avatar_path
@@ -134,7 +134,7 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
   <script src="${asset('offer-map.js')}"></script>`;
 }
 
-// Werte, mit denen das Formular vorausgefüllt wird (leer, beim Bearbeiten oder nach einem Fehler)
+// Values that prefill the form (empty, when editing, or after an error)
 export type OfferFormValues = Record<string, string>;
 
 export function offerForm(options: {
@@ -142,9 +142,9 @@ export function offerForm(options: {
   values: OfferFormValues;
   errors: string[];
   isEdit: boolean;
-  currentImage?: string | null; // beim Bearbeiten: das schon hochgeladene Foto
-  badges: { all: Badge[]; selected: number[] }; // Auszeichnungen zur Auswahl
-  commercial: boolean; // gewerbliches Konto? Sonst sind manche Kategorien nicht wählbar
+  currentImage?: string | null; // when editing: the photo already uploaded
+  badges: { all: Badge[]; selected: number[] }; // badges to choose from
+  commercial: boolean; // commercial account? Otherwise some categories are disabled
 }) {
   const { action, values, errors, isEdit, currentImage, badges, commercial } = options;
   const v = (name: string) => values[name] ?? '';
@@ -242,7 +242,7 @@ export function offerForm(options: {
             </select>
           </label>`}
 
-      <!-- Nur bei Dauerangeboten: Saison. pick-location.js blendet diesen Teil sonst aus. -->
+      <!-- Permanent offers only: season. pick-location.js hides this part otherwise. -->
       <div id="permanent-options" ${permanent ? '' : 'hidden'}>
         <p class="hint">Ein Dauerangebot läuft nicht ab. Etwa alle zwei Monate fragt „Meine Seite“, ob es das noch gibt.
           Wenn du nicht antwortest, wird es nach drei Monaten ausgeblendet (nicht gelöscht).</p>

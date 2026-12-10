@@ -1,15 +1,13 @@
-// Kategorien für Angebote.
+// Offer categories.
 //
-// Jede Kategorie hat:
-// - key:          kurzer Schlüssel, so steht sie in der Datenbank
-// - label:        Name auf der Webseite
-// - color:        Farbe des Kreises auf der Karte
-// - defaultDays:  vorgeschlagene Laufzeit beim Erstellen (Salat verdirbt schneller als Eingemachtes)
-// - Symbol:       public/kategorien/<key>.svg (OpenMoji, CC BY-SA 4.0, siehe LIZENZ.md dort)
-// - commercialOnly: nur für Konten der Art „gewerblich“ (z. B. Fleisch: braucht Zulassung und Kühlkette)
-// - hint:         Hinweis im Angebotsformular, wenn die Kategorie gewählt ist
-//
-// Welche Kategorien eine Instanz sperrt, kommt in Meilenstein 2 (Hausregeln).
+// Each category has:
+// - key:            short key, stored in the database
+// - label:          name shown on the site
+// - color:          colour of the marker on the map and the stripe in the list
+// - defaultDays:    suggested duration (salad spoils faster than preserves)
+// - icon:           public/kategorien/<key>.svg (OpenMoji, CC BY-SA 4.0, see LIZENZ.md there)
+// - commercialOnly: only for "gewerblich" accounts (e.g. meat needs a licence and a cold chain)
+// - hint:           note shown in the offer form when the category is selected
 
 export type Category = {
   key: string;
@@ -47,7 +45,7 @@ export function findCategory(key: string): Category | undefined {
   return categories.find((category) => category.key === key);
 }
 
-// Adresse des Symbols einer Kategorie (für die runden Knöpfe auf der Karte)
+// URL of a category icon (round buttons next to the list)
 export function categoryIconUrl(key: string): string {
   return `/static/kategorien/${key}.svg`;
 }

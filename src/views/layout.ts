@@ -1,9 +1,9 @@
-// Grundgerüst jeder HTML-Seite: Kopfzeile, Navigation, Inhalt.
+// Frame of every HTML page: header, navigation, content.
 //
-// Wir bauen HTML mit dem html`…`-Helfer von Hono. Alles, was in ${…} steht,
-// wird automatisch "escaped": Gibt jemand <script> als Titel ein, erscheint
-// es als Text und wird nicht ausgeführt. Nur raw(…) setzt Text ungeprüft ein,
-// das nutzen wir ausschließlich für eigene, feste Inhalte.
+// HTML is built with Hono's html`…` helper. Everything inside ${…} is
+// escaped automatically: if someone enters <script> as a title, it shows up
+// as text and does not run. Only raw(…) inserts text unescaped; we use it
+// only for our own, fixed content.
 
 import { asset } from './asset.ts';
 import { html } from 'hono/html';
@@ -18,7 +18,7 @@ export function layout(options: {
   user: CurrentUser | null;
   body: Content;
   head?: Content;
-  // true = Inhalt füllt den ganzen Bildschirm unter der Kopfzeile (für die Karte)
+  // true = content fills the whole screen below the header (for the map)
   fullscreen?: boolean;
 }) {
   const { title, user, body, head, fullscreen } = options;
@@ -37,10 +37,10 @@ export function layout(options: {
   <header class="topbar">
     ${fullscreen
       ? ''
-      : html`<!-- Nur auf dem Handy sichtbar: zurück zur vorigen Seite (public/menu.js), sonst zur Karte -->
+      : html`<!-- Mobile only: back to the previous page (public/menu.js), otherwise to the map -->
         <a class="back-link" href="/" aria-label="Zurück">←</a>`}
     <a class="brand" href="/">${config.instanceName}</a>
-    <!-- Nur auf dem Handy sichtbar: klappt die Navigation auf und zu (public/menu.js) -->
+    <!-- Mobile only: opens and closes the navigation (public/menu.js) -->
     <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-nav">
       Menü${user && user.unread > 0 ? html` <span class="badge">${user.unread}</span>` : ''}
     </button>
@@ -75,7 +75,7 @@ export function layout(options: {
 </html>`;
 }
 
-// Fehlerliste über einem Formular
+// Error list above a form
 export function errorList(errors: string[]) {
   if (errors.length === 0) return '';
   return html`<div class="errors" role="alert">

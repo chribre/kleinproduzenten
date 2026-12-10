@@ -1,10 +1,10 @@
-// Datenbankzugriffe für Zugang und Moderation (Meilenstein 2):
-// Instanz-Einstellungen, Einladungen, Meldungen, Konten und Neuigkeiten.
+// Database access for access control and moderation: instance settings,
+// invites, reports, accounts and news.
 
 import { randomBytes } from 'node:crypto';
 import { sql } from '../db.ts';
 
-// ---------- Einstellungen ----------
+// ---------- Settings ----------
 
 export const REGISTRATION_MODES = {
   offen: 'Offen: alle können sich registrieren',
@@ -19,7 +19,7 @@ export type Settings = {
   house_rules: string;
   imprint: string;
   blocked_terms: string;
-  custom_css: string; // eigenes CSS, ausgeliefert als /instanz.css
+  custom_css: string; // custom CSS, served as /instanz.css
 };
 
 export async function getSettings(): Promise<Settings> {
@@ -41,8 +41,8 @@ export async function updateSettings(settings: Settings): Promise<void> {
   `;
 }
 
-// Ausschlussliste: Steht einer der Begriffe in Titel oder Beschreibung?
-// Gibt den ersten gefundenen Begriff zurück, sonst null. Groß/klein egal.
+// Blocked terms: does one of them occur in the title or description?
+// Returns the first term found, otherwise null. Case-insensitive.
 export function findBlockedTerm(blockedTerms: string, text: string): string | null {
   const lowerText = text.toLowerCase();
   for (const line of blockedTerms.split('\n')) {
@@ -52,10 +52,10 @@ export function findBlockedTerm(blockedTerms: string, text: string): string | nu
   return null;
 }
 
-// ---------- Einladungen ----------
+// ---------- Invites ----------
 
 export async function createInvite(adminId: number): Promise<string> {
-  const code = randomBytes(9).toString('base64url'); // 12 Zeichen, schwer zu erraten
+  const code = randomBytes(9).toString('base64url'); // 12 characters, hard to guess
   await sql`INSERT INTO invites (code, created_by) VALUES (${code}, ${adminId})`;
   return code;
 }
@@ -79,10 +79,10 @@ export async function deleteInvite(code: string): Promise<void> {
   await sql`DELETE FROM invites WHERE code = ${code} AND used_by IS NULL`;
 }
 
-// ---------- Meldungen ----------
+// ---------- Reports ----------
 
-// Gegen Missbrauch: Wie viele Meldungen hat ein Konto in den letzten 24 Stunden geschickt,
-// und gibt es zum selben Angebot/Konto schon eine offene Meldung von ihm?
+// Abuse protection: how many reports did an account send in the last 24 hours,
+// and does it already have an open report about the same offer/account?
 export async function reportLimits(reporterId: number, offerId: number | null, userId: number | null) {
   const [row] = await sql<{ last_day: number; open_same: number }[]>`
     SELECT
@@ -114,7 +114,7 @@ export type OpenReport = {
   offer_id: number | null;
   offer_title: string | null;
   offer_hidden: boolean | null;
-  // das betroffene Konto: das gemeldete Konto oder der Anbieter des gemeldeten Angebots
+  // the affected account: the reported account or the provider of the reported offer
   account_id: number;
   account_username: string;
   account_name: string;
@@ -145,7 +145,7 @@ export async function setOfferHidden(offerId: number, hidden: boolean): Promise<
   await sql`UPDATE offers SET hidden = ${hidden} WHERE id = ${offerId}`;
 }
 
-// ---------- Konten ----------
+// ---------- Accounts ----------
 
 export type Account = {
   id: number;
@@ -167,19 +167,19 @@ export async function listAccounts(): Promise<Account[]> {
   `;
 }
 
-// Konto freigeben, sperren oder entsperren. Admins können nicht gesperrt werden
-// (sonst könnte sich die letzte Admin-Person aussperren).
+// Approve, block or unblock an account. Admins cannot be blocked
+// (or the last admin could lock themselves out).
 export async function setAccountStatus(userId: number, status: 'active' | 'blocked'): Promise<void> {
   await sql`UPDATE users SET status = ${status} WHERE id = ${userId} AND NOT is_admin`;
   if (status === 'blocked') await sql`DELETE FROM sessions WHERE user_id = ${userId}`;
 }
 
-// Antrag ablehnen: das Konto wird gelöscht
+// Reject an application: the account is deleted
 export async function rejectApplication(userId: number): Promise<void> {
   await sql`DELETE FROM users WHERE id = ${userId} AND status = 'pending'`;
 }
 
-// ---------- Neuigkeiten ----------
+// ---------- News ----------
 
 export type News = { id: number; title: string; body: string; created_at: Date; author_name: string | null };
 
@@ -200,7 +200,7 @@ export async function getNews(newsId: number): Promise<News | undefined> {
   return rows[0];
 }
 
-// Gibt die Nummer des neuen Beitrags zurück
+// Returns the id of the new post
 export async function createNews(authorId: number, title: string, body: string): Promise<number> {
   const [row] = await sql<{ id: number }[]>`
     INSERT INTO news (author_id, title, body) VALUES (${authorId}, ${title}, ${body}) RETURNING id

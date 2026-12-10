@@ -1,7 +1,6 @@
--- Migration 002: Bild pro Angebot
+-- Migration 002: one image per offer
 --
--- image_path zeigt auf eine hochgeladene Bilddatei. Solange es noch keinen
--- Upload gibt (oder niemand ein Bild hochlädt), bleibt das Feld leer und die
--- Seite zeigt ein Platzhalterbild passend zur Kategorie.
+-- image_path points to an uploaded image file. Without an image the page
+-- shows a placeholder in the category colour.
 
 ALTER TABLE offers ADD COLUMN image_path TEXT;

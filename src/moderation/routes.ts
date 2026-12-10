@@ -1,12 +1,12 @@
-// Moderationsseite: für Moderierende und Admins.
-// Die Rolle vergibt ein Admin auf dieser Seite unter „Konten“.
+// Moderation page: for moderators and admins.
+// Admins grant the role in the instance settings (/admin).
 //
-//   GET  /moderation                                 alles auf einer Seite
+//   GET  /moderation                                 everything on one page
 //   POST /moderation/konten/:id/freigeben|ablehnen|sperren|entsperren
 //   POST /moderation/meldungen/:id/angebot-ausblenden|konto-sperren|erledigt
-//   POST /moderation/pruefen/:userId/:badgeId/bestaetigen|zuruecknehmen   Auszeichnung am Profil prüfen
-//   POST /moderation/warnungen                       Warnung an ein Konto schicken
-//   POST /warnungen/:id/verstanden                   (für alle) eigene Warnung als gelesen markieren
+//   POST /moderation/pruefen/:userId/:badgeId/bestaetigen|zuruecknehmen   verify a profile badge
+//   POST /moderation/warnungen                       send a warning to an account
+//   POST /warnungen/:id/verstanden                   (anyone) acknowledge your own warning
 
 import { Hono } from 'hono';
 import { requireModerator, requireUser } from '../auth/sessions.ts';
@@ -52,7 +52,7 @@ moderationRoutes.get('/moderation', async (c) => {
 moderationRoutes.post('/moderation/konten/:id{[0-9]+}/:action{freigeben|ablehnen|sperren|entsperren}', async (c) => {
   const userId = Number(c.req.param('id'));
   const action = c.req.param('action');
-  // Moderierende können andere Moderierende nicht sperren, das dürfen nur Admins
+  // Moderators cannot block other moderators; only admins can
   const target = (await listAccounts()).find((a) => a.id === userId);
   if (target?.is_moderator && !c.get('user')!.is_admin) return c.text('Nur Admins können Moderierende sperren.', 403);
 
@@ -82,7 +82,7 @@ moderationRoutes.post('/moderation/warnungen', async (c) => {
   const userId = await findAccountId(String(form['account'] ?? ''));
   const reason = (String(form['reason'] ?? '') in WARNING_REASONS ? form['reason'] : 'sonstiges') as WarningReason;
   const message = String(form['message'] ?? '').trim().slice(0, 1000);
-  // Ohne Konto, oder „Sonstiges“ ohne Text: nichts verschicken
+  // No account, or "sonstiges" without text: send nothing
   if (!userId || (reason === 'sonstiges' && !message)) {
     return c.redirect('/moderation#warnungen');
   }
@@ -90,7 +90,7 @@ moderationRoutes.post('/moderation/warnungen', async (c) => {
   return c.redirect('/moderation?verschickt#warnungen');
 });
 
-// Die gewarnte Person bestätigt auf „Meine Seite“, dass sie die Warnung gelesen hat
+// The warned person acknowledges the warning on their dashboard
 moderationRoutes.post('/warnungen/:id{[0-9]+}/verstanden', requireUser, async (c) => {
   await markWarningRead(Number(c.req.param('id')), c.get('user')!.id);
   return c.redirect('/uebersicht');

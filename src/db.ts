@@ -1,15 +1,15 @@
-// Verbindung zur Datenbank.
+// Database connection.
 //
-// Wir nutzen die Bibliothek "postgres" und schreiben SQL direkt aus.
-// So sieht man in jeder Abfrage genau, was in der Datenbank passiert.
-// Werte in ${...} werden von der Bibliothek sicher eingesetzt (kein SQL-Injection-Risiko).
+// We use the "postgres" library and write plain SQL, so every query shows
+// exactly what happens in the database. Values inside ${...} are passed as
+// parameters by the library (no SQL injection).
 
 import postgres from 'postgres';
 import { config } from './config.ts';
 
 export const sql = postgres(config.databaseUrl, {
-  // Fehlt ein Wert (undefined), wird in der Datenbank NULL gespeichert.
+  // Store undefined values as NULL
   transform: { undefined: null },
-  // Hinweise der Datenbank (z. B. "existiert schon") nicht in die Ausgabe schreiben
+  // Do not print database notices (e.g. "already exists")
   onnotice: () => {},
 });

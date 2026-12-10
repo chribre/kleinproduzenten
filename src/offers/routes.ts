@@ -1,7 +1,7 @@
-// Seiten und Schnittstellen für Angebote.
+// Offer pages and the map API.
 //
-// Jede Route verbindet eine Adresse (z. B. GET /angebote/neu) mit einer Funktion,
-// die die Antwort baut. GET = Seite anzeigen, POST = Formular abschicken.
+// Each route connects a path (e.g. GET /angebote/neu) with a function that
+// builds the response. GET = show a page, POST = submit a form.
 
 import { badgeIdsFrom, getOfferBadgeIds, listBadges, listFilterGroups, setOfferBadges } from '../badges/repository.ts';
 import { Hono } from 'hono';
@@ -33,27 +33,49 @@ import {
 
 export const offerRoutes = new Hono();
 
-// Startseite mit Karte
+// The offer form page (new or edit), optionally with errors (status 400)
+async function formPage(
+  user: CurrentUser,
+  options: { action: string; values: OfferFormValues; errors: string[]; selectedBadges: number[]; currentImage?: string | null },
+) {
+  const isEdit = options.action !== '/angebote/neu';
+  return layout({
+    title: isEdit ? 'Angebot bearbeiten' : 'Angebot einstellen',
+    user,
+    head: mapHead,
+    body: offerForm({
+      commercial: user.account_type === 'gewerblich',
+      action: options.action,
+      values: options.values,
+      errors: options.errors,
+      isEdit,
+      currentImage: options.currentImage,
+      badges: { all: await listBadges(), selected: options.selectedBadges },
+    }),
+  });
+}
+
+// Home page with the map
 offerRoutes.get('/', async (c) => {
   const groups = await listFilterGroups();
   return c.html(layout({ title: 'Karte', user: c.get('user'), head: mapHead, body: mapPage(groups), fullscreen: true }));
 });
 
-// Schnittstelle für die Karte: liefert Angebote als GeoJSON
-// (ein Standardformat für Punkte auf Karten, das MapLibre direkt versteht).
+// Map API: returns offers as GeoJSON (a standard format for points on maps
+// that MapLibre understands directly).
 //
-// Drei Arten der Abfrage:
-//   /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst,gemuese&free=1   alle im Ausschnitt
-//   /api/angebote?q=apfel&category=obst&free=1                           Suche überall (ohne Ausschnitt)
-//   zusätzlich &gruppe=Bio,Naturnaher%20Garten: nur Angebote mit Auszeichnung aus diesen Filtergruppen
-//   /api/angebote?anbieter=gartenhof                                     alle eines Anbieters
+// Three kinds of query:
+//   /api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst,gemuese&free=1   all in the map area
+//   /api/angebote?q=apfel&category=obst&free=1                           search everywhere
+//   /api/angebote?anbieter=gartenhof                                     all of one provider
+//   optional &gruppe=Bio,Naturnaher%20Garten: only offers with a badge from these filter groups
 offerRoutes.get('/api/angebote', async (c) => {
   const username = c.req.query('anbieter');
   let offers: Offer[];
-  // Kategorien, die es im Kartenausschnitt gibt (für die runden Knöpfe), unabhängig von der Kategorie-Auswahl
+  // Categories present in the map area (for the round buttons), regardless of the category filter
   let presentCategories: string[] = [];
 
-  // Anbieter, deren Name zur Suche passt (nur bei einer Suche)
+  // Providers whose name matches the search (only when searching)
   let providers: { username: string; display_name: string }[] = [];
 
   if (username) {
@@ -62,11 +84,11 @@ offerRoutes.get('/api/angebote', async (c) => {
     const search = (c.req.query('q') ?? '').trim().slice(0, 100);
     const bbox = (c.req.query('bbox') ?? '').split(',').map(Number);
     const hasBbox = bbox.length === 4 && bbox.every((n) => Number.isFinite(n));
-    // Mit Suchbegriff wird überall gesucht, sonst nur im Kartenausschnitt
+    // With a search term we search everywhere, otherwise only in the map area
     if (!search && !hasBbox) {
       return c.json({ error: 'bbox, q oder anbieter fehlt' }, 400);
     }
-    // Mehrere Kategorien sind mit Komma getrennt; unbekannte werden ignoriert
+    // Several categories are comma separated; unknown ones are ignored
     const categories = (c.req.query('category') ?? '').split(',').filter((key) => findCategory(key));
     const filter = {
       bbox: search ? undefined : (bbox as [number, number, number, number]),
@@ -75,8 +97,8 @@ offerRoutes.get('/api/angebote', async (c) => {
       search: search || undefined,
     };
     offers = await findOffersOnMap({ ...filter, categories });
-    // Ist eine Kategorie gewählt, fragen wir ein zweites Mal ohne diese Auswahl,
-    // damit die Knöpfe der anderen Kategorien sichtbar bleiben.
+    // With a category selected we query again without it, so the buttons of
+    // the other categories stay visible.
     const all = categories.length > 0 ? await findOffersOnMap(filter) : offers;
     presentCategories = [...new Set(all.map((offer) => offer.category))];
     if (search) providers = await findProvidersMatching(search);
@@ -101,13 +123,13 @@ offerRoutes.get('/api/angebote', async (c) => {
         remaining: formatRemaining(offer),
         placeName: offer.place_name,
         pickupInfo: offer.pickup_info,
-        // Kurzfassung für die Seitenleiste; der volle Text steht auf der Angebotsseite
+        // Short version for the side panel; the full text is on the offer page
         description: offer.description.length > 280 ? offer.description.slice(0, 277) + '…' : offer.description,
         exact: offer.location_is_exact_public,
         username: offer.username,
         displayName: offer.display_name,
-        // Auszeichnungen von Angebot und Anbieter zusammen, jede nur einmal
-        // (geprüft, wenn die Moderation sie am Profil bestätigt hat)
+        // Badges of offer and provider together, each only once
+        // (verified if moderation confirmed it on the profile)
         badges: [...offer.badges, ...offer.provider_badges]
           .filter((badge, i, all) => all.findIndex((b) => b.name === badge.name) === i)
           .map((badge) => ({
@@ -120,14 +142,14 @@ offerRoutes.get('/api/angebote', async (c) => {
   });
 });
 
-// Das Angebotsformular enthält Text und (vielleicht) ein Foto.
-// Diese Funktion trennt beides, prüft die Angaben und speichert ein neues Foto.
-// Ist etwas falsch, wird ein schon gespeichertes Foto wieder gelöscht.
+// The offer form contains text and maybe a photo. This function separates
+// both, validates the data and saves a new photo. If anything is wrong, an
+// already saved photo is deleted again.
 async function readOfferForm(
   c: { req: { parseBody: (options: { all: true }) => Promise<Record<string, unknown>> } },
   user: CurrentUser,
 ) {
-  // all: true liefert mehrfach vorkommende Felder (Häkchen bei Auszeichnungen) als Liste
+  // all: true returns repeated fields (badge checkboxes) as a list
   const raw = await c.req.parseBody({ all: true });
   const text: Record<string, string> = {};
   for (const [name, value] of Object.entries(raw)) {
@@ -137,13 +159,13 @@ async function readOfferForm(
   const result = parseOfferForm(text);
   const errors = result.ok ? [] : [...result.errors];
 
-  // Manche Kategorien (Wurst und Fleisch) nur für gewerbliche Konten
+  // Some categories (meat) are only for commercial accounts
   const category = findCategory(text['category'] ?? '');
   if (category?.commercialOnly && user.account_type !== 'gewerblich') {
     errors.push(`„${category.label}“ können nur gewerbliche Konten anbieten (Kontoart im Profil).`);
   }
 
-  // Ausschlussliste: Begriffe, die laut Hausregeln nicht angeboten werden dürfen
+  // Blocked terms: things the house rules do not allow
   const settings = await getSettings();
   const blocked = findBlockedTerm(settings.blocked_terms, `${text['title'] ?? ''} ${text['description'] ?? ''}`);
   if (blocked) {
@@ -162,11 +184,11 @@ async function readOfferForm(
   return { text, result, errors, newImage, removeImage: text['remove_image'] === 'on', badgeIds };
 }
 
-// Formular: neues Angebot
+// Form: new offer
 offerRoutes.get('/angebote/neu', requireUser, async (c) => {
   const values: OfferFormValues = { price_type: 'vb', duration_days: '7', ask_before_expiry: 'on', unit: 'kg' };
 
-  // Abholort vorausfüllen: mit dem Standort aus dem Profil (lässt sich auf der Karte ändern)
+  // Prefill the pickup location from the profile (can be changed on the map)
   const profile = await getOwnProfile(c.get('user')!.id);
   if (profile && profile.exact_lat !== null && profile.exact_lon !== null) {
     values.lat = String(profile.exact_lat);
@@ -175,31 +197,16 @@ offerRoutes.get('/angebote/neu', requireUser, async (c) => {
     values.exact_public = profile.location_is_exact_public ? 'on' : '';
   }
 
-  return c.html(
-    layout({
-      title: 'Angebot einstellen',
-      user: c.get('user'),
-      head: mapHead,
-      body: offerForm({ commercial: c.get('user')!.account_type === 'gewerblich', action: '/angebote/neu', values, errors: [], isEdit: false, badges: { all: await listBadges(), selected: [] } }),
-    }),
-  );
+  return c.html(await formPage(c.get('user')!, { action: '/angebote/neu', values, errors: [], selectedBadges: [] }));
 });
 
 offerRoutes.post('/angebote/neu', requireUser, async (c) => {
   const user = c.get('user')!;
-  const { text, result, errors, newImage, badgeIds } = await readOfferForm(c, c.get('user')!);
+  const { text, result, errors, newImage, badgeIds } = await readOfferForm(c, user);
 
   if (!result.ok || errors.length > 0) {
-    // Formular mit den eingegebenen Werten und den Fehlern erneut zeigen
-    return c.html(
-      layout({
-        title: 'Angebot einstellen',
-        user,
-        head: mapHead,
-        body: offerForm({ commercial: c.get('user')!.account_type === 'gewerblich', action: '/angebote/neu', values: text, errors, isEdit: false, badges: { all: await listBadges(), selected: badgeIds } }),
-      }),
-      400,
-    );
+    // Show the form again with the entered values and the errors
+    return c.html(await formPage(user, { action: '/angebote/neu', values: text, errors, selectedBadges: badgeIds }), 400);
   }
 
   const id = await createOffer(user.id, result.value);
@@ -208,14 +215,7 @@ offerRoutes.post('/angebote/neu', requireUser, async (c) => {
   return c.redirect(offerUrl({ username: user.username, id }));
 });
 
-// Alte Adresse /angebote/11 leitet auf die neue Adresse /benutzername/11 weiter
-offerRoutes.get('/angebote/:id{[0-9]+}', async (c) => {
-  const offer = await getOffer(Number(c.req.param('id')));
-  if (!offer) return c.html(layout({ title: 'Nicht gefunden', user: c.get('user'), body: notFound() }), 404);
-  return c.redirect(offerUrl(offer), 301);
-});
-
-// Formular: Angebot bearbeiten
+// Form: edit offer
 offerRoutes.get('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
   const user = c.get('user')!;
   const offer = await getOffer(Number(c.req.param('id')));
@@ -224,7 +224,7 @@ offerRoutes.get('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }
 
-  // Gespeicherte Werte in Formularfelder umwandeln
+  // Stored values as form fields
   const values: OfferFormValues = {
     title: offer.title,
     description: offer.description,
@@ -245,57 +245,35 @@ offerRoutes.get('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
     season_end: offer.season_end ? String(offer.season_end) : '',
   };
 
-  return c.html(
-    layout({
-      title: 'Angebot bearbeiten',
-      user,
-      head: mapHead,
-      body: offerForm({ commercial: c.get('user')!.account_type === 'gewerblich',
-        action: `/angebote/${offer.id}/bearbeiten`,
-        values,
-        errors: [],
-        isEdit: true,
-        currentImage: offer.image_path,
-        badges: { all: await listBadges(), selected: await getOfferBadgeIds(offer.id) },
-      }),
-    }),
-  );
+  return c.html(await formPage(user, {
+    action: `/angebote/${offer.id}/bearbeiten`,
+    values,
+    errors: [],
+    selectedBadges: await getOfferBadgeIds(offer.id),
+    currentImage: offer.image_path,
+  }));
 });
 
 offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
   const user = c.get('user')!;
   const offer = await getOffer(Number(c.req.param('id')));
-  // Nur eigene Angebote dürfen bearbeitet werden
+  // Only own offers may be edited
   if (!offer || offer.user_id !== user.id) {
     return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
   }
 
-  const { text, result, errors, newImage, removeImage, badgeIds } = await readOfferForm(c, c.get('user')!);
+  const { text, result, errors, newImage, removeImage, badgeIds } = await readOfferForm(c, user);
 
   if (!result.ok || errors.length > 0) {
-    return c.html(
-      layout({
-        title: 'Angebot bearbeiten',
-        user,
-        head: mapHead,
-        body: offerForm({ commercial: c.get('user')!.account_type === 'gewerblich',
-          action: `/angebote/${offer.id}/bearbeiten`,
-          values: text,
-          errors,
-          isEdit: true,
-          currentImage: offer.image_path,
-          badges: { all: await listBadges(), selected: badgeIds },
-        }),
-      }),
-      400,
-    );
+    const action = `/angebote/${offer.id}/bearbeiten`;
+    return c.html(await formPage(user, { action, values: text, errors, selectedBadges: badgeIds, currentImage: offer.image_path }), 400);
   }
 
-  // updateOffer ändert nur Angebote, die diesem Konto gehören (siehe WHERE in repository.ts)
+  // updateOffer only changes offers of this account (see WHERE in repository.ts)
   await updateOffer(offer.id, user.id, result.value);
   await setOfferBadges(offer.id, badgeIds);
 
-  // Foto: neues ersetzt das alte; "Foto entfernen" löscht es
+  // Photo: a new one replaces the old; "Foto entfernen" deletes it
   if (newImage || removeImage) {
     const old = await setOfferImage(offer.id, user.id, newImage);
     if (old) await deleteImage(old);
@@ -303,11 +281,8 @@ offerRoutes.post('/angebote/:id{[0-9]+}/bearbeiten', requireUser, async (c) => {
   return c.redirect(offerUrl(offer));
 });
 
-// Frühere Adresse der eigenen Angebote: sie stehen jetzt in der Übersicht
-offerRoutes.get('/meine-angebote', (c) => c.redirect('/uebersicht', 301));
-
-// Verlängern, als vergeben markieren, löschen.
-// Alle drei prüfen in der Datenbank, dass das Angebot dem angemeldeten Konto gehört.
+// Extend, mark as taken, delete.
+// All of them check in the database that the offer belongs to the signed-in account.
 offerRoutes.post('/angebote/:id{[0-9]+}/verlaengern', requireUser, async (c) => {
   const form = (await c.req.parseBody()) as Record<string, string>;
   const days = Number(form['days']);
@@ -317,7 +292,7 @@ offerRoutes.post('/angebote/:id{[0-9]+}/verlaengern', requireUser, async (c) => 
   return c.redirect('/uebersicht');
 });
 
-// Dauerangebot bestätigen: „Ja, noch da“ oder „Wieder anbieten“
+// Confirm a permanent offer: "Ja, noch da" or "Wieder anbieten"
 offerRoutes.post('/angebote/:id{[0-9]+}/noch-da', requireUser, async (c) => {
   await confirmPermanentOffer(Number(c.req.param('id')), c.get('user')!.id);
   return c.redirect('/uebersicht');

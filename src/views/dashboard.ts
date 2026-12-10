@@ -1,10 +1,10 @@
-// HTML für „Meine Seite“ (/uebersicht): die persönliche Übersicht.
+// HTML of the dashboard "Meine Seite" (/uebersicht).
 //
-// Vier Bereiche (darüber, falls vorhanden, Warnungen der Moderation):
-//   - Kopf mit Profilbild und Links zur eigenen Anbieterseite und zum Bearbeiten
-//   - eigene Angebote zum Verwalten (bald ablaufende zuerst)
-//   - die neuesten Nachrichten
-//   - Angebote von Anbietern, denen man folgt
+// Four sections (warnings from moderation above them, if any):
+//   - header with profile picture and links to the own provider page and editing
+//   - own offers to manage (ending soonest first)
+//   - latest messages
+//   - offers of followed providers
 
 import { html } from 'hono/html';
 import type { CurrentUser } from '../auth/sessions.ts';
@@ -18,7 +18,7 @@ import { inboxList } from './messages.ts';
 import { avatar, offerTile } from './profile.ts';
 
 export const LATEST_MESSAGES = 3;
-// So viele Angebote pro gefolgtem Anbieter; der Rest steht auf der Anbieterseite
+// Offers shown per followed provider; the rest is on the provider page
 const OFFERS_PER_PROVIDER = 4;
 
 export function dashboard(options: {
@@ -28,7 +28,7 @@ export function dashboard(options: {
   conversations: ConversationSummary[];
   followed: FollowedProvider[];
   followedOffers: Offer[];
-  warnings: Warning[]; // ungelesene Warnungen der Moderation
+  warnings: Warning[]; // unread warnings from moderation
 }) {
   const { user, avatarPath, ownOffers, conversations, followed, followedOffers, warnings } = options;
 
@@ -74,8 +74,8 @@ export function dashboard(options: {
   </section>`;
 }
 
-// Dezente Knöpfe unter einer eigenen Angebotskachel.
-// "Verlängern" / "Erneut einstellen" ist eingeklappt (details): erst ein Klick zeigt die Laufzeit-Auswahl.
+// Subtle buttons below an own offer tile.
+// "Verlängern" / "Erneut einstellen" is collapsed (details): a click shows the duration choice.
 function ownActions(offer: Offer) {
   const running = offer.status === 'active' && offer.ends_at.getTime() > Date.now();
   return html`
@@ -94,7 +94,7 @@ function ownActions(offer: Offer) {
   </div>`;
 }
 
-// Angebot mit fester Laufzeit: verlängern, solange es läuft; danach mit einem Klick erneut einstellen
+// Offer with a fixed duration: extend while running; afterwards re-list with one click
 function durationActions(offer: Offer, running: boolean) {
   return html`
     <details>
@@ -108,7 +108,7 @@ function durationActions(offer: Offer, running: boolean) {
     </details>`;
 }
 
-// Dauerangebot: dezent nachfragen, ob es das noch gibt; vergebene oder pausierte wieder anbieten
+// Permanent offer: gently ask whether it is still available; re-list taken or paused ones
 function permanentActions(offer: Offer) {
   if (offer.status === 'taken') {
     return html`<form method="post" action="/angebote/${offer.id}/noch-da"><button type="submit" class="link">Wieder anbieten</button></form>`;
@@ -119,8 +119,8 @@ function permanentActions(offer: Offer) {
     <form method="post" action="/angebote/${offer.id}/noch-da"><button type="submit" class="link">Ja, noch da</button></form>`;
 }
 
-// Ein gefolgter Anbieter: Name mit Profilbild, darunter seine Angebote.
-// Hat er mehr als OFFERS_PER_PROVIDER, führt ein Link zu allen.
+// A followed provider: name with profile picture, their offers below.
+// With more than OFFERS_PER_PROVIDER a link leads to all of them.
 function followedGroup(provider: FollowedProvider, allOffers: Offer[]) {
   const offers = allOffers.filter((offer) => offer.username === provider.username);
   const shown = offers.slice(0, OFFERS_PER_PROVIDER);

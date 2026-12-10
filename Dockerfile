@@ -1,15 +1,15 @@
-# Bauanleitung für das App-Image (wird von docker-compose.yml benutzt).
+# App image (used by docker-compose.yml).
 
 FROM node:22-alpine
 
 WORKDIR /app
 
-# Erst nur die Paketlisten kopieren und installieren. Docker merkt sich diesen
-# Schritt, solange sich package.json nicht ändert: spätere Builds gehen schneller.
+# Install dependencies first. Docker caches this step as long as
+# package.json does not change, so later builds are faster.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-# Danach den eigentlichen Code
+# Then the code
 COPY migrations ./migrations
 COPY public ./public
 COPY src ./src
@@ -17,5 +17,5 @@ COPY src ./src
 ENV NODE_ENV=production
 EXPOSE 3000
 
-# Startet den Server; Migrationen laufen beim Start automatisch
+# Start the server; migrations run automatically on start
 CMD ["npx", "tsx", "src/server.ts"]

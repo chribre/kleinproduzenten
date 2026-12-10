@@ -1,15 +1,15 @@
-// Testdaten anlegen: 10 Anbietende in der Mecklenburgischen Seenplatte mit je 1–7 Angeboten.
+// Test data: 10 providers in the Mecklenburgische Seenplatte district with 1–7 offers each.
 //
-// Aufruf:
-//   npm run seed                                     (ohne Docker)
-//   docker compose exec app npx tsx src/seed.ts      (mit Docker)
+// Run with:
+//   npm run seed                                     (without Docker)
+//   docker compose exec app npx tsx src/seed.ts      (with Docker)
 //
-// Alle Testkonten haben eine E-Mail-Adresse auf @test.invalid und das Passwort
-// "testpasswort123". Beim erneuten Aufruf werden zuerst die alten Testkonten
-// samt Angeboten gelöscht, echte Konten bleiben unberührt.
+// All test accounts use an email address at @test.invalid and the password
+// "testpasswort123". Running it again first deletes the old test accounts
+// with their offers; real accounts are left untouched.
 //
-// Die Daten sind zufällig, aber bei jedem Aufruf gleich (fester Startwert),
-// damit man Fehler nachstellen kann.
+// The data is random but the same on every run (fixed seed), so bugs can be
+// reproduced.
 
 import { sql } from './db.ts';
 import { migrate } from './migrate.ts';
@@ -21,10 +21,10 @@ import type { OfferInput } from './offers/validation.ts';
 
 const PASSWORD = 'testpasswort123';
 
-// Orte im Landkreis Mecklenburgische Seenplatte (Ortsmitte, ungefähr).
-// specialty: die Kategorie des ersten Angebots. So kommt jede Kategorie mindestens einmal vor.
+// Villages in the Mecklenburgische Seenplatte district (approximate centre).
+// specialty: category of the first offer, so every category occurs at least once.
 //
-// gallery: Beispielbilder aus public/beispiele für die Bildergalerie der Anbieterseite.
+// gallery: sample images from public/beispiele for the provider page gallery.
 const providers = [
   { username: 'gartenhof_lindner', specialty: 'gemuese', name: 'Gartenhof Lindner', town: 'Neubrandenburg', lat: 53.557, lon: 13.261, gallery: ['gemuesebeet.svg', 'hofladen.svg', 'obstwiese.svg'] },
   { username: 'mueritz_obst', specialty: 'obst', name: 'Obstwiese an der Müritz', town: 'Waren (Müritz)', lat: 53.516, lon: 12.68, gallery: ['obstwiese.svg', 'einmachglaeser.svg'] },
@@ -38,7 +38,7 @@ const providers = [
   { username: 'mirower_kueche', specialty: 'eingemachtes', name: 'Mirower Einmachküche', town: 'Mirow', lat: 53.275, lon: 12.815, gallery: [] },
 ];
 
-// Mögliche Angebote je Kategorie: Titel, Einheit, Menge von–bis, Preis pro Einheit von–bis (Euro)
+// Possible offers per category: title, unit, quantity from–to, price per unit from–to (euro)
 type Template = { title: string; unit: string; min: number; max: number; priceMin: number; priceMax: number };
 
 const templates: Record<string, Template[]> = {
@@ -86,7 +86,7 @@ const templates: Record<string, Template[]> = {
   ],
 };
 
-// Gewichtung: Obst und Gemüse kommen viel häufiger vor als der Rest
+// Weighting: fruit and vegetables are much more common than the rest
 const categoryWeights: [string, number][] = [
   ['gemuese', 30],
   ['obst', 30],
@@ -103,9 +103,9 @@ const categoryWeights: [string, number][] = [
   ['pflanzen', 4],
 ];
 
-// ---------- Zufall mit festem Startwert ----------
-// Math.random() liefert jedes Mal andere Zahlen. Dieser kleine Zufallsgenerator
-// ("mulberry32") liefert bei gleichem Startwert immer dieselbe Folge.
+// ---------- Random numbers with a fixed seed ----------
+// Math.random() gives different numbers every time. This small generator
+// ("mulberry32") always gives the same sequence for the same seed.
 let seed = 20261208;
 function random(): number {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -128,12 +128,12 @@ function pickCategory(): string {
   return 'gemuese';
 }
 
-// ---------- Angebot zusammenbauen ----------
+// ---------- Building an offer ----------
 
 type Point = { lat: number; lon: number };
 
-// Ein zufälliger Punkt bis zu `km` Kilometer um `center`.
-// 1 km ≈ 0,009° Breite und ≈ 0,015° Länge (hier im Norden).
+// A random point up to `km` kilometres around `center`.
+// 1 km ≈ 0.009° latitude and ≈ 0.015° longitude (this far north).
 function near(center: Point, km: number): Point {
   return {
     lat: center.lat + between(-0.009, 0.009) * km,
@@ -141,19 +141,19 @@ function near(center: Point, km: number): Point {
   };
 }
 
-// home: Standort der Anbieterin / des Anbieters (Hof, Garten, Haus)
+// home: location of the provider (farm, garden, house)
 function makeOffer(provider: (typeof providers)[number], home: Point, index: number): OfferInput {
   const category = index === 0 ? provider.specialty : pickCategory();
   const template = pick(templates[category]!);
   const quantity = wholeBetween(template.min, template.max);
 
-  // Preisart: etwa 25 % zu verschenken, 45 % VB, 30 % fester Preis
+  // Price type: about 25 % free, 45 % negotiable, 30 % fixed
   const roll = random();
   const priceType: OfferInput['priceType'] = template.priceMax === 0 || roll < 0.25 ? 'free' : roll < 0.7 ? 'vb' : 'fixed';
   const euros = Math.round(between(template.priceMin, template.priceMax) * 10) / 10;
 
-  // Ort: Normalerweise wird am eigenen Standort abgeholt (ca. 80 %).
-  // Manchmal woanders, z. B. am Marktstand oder Feld, bis ca. 2 km entfernt.
+  // Location: usually picked up at home (about 80 %).
+  // Sometimes elsewhere, e.g. at a market stall or field, up to about 2 km away.
   const location = random() < 0.8 ? home : near(home, 2);
 
   return {
@@ -166,25 +166,25 @@ function makeOffer(provider: (typeof providers)[number], home: Point, index: num
     priceCents: priceType === 'free' ? null : Math.round(euros * 100),
     pricePerUnit: priceType !== 'free',
     location,
-    // Hofläden und Imkereien zeigen ihren genauen Ort, Privatleute nicht
+    // Farm shops and beekeepers show their exact location, private people do not
     locationIsExactPublic: /Hof|Imkerei/.test(provider.name),
     placeName: provider.town,
     pickupInfo: pick(['', 'Sa 9–12 Uhr', 'Nach Absprache', 'Mo–Fr ab 17 Uhr', 'Am Gartentor, Kasse des Vertrauens']),
     durationDays: index === 0 ? 90 : pick([1, 3, 7, 7, 14, 30]),
     askBeforeExpiry: index !== 0 && random() < 0.7,
-    // Das erste Angebot (die Spezialität) ist ein Dauerangebot. Obst nur in der Saison August–Oktober,
-    // ist also im Winter ausgeblendet (zeigt, wie das auf „Meine Seite“ aussieht).
+    // The first offer (the specialty) is permanent. Fruit only in season August–October,
+    // so it is hidden in winter (shows how that looks on the dashboard).
     isPermanent: index === 0,
     seasonStart: index === 0 && category === 'obst' ? 8 : null,
     seasonEnd: index === 0 && category === 'obst' ? 10 : null,
   };
 }
 
-// ---------- Ausführen ----------
+// ---------- Run ----------
 
 await migrate();
 
-// Alte Testkonten löschen (Angebote und Sitzungen werden über ON DELETE CASCADE mitgelöscht)
+// Delete old test accounts (offers and sessions go with them via ON DELETE CASCADE)
 const removed = await sql`DELETE FROM users WHERE email LIKE '%@test.invalid'`;
 if (removed.count > 0) console.log(`${removed.count} alte Testkonten gelöscht.`);
 
@@ -198,7 +198,7 @@ const bios = [
 ];
 const availabilities = ['Sa 9–12 Uhr', 'Mo–Fr ab 17 Uhr, Sa vormittags', 'Nach Absprache', 'Hofladen: Do–Sa 10–18 Uhr'];
 let offerCount = 0;
-// Merken, wer welche Angebote hat, für die Beispiel-Nachrichten unten
+// Remember who has which offers, for the sample messages below
 const created: { userId: number; offerId: number; title: string }[] = [];
 
 for (const provider of providers) {
@@ -208,10 +208,10 @@ for (const provider of providers) {
     RETURNING id
   `;
 
-  // Standort: irgendwo bis ca. 2 km um die Ortsmitte (Hof oder Garten liegen selten genau im Zentrum)
+  // Location: somewhere up to 2 km around the village centre (farms and gardens are rarely right in the centre)
   const home = near(provider, 2);
 
-  // Profil: Beschreibung, Zeiten und Standort
+  // Profile: description, times and location
   await updateProfile(user!.id, {
     displayName: provider.name,
     bio: pick(bios),
@@ -228,14 +228,14 @@ for (const provider of providers) {
     created.push({ userId: user!.id, offerId, title: offer.title });
     offerCount++;
   }
-  // Beispielbilder für die Galerie ("beispiel:" = mitgelieferte Datei, kein Upload)
+  // Sample images for the gallery ("beispiel:" = bundled file, not an upload)
   for (const image of provider.gallery) await addGalleryImage(user!.id, `beispiel:${image}`);
 
   console.log(`${provider.name} (${provider.town}): ${count} ${count === 1 ? 'Angebot' : 'Angebote'}`);
 }
 
-// Beispiel-Gespräch: Das zweite Testkonto fragt beim ersten an, das erste antwortet.
-// Wer sich als gartenhof_lindner anmeldet, sieht also gleich eine Nachricht.
+// Sample conversation: the second test account asks the first, the first replies.
+// Logging in as gartenhof_lindner shows a message right away.
 const first = created[0]!;
 const second = created.find((o) => o.userId !== first.userId)!;
 const conversationId = await startOrContinue({
@@ -248,7 +248,7 @@ const conversationId = await startOrContinue({
 await reply(conversationId, first.userId, 'Ja, gern! Samstag ab 9 Uhr passt.');
 await reply(conversationId, second.userId, 'Super, bis dann.');
 
-// Beispiel für eine allgemeine Nachricht über die Anbieterseite (ohne Angebot)
+// Sample general message from the provider page (no offer)
 const third = created.find((o) => o.userId !== first.userId && o.userId !== second.userId)!;
 await startOrContinueGeneral({
   providerId: first.userId,
@@ -256,8 +256,8 @@ await startOrContinueGeneral({
   body: 'Hallo! Habt ihr im Herbst auch Kürbisse? Wir würden gern eine größere Menge abnehmen.',
 });
 
-// Ein normales Konto ohne eigene Angebote (wie jemand, der nur einkaufen möchte),
-// mit Gesprächen in beide Richtungen. Anmelden: kundin@test.invalid
+// A normal account without offers (someone who only wants to buy),
+// with conversations in both directions. Log in: kundin@test.invalid
 const [kundin] = await sql<{ id: number }[]>`
   INSERT INTO users (username, display_name, email, password_hash)
   VALUES ('kerstin', 'Kerstin', 'kundin@test.invalid', ${passwordHash})
@@ -272,8 +272,8 @@ await updateProfile(kundin!.id, {
   locationIsExactPublic: false,
 });
 
-// Gespräch 1: Kerstin fragt beim Peenehof an, der antwortet, sie antwortet zurück.
-// Die letzte Antwort des Peenehofs ist noch ungelesen.
+// Conversation 1: Kerstin asks Peenehof, they reply, she replies back.
+// Peenehof's last reply is still unread.
 const peenehofOffer = (await sql<{ id: number; user_id: number; title: string }[]>`
   SELECT offers.id, offers.user_id, offers.title FROM offers JOIN users ON users.id = offers.user_id
   WHERE users.username = 'peenehof' ORDER BY offers.id LIMIT 1
@@ -290,7 +290,7 @@ await reply(talk, kundin!.id, 'Prima, dann komme ich gegen 16 Uhr. Kann ich mit 
 await sql`UPDATE messages SET read_at = now() WHERE conversation_id = ${talk}`;
 await reply(talk, peenehofOffer.user_id, 'Bargeld passt. Klingeln Sie einfach am Hoftor.');
 
-// Gespräch 2: Kerstin schreibt der Röbeler Imkerei über deren Anbieterseite, die Imkerei antwortet
+// Conversation 2: Kerstin writes to Röbeler Imkerei via their provider page, they reply
 
 const imkerei = (await sql<{ id: number }[]>`SELECT id FROM users WHERE username = 'roebeler_imkerei'`)[0]!;
 const general = await startOrContinueGeneral({
@@ -301,22 +301,22 @@ const general = await startOrContinueGeneral({
 await sql`UPDATE messages SET read_at = now() WHERE conversation_id = ${general}`;
 await reply(general, imkerei.id, 'Ja, ab nächster Woche wieder. Ich lege Ihnen zwei Gläser zurück.');
 
-// Beispiel fürs Folgen: gartenhof_lindner folgt drei anderen Anbietern
+// Following: gartenhof_lindner follows three other providers
 await sql`
   INSERT INTO follows (follower_id, followee_id)
   SELECT follower.id, followee.id FROM users follower, users followee
   WHERE follower.username = 'gartenhof_lindner'
     AND followee.username IN ('peenehof', 'roebeler_imkerei', 'anke_penzlin')
 `;
-// Kerstin folgt zwei Anbietern
+// Kerstin follows two providers
 await sql`
   INSERT INTO follows (follower_id, followee_id)
   SELECT ${kundin!.id}, id FROM users WHERE username IN ('peenehof', 'roebeler_imkerei')
 `;
 
-// ---------- Meilenstein 2: Admin, Hausregeln, Neuigkeiten, Meldung, Antrag ----------
+// ---------- Admin, house rules, news, report, application ----------
 
-// Admin-Konto zum Ausprobieren des Adminpanels. Anmelden: admin@test.invalid
+// Admin account for trying the instance settings. Log in: admin@test.invalid
 const [admin] = await sql<{ id: number }[]>`
   INSERT INTO users (username, display_name, email, password_hash, is_admin)
   VALUES ('instanzleitung', 'Instanzleitung', 'admin@test.invalid', ${passwordHash}, true)
@@ -331,7 +331,7 @@ await updateProfile(admin!.id, {
   locationIsExactPublic: false,
 });
 
-// Beispiel-Einstellungen, aber nur, wenn noch nichts eingetragen ist
+// Sample settings, only if nothing is set yet
 await sql`
   UPDATE instance_settings SET
     house_rules = ${[
@@ -383,14 +383,14 @@ await sql`
   ].join('\n')})
 `;
 
-// Eine offene Meldung von Kerstin zu einem Angebot, damit das Adminpanel etwas zeigt
+// An open report by Kerstin about an offer, so moderation has something to show
 await sql`
   INSERT INTO reports (reporter_id, offer_id, reason)
   VALUES (${kundin!.id}, ${third.offerId}, 'Das Foto passt nicht zum Angebot, bitte einmal prüfen.')
 `;
 
-// Auszeichnungen: Liste der Instanz und ein paar Beispiele bei Anbietenden und Angeboten.
-// Die Logos in public/beispiele/siegel sind Marken Dritter, nur für Testdaten (siehe HINWEIS.md dort).
+// Badges: the instance list and a few examples on providers and offers.
+// The logos in public/beispiele/siegel are third-party marks, for test data only (see HINWEIS.md there).
 await sql`
   INSERT INTO badges (name, description, image_path, filter_group) VALUES
     ('Bioland', 'Verbandslabel für öko-zertifizierte Betriebe', 'beispiel:siegel/bioland.svg', 'Bio'),
@@ -401,7 +401,7 @@ await sql`
   ON CONFLICT (name) DO UPDATE SET description = EXCLUDED.description, image_path = EXCLUDED.image_path,
     filter_group = EXCLUDED.filter_group
 `;
-// Ältere Testdaten hatten „Naturnaher Garten“, das heißt jetzt „Natur im Garten“
+// Older test data had "Naturnaher Garten", now called "Natur im Garten"
 await sql`DELETE FROM badges WHERE name = 'Naturnaher Garten'`;
 
 async function giveBadges(username: string, names: string[]) {
@@ -423,7 +423,7 @@ await sql`
   ON CONFLICT DO NOTHING
 `;
 
-// Professionelle Betriebe mit größerem Gemüseangebot, Hofladen und Webseite
+// Professional farms with larger vegetable offers, farm shop and website
 const professionals = [
   {
     username: 'hohenwankel',
@@ -461,14 +461,14 @@ for (const pro of professionals) {
     availability: pro.availability,
     placeName: pro.town,
     location: pro.home,
-    locationIsExactPublic: true, // Hofladen: genauer Ort öffentlich
+    locationIsExactPublic: true, // farm shop: exact location public
     website: pro.website,
   });
   await giveBadges(pro.username, pro.badges);
   await addGalleryImage(user!.id, 'beispiel:gemuesebeet.svg');
   await addGalleryImage(user!.id, 'beispiel:hofladen.svg');
 
-  // Größere Mengen Gemüse, alle am Hof abzuholen; das erste ist ein Dauerangebot
+  // Larger quantities of vegetables, all picked up at the farm; the first one is permanent
   const vegetables = [...templates['gemuese']!].sort(() => random() - 0.5).slice(0, pro.offers);
   for (const [i, template] of vegetables.entries()) {
     const offer = makeOffer({ ...pro, specialty: 'gemuese', lat: pro.home.lat, lon: pro.home.lon, gallery: [] }, pro.home, i);
@@ -489,8 +489,8 @@ for (const pro of professionals) {
   console.log(`${pro.name} (${pro.town}): ${vegetables.length} Angebote`);
 }
 
-// Der Peenehof ist ein gewerblicher Betrieb und bietet auch Wurst an
-// (die Kategorie „Wurst und Fleisch“ ist nur für gewerbliche Konten wählbar)
+// Peenehof is a commercial farm and also offers sausage
+// (the category "Wurst und Fleisch" is only available to commercial accounts)
 const [peenehof] = await sql<{ id: number; lat: number; lon: number }[]>`
   UPDATE users SET account_type = 'gewerblich' WHERE username = 'peenehof'
   RETURNING id, ST_Y(location_exact::geometry) AS lat, ST_X(location_exact::geometry) AS lon
@@ -516,7 +516,7 @@ await createOffer(peenehof!.id, {
 });
 offerCount++;
 
-// Ein offener Antrag (Konto wartet auf Freigabe)
+// An open application (account waiting for approval)
 await sql`
   INSERT INTO users (username, display_name, email, password_hash, status, application_text)
   VALUES ('neuer_garten', 'Neuer Garten', 'antrag@test.invalid', ${passwordHash}, 'pending',
@@ -525,7 +525,7 @@ await sql`
 
 // ---------- Moderation ----------
 
-// Moderationskonto. Anmelden: moderation@test.invalid (gleiches Passwort), dann „Moderation“ im Menü
+// Moderator account. Log in: moderation@test.invalid (same password), then "Moderation" in the menu
 const [moderator] = await sql<{ id: number }[]>`
   INSERT INTO users (username, display_name, email, password_hash, is_moderator)
   VALUES ('mona', 'Mona (Moderation)', 'moderation@test.invalid', ${passwordHash}, true)
@@ -540,23 +540,23 @@ await updateProfile(moderator!.id, {
   locationIsExactPublic: false,
 });
 
-// Hohenwankel hat das Bioland-Zertifikat vorgezeigt: geprüft
+// Hohenwankel showed the Bioland certificate: verified
 await sql`
   UPDATE user_badges SET verified = true
   WHERE user_id = (SELECT id FROM users WHERE username = 'hohenwankel')
     AND badge_id = (SELECT id FROM badges WHERE name = 'Bioland')
 `;
 
-// Eine ungelesene Warnung, damit man sie auf „Meine Seite“ von Familie Krause sieht
+// An unread warning, visible on Familie Krause's dashboard
 await sql`
   INSERT INTO warnings (user_id, moderator_id, reason, message)
   SELECT id, ${moderator!.id}, 'inhalt', 'Das Foto bei „Minze für Tee“ zeigt keine Minze. Bitte tausche es aus.'
   FROM users WHERE username = 'familie_krause'
 `;
 
-// Damit die Sortierung der Liste (neu, bald endend, Rest) sichtbar wird:
-// Etwa ein Viertel der Testangebote bleibt "neu", die übrigen werden so
-// zurückdatiert, als wären sie vor 4 bis 20 Tagen eingestellt worden.
+// To make the list order (new, ending soon, rest) visible:
+// about a quarter of the test offers stay "new", the rest are backdated as if
+// listed 4 to 20 days ago.
 await sql`
   UPDATE offers SET created_at = now() - make_interval(days => 4 + floor(random() * 17)::int)
   WHERE random() < 0.75

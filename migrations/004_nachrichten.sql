@@ -1,17 +1,13 @@
--- Migration 004: Nachrichten
+-- Migration 004: messages
 --
--- Ein Gespräch (conversation) gehört zu einem Angebot und zwei Personen:
--- der anbietenden (provider) und der anfragenden (requester). Pro Angebot und
--- anfragender Person gibt es genau ein Gespräch.
---
--- Vorbereitet für die Föderation: Jede Nachricht wird später als ActivityPub
--- "Note" verschickt, direkt an eine Person adressiert (wie eine Direktnachricht
--- bei Mastodon). ap_id ist dann die weltweit eindeutige Adresse der Nachricht.
+-- A conversation belongs to an offer and two people: the provider and the
+-- requester. There is exactly one conversation per offer and requester.
+-- ap_id is reserved for federated direct messages (ActivityPub id).
 
 CREATE TABLE conversations (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  offer_id      INTEGER REFERENCES offers(id) ON DELETE SET NULL, -- Gespräch bleibt, wenn das Angebot gelöscht wird
-  offer_title   TEXT NOT NULL,                                     -- Titel zum Zeitpunkt der Anfrage
+  offer_id      INTEGER REFERENCES offers(id) ON DELETE SET NULL, -- the conversation stays when the offer is deleted
+  offer_title   TEXT NOT NULL,                                     -- title at the time of the request
   provider_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   requester_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -26,8 +22,8 @@ CREATE TABLE messages (
   sender_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   body             TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-  read_at          TIMESTAMPTZ,      -- wann die empfangende Person sie gelesen hat
-  ap_id            TEXT UNIQUE       -- später: ActivityPub-Adresse der Nachricht
+  read_at          TIMESTAMPTZ,      -- when the recipient read it
+  ap_id            TEXT UNIQUE       -- ActivityPub id of the message (reserved)
 );
 
 CREATE INDEX messages_conversation_idx ON messages (conversation_id, created_at);

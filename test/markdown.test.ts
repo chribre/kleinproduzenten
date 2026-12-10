@@ -1,9 +1,9 @@
-// Tests für das Markdown der Neuigkeiten: erweiterte Formatierung und Sicherheit
+// Tests for news Markdown: extended formatting and safety
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderMarkdown, anchorName } from '../src/news/markdown.ts';
 
-test('Tabellen, Durchstreichen, Aufgabenlisten und Zitate', () => {
+test('tables, strikethrough, task lists and quotes', () => {
   const out = renderMarkdown('| A | B |\n|:--|--:|\n| 1 | 2 |\n\n~~alt~~\n\n- [x] fertig\n- [ ] offen\n\n> Zitat');
   assert.match(out, /<table>/);
   assert.match(out, /<td align="right">2<\/td>/);
@@ -12,12 +12,12 @@ test('Tabellen, Durchstreichen, Aufgabenlisten und Zitate', () => {
   assert.match(out, /<blockquote>/);
 });
 
-test('Überschriften bekommen einen Anker', () => {
+test('headings get an anchor', () => {
   assert.equal(anchorName('Unsere <em>Äpfel</em> &amp; Birnen'), 'unsere-aepfel-birnen');
   assert.match(renderMarkdown('## Große Ernte'), /<h2 id="grosse-ernte">/);
 });
 
-test('fremde Links öffnen sicher, fremde Bilder und Skripte fallen weg', () => {
+test('external links open safely, external images and scripts are removed', () => {
   const out = renderMarkdown(
     '[a](https://example.org) [b](/ueber) ![x](https://fremd.example/x.png) ![y](/uploads/a.jpg)\n\n' +
       '<script>alert(1)</script> [c](javascript:alert(1)) <input type="text" onclick="x">',

@@ -1,17 +1,17 @@
--- Dauerangebote: Angebote, die es immer wieder gibt (Äpfel in der Saison, Ziegenkäse ganzjährig).
+-- Permanent offers: offers that come back again and again (apples in season, goat cheese all year).
 --
--- Ein Dauerangebot läuft nicht nach einer festen Laufzeit ab. Stattdessen gilt:
---   - Bestätigt die anbietende Person „Gibt es noch“, bleibt es 90 Tage sichtbar (ends_at).
---   - Nach 60 Tagen fragt „Meine Seite“ dezent nach. Ohne Antwort wird es nach 90 Tagen
---     ausgeblendet (nicht gelöscht) und kann mit einem Klick zurückgeholt werden.
---   - Mit Saison (z. B. August bis Oktober) ist es nur in diesen Monaten sichtbar.
+-- A permanent offer does not expire after a fixed duration. Instead:
+--   - When the provider confirms "still available", it stays visible for 90 days (ends_at).
+--   - After 60 days the dashboard asks gently. Without an answer it is hidden after 90 days
+--     (not deleted) and can be brought back with one click.
+--   - With a season (e.g. August to October) it is only visible in those months.
 
 ALTER TABLE offers ADD COLUMN is_permanent BOOLEAN NOT NULL DEFAULT false;
--- Monate 1–12; beide leer = ganzjährig. Von > bis heißt über den Jahreswechsel (z. B. 11 bis 2).
+-- Months 1–12; both empty = all year. start > end means across new year (e.g. 11 to 2).
 ALTER TABLE offers ADD COLUMN season_start SMALLINT CHECK (season_start BETWEEN 1 AND 12);
 ALTER TABLE offers ADD COLUMN season_end SMALLINT CHECK (season_end BETWEEN 1 AND 12);
 
--- Liegt der heutige Monat in der Saison? Ohne Saison immer ja.
+-- Is the current month within the season? Always true without a season.
 CREATE OR REPLACE FUNCTION in_saison(season_start SMALLINT, season_end SMALLINT) RETURNS BOOLEAN
 LANGUAGE sql STABLE AS $$
   SELECT CASE

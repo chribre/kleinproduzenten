@@ -1,9 +1,9 @@
-// Kleines, eingeklapptes Formular „Melden“ unter Angeboten und Anbieterseiten.
-// Die Meldung landet auf der Moderationsseite (/moderation#meldungen).
+// Small collapsed "Melden" (report) form below offers and provider pages.
+// The report goes to the moderation page (/moderation#meldungen).
 
 import { html } from 'hono/html';
 
-// target: was gemeldet wird, z. B. { name: 'offer_id', value: '12' } oder { name: 'username', value: 'peenehof' }
+// target: what is reported, e.g. { name: 'offer_id', value: '12' } or { name: 'username', value: 'peenehof' }
 export function reportForm(target: { name: 'offer_id' | 'username'; value: string }, what: string) {
   return html`
   <details class="report">

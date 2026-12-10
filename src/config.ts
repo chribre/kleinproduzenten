@@ -1,7 +1,7 @@
-// Einstellungen der Instanz.
+// Instance configuration.
 //
-// Alle Werte kommen aus Umgebungsvariablen (siehe .env.example). So kann jede
-// Gemeinde ihre Instanz anpassen, ohne den Code zu ändern.
+// Every value comes from an environment variable (see .env.example), so each
+// community can adapt its instance without touching the code.
 
 function read(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
@@ -22,8 +22,8 @@ export const config = {
   port: Number(read('PORT', '3000')),
   mapStyleUrl: read('MAP_STYLE_URL', 'https://tiles.openfreemap.org/styles/liberty'),
   mapCenter: { lat: centerLat, lon: centerLon, zoom: centerZoom },
-  // Zeitzone für Datum und Uhrzeit auf den Seiten (der Server selbst läuft oft in UTC)
+  // Time zone for dates shown on pages (servers usually run in UTC)
   timeZone: read('TIMEZONE', 'Europe/Berlin'),
-  // Ordner für hochgeladene Bilder
+  // Folder for uploaded images
   uploadDir: read('UPLOAD_DIR', './data/uploads'),
 };

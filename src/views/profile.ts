@@ -1,4 +1,4 @@
-// HTML für Anbieterseiten (/benutzername) und das Formular „Profil bearbeiten“.
+// HTML of provider pages (/username) and the "edit profile" form.
 
 import { badgeCheckboxes, badgeList } from './badges.ts';
 import type { Badge } from '../badges/repository.ts';
@@ -14,7 +14,7 @@ import type { Offer } from '../offers/repository.ts';
 import { categoryColor, formatPrice, formatQuantity, formatRemaining, imageUrl, offerUrl } from '../offers/format.ts';
 import { errorList } from './layout.ts';
 
-// Profilbild oder, solange es keins gibt, der erste Buchstabe des Namens im Kreis
+// Profile picture or, while there is none, the first letter of the name in a circle
 export function avatar(profile: { avatar_path: string | null; display_name: string }) {
   if (profile.avatar_path) {
     return html`<img class="avatar" src="${uploadUrl(profile.avatar_path)}" alt="">`;
@@ -26,15 +26,15 @@ export function profilePage(options: {
   profile: Profile;
   offers: Offer[];
   gallery: GalleryImage[];
-  viewer: CurrentUser | null; // wer die Seite gerade ansieht (null = nicht angemeldet)
-  following: boolean; // folgt die ansehende Person diesem Anbieter schon?
+  viewer: CurrentUser | null; // who is viewing the page (null = not signed in)
+  following: boolean; // does the viewer already follow this provider?
 }) {
   const { profile, offers, gallery, viewer, following } = options;
   const isOwn = viewer?.id === profile.id;
   const hasLocation = profile.lat !== null && profile.lon !== null;
 
-  // Orte der Angebote für die kleine Karte, jeder Ort nur einmal.
-  // Es sind die öffentlichen (meist vergröberten) Orte, wie auf der großen Karte.
+  // Offer locations for the small map, each place once.
+  // These are the public (usually coarsened) points, as on the big map.
   const places = [...new Set(offers.map((o) => JSON.stringify([o.lon, o.lat])))].map((p) => JSON.parse(p));
 
   return html`
@@ -91,7 +91,7 @@ export function profilePage(options: {
   ${hasLocation ? html`<script src="${asset('offer-map.js')}"></script>` : ''}`;
 }
 
-// Bilderreihe unter dem Kopf. Ein Klick öffnet das Bild in voller Größe.
+// Image row below the header. A click opens the full-size image.
 function galleryRow(gallery: GalleryImage[], name: string) {
   return html`
   <div class="gallery">
@@ -103,7 +103,7 @@ function galleryRow(gallery: GalleryImage[], name: string) {
   </div>`;
 }
 
-// Nachricht an die Anbieterin oder den Anbieter, ohne Bezug auf ein Angebot
+// Message to the provider, not about a specific offer
 function contactBox(profile: Profile, viewer: CurrentUser | null) {
   return html`
   <h2>Kontakt</h2>
@@ -116,7 +116,7 @@ function contactBox(profile: Profile, viewer: CurrentUser | null) {
     : html`<p><a class="button" href="/anmelden">Zum Schreiben anmelden</a></p>`}`;
 }
 
-// Kachel für ein Angebot. actions: Knöpfe unter der Kachel (nur in der eigenen Übersicht)
+// Tile for an offer. actions: buttons below the tile (only on the own dashboard)
 export function offerTile(offer: Offer, actions: unknown = '') {
   const quantity = formatQuantity(offer);
   const tile = html`

@@ -1,11 +1,11 @@
-// Bilder hochladen und speichern.
+// Image uploads.
 //
-// Erlaubt sind JPEG, PNG und WebP bis 5 MB. Wir prüfen nicht den Dateinamen,
-// sondern die ersten Bytes der Datei ("magische Zahl"): Daran erkennt man das
-// echte Format, auch wenn jemand eine Datei umbenannt hat.
+// JPEG, PNG and WebP up to 5 MB are accepted. The format is detected from the
+// first bytes of the file ("magic number"), not from its name, so renamed
+// files are recognised correctly.
 //
-// Gespeichert wird unter einem zufälligen Namen im Ordner UPLOAD_DIR.
-// Ausgeliefert werden die Dateien unter /uploads/<name> (siehe app.ts).
+// Files are stored under a random name in UPLOAD_DIR and served at
+// /uploads/<name> (see app.ts).
 
 import { randomBytes } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
@@ -14,7 +14,7 @@ import { config } from './config.ts';
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-// Erkennt das Bildformat an den ersten Bytes. Gibt die Dateiendung zurück oder null.
+// Detects the image format from the first bytes. Returns the file extension or null.
 function detectImageType(bytes: Uint8Array): string | null {
   const startsWith = (...values: number[]) => values.every((value, i) => bytes[i] === value);
   if (startsWith(0xff, 0xd8, 0xff)) return 'jpg';
@@ -45,19 +45,19 @@ export async function saveImage(file: File): Promise<SaveResult> {
 }
 
 export async function deleteImage(path: string): Promise<void> {
-  // Beispielbilder aus den Testdaten liegen nicht im Upload-Ordner
+  // Sample images of the seed data do not live in the upload folder
   if (path.startsWith('beispiel:')) return;
   await unlink(join(config.uploadDir, path)).catch(() => {});
 }
 
-// Adresse, unter der der Browser das Bild lädt.
-// Testdaten verweisen mit "beispiel:" auf mitgelieferte Bilder in public/beispiele.
+// URL the browser loads the image from.
+// Seed data uses the "beispiel:" prefix for bundled images in public/beispiele.
 export function uploadUrl(path: string): string {
   if (path.startsWith('beispiel:')) return `/static/beispiele/${path.slice('beispiel:'.length)}`;
   return `/uploads/${path}`;
 }
 
-// Aus einem Formularfeld die hochgeladenen Dateien holen (leere Felder überspringen)
+// Uploaded files of a form field (empty fields are skipped)
 export function filesFrom(value: unknown): File[] {
   const list = Array.isArray(value) ? value : [value];
   return list.filter((item): item is File => item instanceof File && item.size > 0);

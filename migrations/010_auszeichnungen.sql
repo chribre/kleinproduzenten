@@ -1,9 +1,9 @@
--- Auszeichnungen: zusätzliche Eigenschaften von Anbietenden und Angeboten,
--- z. B. „Öko-zertifiziert“ oder „Naturnaher Garten“.
+-- Badges: extra properties of providers and offers,
+-- e.g. "Öko-zertifiziert" or "Naturnaher Garten".
 --
--- Admins legen im Adminpanel fest, welche Auszeichnungen es gibt.
--- Anbietende wählen selbst aus, welche für ihr Profil oder ein Angebot gelten
--- (Selbstauskunft). Angezeigt werden sie als kleine Abzeichen.
+-- Admins define which badges exist (instance settings).
+-- Providers pick the ones that apply to their profile or an offer
+-- (self-declared). They are shown as small pills.
 
 CREATE TABLE badges (
   id          SERIAL PRIMARY KEY,
@@ -11,14 +11,14 @@ CREATE TABLE badges (
   description TEXT NOT NULL DEFAULT ''
 );
 
--- Auszeichnungen eines Anbieterprofils
+-- Badges of a provider profile
 CREATE TABLE user_badges (
   user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   badge_id INTEGER NOT NULL REFERENCES badges(id) ON DELETE CASCADE,
   PRIMARY KEY (user_id, badge_id)
 );
 
--- Auszeichnungen eines einzelnen Angebots
+-- Badges of a single offer
 CREATE TABLE offer_badges (
   offer_id INTEGER NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
   badge_id INTEGER NOT NULL REFERENCES badges(id) ON DELETE CASCADE,

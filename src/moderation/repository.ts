@@ -1,12 +1,12 @@
-// Datenbankzugriffe nur für die Moderation (siehe migrations/014_moderation.sql):
-// Warnungen an Konten, Prüfen von Auszeichnungen, Rolle vergeben.
-// Meldungen, Anträge und Sperren stehen in src/admin/repository.ts.
+// Database access for moderation only (see migrations/014_moderation.sql):
+// warnings to accounts, verifying badges, granting the role.
+// Reports, applications and blocking live in src/admin/repository.ts.
 
 import { sql } from '../db.ts';
 
-// ---------- Warnungen ----------
+// ---------- Warnings ----------
 
-// Gründe zur Auswahl im Formular. "sonstiges" braucht einen eigenen Text.
+// Reasons to pick in the form. "sonstiges" (other) needs its own text.
 export const WARNING_REASONS = {
   produkt: 'Falsches oder unzulässiges Produkt',
   kommunikation: 'Unangemessene Kommunikation',
@@ -33,7 +33,7 @@ export async function createWarning(userId: number, moderatorId: number, reason:
   `;
 }
 
-// Verlauf für die Moderation: die neuesten zuerst
+// History for moderation: newest first
 export async function listWarnings(): Promise<Warning[]> {
   return sql<Warning[]>`
     SELECT warnings.id, warnings.reason, warnings.message, warnings.created_at, warnings.read_at,
@@ -46,7 +46,7 @@ export async function listWarnings(): Promise<Warning[]> {
   `;
 }
 
-// Noch nicht bestätigte Warnungen einer Person (für „Meine Seite“)
+// Unacknowledged warnings of a person (for the dashboard)
 export async function unreadWarnings(userId: number): Promise<Warning[]> {
   return sql<Warning[]>`
     SELECT warnings.id, warnings.reason, warnings.message, warnings.created_at, warnings.read_at,
@@ -57,12 +57,12 @@ export async function unreadWarnings(userId: number): Promise<Warning[]> {
   `;
 }
 
-// „Verstanden“: nur die eigene Warnung kann bestätigt werden
+// "Verstanden" (understood): only your own warning can be acknowledged
 export async function markWarningRead(warningId: number, userId: number): Promise<void> {
   await sql`UPDATE warnings SET read_at = now() WHERE id = ${warningId} AND user_id = ${userId}`;
 }
 
-// ---------- Auszeichnungen prüfen ----------
+// ---------- Verifying badges ----------
 
 export type BadgeClaim = {
   user_id: number;
@@ -73,7 +73,7 @@ export type BadgeClaim = {
   username: string;
 };
 
-// Alle Auszeichnungen, die sich Anbietende am Profil gegeben haben; ungeprüfte zuerst
+// All badges providers gave themselves on their profile; unverified first
 export async function listBadgeClaims(): Promise<BadgeClaim[]> {
   return sql<BadgeClaim[]>`
     SELECT user_badges.user_id, user_badges.badge_id, user_badges.verified,
@@ -89,11 +89,11 @@ export async function setBadgeVerified(userId: number, badgeId: number, verified
   await sql`UPDATE user_badges SET verified = ${verified} WHERE user_id = ${userId} AND badge_id = ${badgeId}`;
 }
 
-// ---------- Konto aus einem Eingabefeld finden ----------
+// ---------- Finding an account from an input field ----------
 
-// Die Formulare haben ein Textfeld mit Vorschlagsliste (<datalist>). Gewählt wird
-// „@benutzername“; getippt werden kann auch der Benutzername ohne @ oder der
-// genaue Anzeigename (wenn er nur einmal vorkommt). Gibt die Nummer des Kontos zurück.
+// The forms have a text field with a suggestion list (<datalist>). Picking gives
+// "@username"; typing the username without @ or the exact display name (if
+// unique) works too. Returns the account id.
 export async function findAccountId(text: string): Promise<number | null> {
   const input = text.trim();
   if (!input) return null;
@@ -108,7 +108,7 @@ export async function findAccountId(text: string): Promise<number | null> {
   return rows[0]?.id ?? null;
 }
 
-// ---------- Rolle vergeben (nur Admins) ----------
+// ---------- Granting the role (admins only) ----------
 
 export async function setModerator(userId: number, isModerator: boolean): Promise<void> {
   await sql`UPDATE users SET is_moderator = ${isModerator} WHERE id = ${userId}`;

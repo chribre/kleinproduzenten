@@ -1,4 +1,4 @@
-// HTML für die Neuigkeiten: Übersicht als Kacheln, Artikelseite, Schreibformular (Admins).
+// HTML of the news: overview as tiles, article page, editor form (admins).
 
 import { asset } from './asset.ts';
 import { html, raw } from 'hono/html';
@@ -6,7 +6,7 @@ import { formatDate } from '../offers/format.ts';
 import { firstImage, plainExcerpt, renderMarkdown } from '../news/markdown.ts';
 import type { News } from '../admin/repository.ts';
 
-// Übersicht: alle Beiträge untereinander, neueste zuerst
+// Overview: all posts, newest first
 export function newsList(news: News[], isAdmin: boolean) {
   return html`
   <h1>Neuigkeiten</h1>
@@ -34,7 +34,7 @@ function byline(n: News) {
   return html`${formatDate(n.created_at)}${n.author_name ? html` · ${n.author_name}` : ''}`;
 }
 
-// Artikelseite: der ganze Beitrag, Markdown als HTML
+// Article page: the whole post, Markdown rendered as HTML
 export function newsArticle(n: News, isAdmin: boolean) {
   return html`
   <article class="news-article">
@@ -45,7 +45,7 @@ export function newsArticle(n: News, isAdmin: boolean) {
   </article>`;
 }
 
-// Formular zum Schreiben und Bearbeiten (nur Admins)
+// Form for writing and editing (admins only)
 export function newsForm(options: { action: string; title: string; body: string; id?: number }) {
   return html`
   <h1>${options.id ? 'Beitrag bearbeiten' : 'Neuer Beitrag'}</h1>

@@ -1,13 +1,11 @@
-// Feste Seiten der Instanz: Neuigkeiten und „Über“.
+// Fixed pages of the instance: news and "Über" (about).
 //
-//   GET /neuigkeiten       Beiträge der Instanzleitung als Kacheln (geschrieben unter /admin)
-//   GET /neuigkeiten/:id   ein Beitrag als Artikelseite (Markdown)
-//   GET /ueber         Was ist diese Seite? Mit Hausregeln und Impressum
-//   GET /instanz.css   eigenes CSS der Instanz (im Adminpanel einstellbar)
+//   GET /neuigkeiten       news posts as tiles (written under /admin)
+//   GET /neuigkeiten/:id   one post as an article (Markdown)
+//   GET /ueber             about this instance, with house rules and imprint
+//   GET /instanz.css       custom CSS of the instance (instance settings)
 //
-// Hausregeln und Impressum pflegen Admins im Adminpanel (/admin).
-// Mit der Föderation (Meilenstein 3) kann man die Neuigkeiten
-// dann auch von Mastodon aus abonnieren.
+// Admins maintain house rules and imprint in the instance settings (/admin).
 
 import { Hono } from 'hono';
 import { html } from 'hono/html';
@@ -18,9 +16,9 @@ import { getNews, getSettings, listNews } from '../admin/repository.ts';
 
 export const siteRoutes = new Hono();
 
-// Eigenes CSS aus dem Adminpanel. Jede Seite lädt es nach style.css,
-// so überschreibt es die normale Gestaltung. "no-cache": Der Browser fragt
-// jedes Mal nach, damit Änderungen sofort sichtbar sind.
+// Custom CSS from the instance settings. Every page loads it after style.css,
+// so it overrides the default design. "no-cache": the browser asks every
+// time, so changes show up immediately.
 siteRoutes.get('/instanz.css', async (c) => {
   const settings = await getSettings();
   c.header('Content-Type', 'text/css; charset=utf-8');
@@ -33,7 +31,7 @@ siteRoutes.get('/neuigkeiten', async (c) => {
   return c.html(layout({ title: 'Neuigkeiten', user, body: newsList(await listNews(), user?.is_admin ?? false) }));
 });
 
-// Ein einzelner Beitrag als Artikelseite
+// A single post as an article page
 siteRoutes.get('/neuigkeiten/:id{[0-9]+}', async (c) => {
   const user = c.get('user');
   const news = await getNews(Number(c.req.param('id')));
@@ -43,7 +41,7 @@ siteRoutes.get('/neuigkeiten/:id{[0-9]+}', async (c) => {
 
 siteRoutes.get('/ueber', async (c) => {
   const settings = await getSettings();
-  // Hinweis für leere Felder: nur Admins können sie ausfüllen
+  // Note for empty fields: only admins can fill them in
   const missing = (what: string) => html`<p class="meta">${what} wurde noch nicht eingetragen. Admins pflegen das unter „Admin“ → „Einstellungen“.</p>`;
 
   const body = html`

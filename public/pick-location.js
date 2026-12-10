@@ -1,6 +1,6 @@
-// Angebotsformular: Abholort durch Tippen auf die Karte wählen.
-// Die Koordinaten landen in den versteckten Feldern lat und lon.
-// Zusätzlich schlägt das Skript die Laufzeit passend zur Kategorie vor.
+// Offer and profile forms: pick the location by tapping the map.
+// The coordinates go into the hidden fields lat and lon.
+// The script also suggests a duration matching the category.
 
 const mapElement = document.getElementById('pick-map');
 const latField = document.getElementById('lat');
@@ -34,7 +34,7 @@ marker.on('dragend', () => setPoint(marker.getLngLat()));
 
 const category = document.getElementById('category');
 
-// Hinweis zur Kategorie (z. B. bei Pilzen) unter der Auswahl zeigen
+// Show the category hint (e.g. for mushrooms) below the select
 const categoryHint = document.getElementById('category-hint');
 function showCategoryHint() {
   const hint = category.selectedOptions[0]?.dataset.hint ?? '';
@@ -46,15 +46,15 @@ if (category && categoryHint) {
   showCategoryHint();
 }
 
-// Laufzeit-Vorschlag: Beim Wechsel der Kategorie die übliche Dauer auswählen
+// Duration suggestion: when the category changes, pick the usual duration
 const duration = document.getElementById('duration_days');
 if (category && duration) {
   category.addEventListener('change', () => {
     const days = Number(category.selectedOptions[0]?.dataset.days);
-    // Ein gewähltes Dauerangebot nicht überschreiben
+    // Do not overwrite a selected permanent offer
     if (!days || duration.value === 'dauer') return;
-    // Die kürzeste Laufzeit wählen, die mindestens so lang ist wie der Vorschlag.
-    let chosen = duration.options[duration.options.length - 2].value; // längste Laufzeit (die letzte Option ist „Dauerangebot“)
+    // Pick the shortest duration at least as long as the suggestion.
+    let chosen = duration.options[duration.options.length - 2].value; // longest duration (the last option is "Dauerangebot")
     for (const option of duration.options) {
       if (option.value !== 'dauer' && Number(option.value) >= days) {
         chosen = option.value;
@@ -65,7 +65,7 @@ if (category && duration) {
   });
 }
 
-// Dauerangebot: Saison-Auswahl zeigen, die Frage „kurz vor Ablauf“ ausblenden (gibt es dort nicht)
+// Permanent offer: show the season choice, hide "ask before expiry" (not used there)
 const permanentOptions = document.getElementById('permanent-options');
 const askBeforeExpiry = document.getElementById('ask-before-expiry');
 if (duration && permanentOptions) {

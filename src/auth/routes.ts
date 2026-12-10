@@ -1,11 +1,11 @@
-// Registrieren, Anmelden, Abmelden.
+// Register, log in, log out.
 //
-// Wie man sich registrieren kann, legen Admins im Adminpanel fest:
-//   offen        alle können ein Konto anlegen
-//   antrag       das Konto muss erst von Admins freigegeben werden
-//   einladung    nur mit einem Einladungslink (/registrieren?einladung=CODE)
-//   geschlossen  keine neuen Konten
-// Das allererste Konto einer Instanz geht immer (es wird Admin).
+// Admins choose how people can register (instance settings):
+//   offen        anyone can create an account
+//   antrag       new accounts must be approved by moderation
+//   einladung    only with an invite link (/registrieren?einladung=CODE)
+//   geschlossen  no new accounts
+// The very first account of an instance is always allowed (and becomes admin).
 
 import { asset } from '../views/asset.ts';
 import { Hono } from 'hono';
@@ -23,7 +23,7 @@ import { getSettings, isInviteOpen, useInvite, type Settings } from '../admin/re
 
 export const authRoutes = new Hono();
 
-// ---------- Registrieren ----------
+// ---------- Register ----------
 
 function registerForm(values: Record<string, string>, errors: string[], settings: Settings) {
   return html`
@@ -76,10 +76,10 @@ function registerForm(values: Record<string, string>, errors: string[], settings
   <script src="${asset('pick-location.js')}"></script>`;
 }
 
-// Ist eine Registrierung gerade möglich? Gibt sonst den Grund zurück.
+// Is registration possible right now? Returns the reason if not.
 async function registrationClosedReason(settings: Settings, invite: string): Promise<string | null> {
   const [{ count }] = await sql<{ count: number }[]>`SELECT count(*)::int AS count FROM users`;
-  if (count === 0) return null; // das erste Konto geht immer
+  if (count === 0) return null; // the first account is always allowed
   if (settings.registration_mode === 'geschlossen') return 'Auf dieser Instanz können gerade keine neuen Konten angelegt werden.';
   if (settings.registration_mode === 'einladung' && !(await isInviteOpen(invite))) {
     return 'Auf dieser Instanz kann man nur mit einer Einladung mitmachen. Frag die Instanzleitung nach einem Einladungslink.';
@@ -119,7 +119,7 @@ authRoutes.post('/registrieren', async (c) => {
   if (RESERVED_USERNAMES.has(username)) errors.push('Dieser Benutzername ist für die Seite reserviert. Bitte einen anderen wählen.');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push('Bitte eine gültige E-Mail-Adresse angeben.');
   if (password.length < 10) errors.push('Das Passwort muss mindestens 10 Zeichen lang sein.');
-  // Die Seite arbeitet mit einer Karte, deshalb ist ein Standort Pflicht
+  // The site is map based, so a location is required
   if (!form['lat'] || !form['lon'] || !isValidPoint(location)) errors.push('Bitte tippe auf der Karte auf deinen Standort.');
   if (placeName.length === 0 || placeName.length > 100) errors.push('Bitte einen Ortsnamen angeben (höchstens 100 Zeichen).');
   if (settings.house_rules && form['accept_rules'] !== 'on') errors.push('Bitte bestätige die Hausregeln.');
@@ -135,10 +135,10 @@ authRoutes.post('/registrieren', async (c) => {
     return c.html(layout({ title: 'Mitmachen', user: null, head: mapHead, body: registerForm(form, errors, settings) }), 400);
   }
 
-  // Das erste Konto auf einer neuen Instanz wird automatisch Admin.
+  // The first account of a new instance becomes admin.
   const [{ count }] = await sql<{ count: number }[]>`SELECT count(*)::int AS count FROM users`;
   const isAdmin = count === 0;
-  // Im Modus "auf Antrag" wartet das Konto auf Freigabe (außer beim ersten Konto)
+  // In "antrag" mode the account waits for approval (except the first one)
   const status = settings.registration_mode === 'antrag' && !isAdmin ? 'pending' : 'active';
 
   const [user] = await sql<{ id: number }[]>`
@@ -148,7 +148,7 @@ authRoutes.post('/registrieren', async (c) => {
   `;
   if (settings.registration_mode === 'einladung') await useInvite(invite, user!.id);
 
-  // Standort im Profil speichern (öffentlich nur vergröbert, siehe updateProfile)
+  // Store the location in the profile (shown publicly only coarsened, see updateProfile)
   await updateProfile(user!.id, {
     displayName,
     bio: '',
@@ -168,7 +168,7 @@ authRoutes.post('/registrieren', async (c) => {
   return c.redirect('/');
 });
 
-// ---------- Anmelden ----------
+// ---------- Log in ----------
 
 function loginForm(email: string, errors: string[]) {
   return html`
@@ -199,8 +199,8 @@ authRoutes.post('/anmelden', async (c) => {
     SELECT id, password_hash, status FROM users WHERE email = ${email}
   `;
 
-  // Absichtlich dieselbe Meldung, egal ob die E-Mail oder das Passwort falsch ist.
-  // So kann niemand herausfinden, welche E-Mail-Adressen hier ein Konto haben.
+  // Same message whether the email or the password is wrong, so nobody can
+  // find out which email addresses have an account here.
   if (!user || !(await verifyPassword(password, user.password_hash))) {
     return c.html(
       layout({ title: 'Anmelden', user: null, body: loginForm(email, ['E-Mail oder Passwort ist falsch.']) }),
@@ -208,7 +208,7 @@ authRoutes.post('/anmelden', async (c) => {
     );
   }
 
-  // Erst nach richtigem Passwort verraten, ob das Konto wartet oder gesperrt ist
+  // Only after a correct password do we reveal that the account is pending or blocked
   if (user.status !== 'active') {
     const message = user.status === 'pending'
       ? 'Dein Antrag wird noch geprüft. Du kannst dich anmelden, sobald er freigegeben ist.'
@@ -220,7 +220,7 @@ authRoutes.post('/anmelden', async (c) => {
   return c.redirect('/');
 });
 
-// ---------- Abmelden ----------
+// ---------- Log out ----------
 
 authRoutes.post('/abmelden', async (c) => {
   await endSession(c);

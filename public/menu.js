@@ -1,5 +1,5 @@
-// Menüknopf auf dem Handy: klappt die Navigation in der Kopfzeile auf und zu.
-// Auf großen Bildschirmen ist der Knopf ausgeblendet und die Navigation immer sichtbar.
+// Menu button on phones: opens and closes the navigation in the header.
+// On large screens the button is hidden and the navigation always visible.
 
 const menuButton = document.querySelector('.menu-toggle');
 const topbar = document.querySelector('.topbar');
@@ -9,9 +9,9 @@ menuButton.addEventListener('click', () => {
   menuButton.setAttribute('aria-expanded', String(open));
 });
 
-// Zurück-Pfeil auf dem Handy (nicht auf der Karte selbst).
-// Kam man von einer Seite dieser Instanz, geht es dorthin zurück, wie mit der
-// Zurück-Taste des Browsers. Sonst führt der Link einfach zur Karte.
+// Back arrow on phones (not on the map itself).
+// Coming from a page of this instance, it goes back there like the browser's
+// back button. Otherwise the link simply leads to the map.
 const backLink = document.querySelector('.back-link');
 if (backLink) {
   backLink.addEventListener('click', (event) => {

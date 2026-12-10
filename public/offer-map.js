@@ -1,11 +1,11 @@
-// Kleine Karte auf der Angebots- und der Anbieterseite.
-// Ist der Ort vergröbert, zeigen wir einen Kreis (Umkreis) statt einer Nadel.
+// Small map on the offer page and the provider page.
+// A coarsened location is shown as a circle (area) instead of a pin.
 //
-// Auf der Anbieterseite kommen zusätzlich die Orte aller Angebote dazu
-// (data-places, eine Liste von [Länge, Breite]) als kleine Punkte. Die Karte
-// zoomt dann so, dass alles zu sehen ist.
+// The provider page additionally shows the places of all offers
+// (data-places, a list of [lon, lat]) as small dots, and the map zooms
+// so everything is visible.
 
-// Hauptfarbe aus dem Stylesheet (--green), damit „Eigenes CSS“ im Adminpanel auch die Karte umfärbt
+// Main colour from the stylesheet (--green), so custom CSS recolours the map too
 const mainColor = getComputedStyle(document.documentElement).getPropertyValue('--green').trim() || '#33691e';
 const mapElement = document.getElementById('map');
 const position = [Number(mapElement.dataset.offerLon), Number(mapElement.dataset.offerLat)];
@@ -47,9 +47,9 @@ map.on('load', () => {
     type: 'circle',
     source: 'area',
     paint: {
-      // Der Kreis soll etwa 200 m Radius haben (die Gitterzelle ist 400 m breit).
-      // In Mitteleuropa sind das bei Zoomstufe 14 etwa 33 Pixel; pro Zoomstufe
-      // verdoppelt sich die Größe. Daraus ergeben sich die Werte unten.
+      // The circle should have a radius of about 200 m (the grid cell is 400 m wide).
+      // In central Europe that is about 33 pixels at zoom 14; the size doubles
+      // with every zoom level. Hence the values below.
       'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, 2, 18, 528],
       'circle-color': mainColor,
       'circle-opacity': 0.2,

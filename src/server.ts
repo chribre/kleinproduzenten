@@ -1,6 +1,6 @@
-// Startpunkt: führt Datenbank-Migrationen aus und startet den Webserver.
+// Entry point: runs pending database migrations, then starts the web server.
 //
-// Aufruf: npm start (oder npm run dev beim Entwickeln: startet bei Änderungen neu)
+// Run with `npm start` (or `npm run dev`, which restarts on file changes).
 
 import { serve } from '@hono/node-server';
 import { app } from './app.ts';

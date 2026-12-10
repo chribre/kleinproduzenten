@@ -1,7 +1,7 @@
-// Datenbankzugriffe für Angebote.
+// Database access for offers.
 //
-// Hier steht jede SQL-Abfrage, die Angebote liest oder schreibt. Die Seiten
-// (routes.ts) rufen nur diese Funktionen auf und enthalten selbst kein SQL.
+// Every SQL query that reads or writes offers lives here. The routes
+// (routes.ts) only call these functions and contain no SQL themselves.
 
 import { offerBadgesJson, userBadgesJson, type BadgeLabel } from '../badges/repository.ts';
 import { PERMANENT_DAYS } from './validation.ts';
@@ -10,14 +10,14 @@ import { sql } from '../db.ts';
 import { coarsen } from './location.ts';
 import type { OfferInput } from './validation.ts';
 
-// Ein Angebot, wie es die Seiten anzeigen. Der genaue Ort ist absichtlich
-// NICHT dabei, außer die Anbietenden haben ihn freigegeben.
+// An offer as the pages show it. The exact location is deliberately NOT
+// included, unless the provider made it public.
 export type Offer = {
   id: number;
   user_id: number;
   username: string;
   display_name: string;
-  avatar_path: string | null; // Profilbild der anbietenden Person
+  avatar_path: string | null; // provider's profile picture
   title: string;
   description: string;
   category: string;
@@ -34,21 +34,21 @@ export type Offer = {
   starts_at: Date;
   ends_at: Date;
   ask_before_expiry: boolean;
-  is_permanent: boolean; // Dauerangebot (siehe migrations/009_dauerangebote.sql)
+  is_permanent: boolean; // permanent offer (see migrations/009_dauerangebote.sql)
   season_start: number | null;
   season_end: number | null;
   in_season: boolean;
-  badges: BadgeLabel[]; // Auszeichnungen des Angebots
-  provider_badges: BadgeLabel[]; // Auszeichnungen der anbietenden Person
+  badges: BadgeLabel[]; // badges of the offer
+  provider_badges: BadgeLabel[]; // badges of the provider
   status: 'active' | 'taken';
   is_active: boolean;
-  hidden: boolean; // von Admins ausgeblendet
+  hidden: boolean; // hidden by moderation
   image_path: string | null;
   created_at: Date;
 };
 
-// Diese Spaltenliste brauchen mehrere Abfragen, deshalb steht sie einmal hier.
-// ST_Y und ST_X holen Breite und Länge aus dem gespeicherten Punkt.
+// Column list shared by several queries.
+// ST_Y and ST_X read latitude and longitude from the stored point.
 export const offerColumns = sql`
   offers.id, offers.user_id, users.username, users.display_name, users.avatar_path,
   offers.title, offers.description, offers.category,
@@ -62,22 +62,21 @@ export const offerColumns = sql`
   in_saison(offers.season_start, offers.season_end) AS in_season,
   ${offerBadgesJson} AS badges,
   ${userBadgesJson} AS provider_badges,
-  -- sichtbar: aktiv, im Zeitraum, nicht von Admins ausgeblendet, Konto nicht gesperrt
+  -- visible: active, within its time span and season, not hidden, account not blocked
   (offers.status = 'active' AND offers.starts_at <= now() AND offers.ends_at > now()
       AND in_saison(offers.season_start, offers.season_end)
-    AND in_saison(offers.season_start, offers.season_end)
     AND NOT offers.hidden AND users.status = 'active') AS is_active,
   offers.hidden,
   offers.image_path,
   offers.created_at
 `;
 
-// Welcher Punkt öffentlich gezeigt wird: der genaue (nur wenn freigegeben) oder der vergröberte.
+// The public point: the exact one (only if allowed) or the coarsened one.
 function publicPoint(input: OfferInput) {
   return input.locationIsExactPublic ? input.location : coarsen(input.location);
 }
 
-// PostGIS erwartet Punkte als "POINT(Länge Breite)", Länge zuerst.
+// PostGIS expects points as "POINT(lon lat)", longitude first.
 function toWkt(point: { lat: number; lon: number }): string {
   return `SRID=4326;POINT(${point.lon} ${point.lat})`;
 }
@@ -102,8 +101,8 @@ export async function createOffer(userId: number, input: OfferInput): Promise<nu
   return rows[0]!.id;
 }
 
-// Beim Bearbeiten bleibt die Laufzeit unverändert; dafür gibt es extendOffer().
-// Ausnahme Dauerangebote: Bearbeiten zählt als „gibt es noch“ und die Saison kann sich ändern.
+// Editing keeps the end date; extendOffer() changes it.
+// Except permanent offers: editing counts as "still available" and the season may change.
 export async function updateOffer(offerId: number, userId: number, input: OfferInput): Promise<void> {
   await sql`
     UPDATE offers SET
@@ -122,7 +121,7 @@ export async function updateOffer(offerId: number, userId: number, input: OfferI
   `;
 }
 
-// Dauerangebot bestätigen („Gibt es noch“): wieder 90 Tage sichtbar, auch wenn es schon pausiert war
+// Confirm a permanent offer ("still available"): visible for another 90 days, even if paused
 export async function confirmPermanentOffer(offerId: number, userId: number): Promise<void> {
   await sql`
     UPDATE offers SET
@@ -142,7 +141,7 @@ export async function getOffer(offerId: number): Promise<Offer | undefined> {
   return rows[0];
 }
 
-// Den genauen Ort bekommen nur die Anbietenden selbst zu sehen (z. B. beim Bearbeiten).
+// Only the owner gets the exact location (e.g. when editing).
 export async function getExactLocation(offerId: number, userId: number) {
   const rows = await sql<{ lat: number; lon: number }[]>`
     SELECT ST_Y(location_exact::geometry) AS lat, ST_X(location_exact::geometry) AS lon
@@ -152,45 +151,44 @@ export async function getExactLocation(offerId: number, userId: number) {
 }
 
 export type MapFilter = {
-  // Kartenausschnitt: west, süd, ost, nord (in Grad). Fehlt er, wird überall gesucht.
+  // Map area: west, south, east, north (degrees). Without it, search everywhere.
   bbox?: [number, number, number, number];
-  categories?: string[]; // nur diese Kategorien (leer oder fehlend = alle)
+  categories?: string[]; // only these categories (empty or missing = all)
   freeOnly?: boolean;
-  // nur Angebote mit einer Auszeichnung aus diesen Filtergruppen (z. B. „Bio“),
-  // am Angebot selbst oder am Anbieter
+  // only offers with a badge from these filter groups (e.g. "Bio"),
+  // on the offer itself or on the provider
   filterGroups?: string[];
-  // Suchbegriff: passt zu Titel, Beschreibung, Anbietername oder Kategoriename
+  // search term: matches title, description, provider name, category or badge
   search?: string;
 };
 
-// Reihenfolge der Angebotsliste in der Seitenleiste (Wunsch von Christian):
-//   1. neue Angebote (höchstens NEW_DAYS Tage alt), neueste zuerst
-//   2. bald endende (in weniger als ENDING_DAYS Tagen), die zuerst endenden oben
-//   3. alle übrigen, neueste zuerst
+// Order of the offer list in the side panel:
+//   1. new offers (at most NEW_DAYS old), newest first
+//   2. ending soon (within ENDING_DAYS), soonest first
+//   3. everything else, newest first
 const NEW_DAYS = 3;
 const ENDING_DAYS = 3;
 
-// Gruppe 1, 2 oder 3 (siehe oben) für ein Angebot
+// Group 1, 2 or 3 (see above) of an offer
 const listGroup = sql`CASE
     WHEN offers.created_at > now() - make_interval(days => ${NEW_DAYS}) THEN 1
     WHEN offers.ends_at < now() + make_interval(days => ${ENDING_DAYS}) THEN 2
     ELSE 3
   END`;
 
-// Innerhalb einer Gruppe: neue und übrige nach Alter, bald endende nach Ende
+// Within a group: new and other offers by age, ending ones by end date
 const listOrder = sql`${listGroup},
   CASE WHEN ${listGroup} = 2 THEN offers.ends_at END ASC,
   offers.created_at DESC`;
 
-// Alle aktiven Angebote im sichtbaren Kartenausschnitt.
+// All active offers in the visible map area.
 //
-// Damit bei einem großen Ausschnitt nicht ein einziger Betrieb die ganze Liste
-// füllt, wird reihum sortiert: Zuerst kommt von jedem Anbieter sein bestes
-// Angebot (nach der Reihenfolge oben), dann von jedem das zweitbeste usw.
-// Sind nur wenige Anbieter im Ausschnitt, stehen dadurch automatisch
-// mehrere Angebote pro Anbieter weit oben.
+// So that one big farm cannot fill the whole list, offers are interleaved:
+// first the best offer of every provider (by the order above), then the
+// second best of every provider, and so on. With only a few providers in
+// the area, several offers per provider still end up near the top.
 //
-// "runde" zählt dafür die Angebote je Anbieter durch (1 = sein bestes).
+// "runde" (round) numbers the offers of each provider (1 = their best).
 export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
   return sql<Offer[]>`
     SELECT ${offerColumns},
@@ -212,7 +210,7 @@ export async function findOffersOnMap(filter: MapFilter): Promise<Offer[]> {
   `;
 }
 
-// Angebot hat eine Auszeichnung aus einer der Filtergruppen, selbst oder über den Anbieter
+// The offer has a badge from one of the filter groups, itself or via its provider
 function filterGroupCondition(groups: string[]) {
   return sql`AND EXISTS (
     SELECT 1 FROM badges
@@ -222,9 +220,9 @@ function filterGroupCondition(groups: string[]) {
   )`;
 }
 
-// Suchbedingung: Titel, Beschreibung, Anbietername, Benutzername, Kategorie
-// oder eine Auszeichnung (z. B. „Bioland“, am Angebot oder am Anbieter) passt.
-// suchform() (migrations/008_suche.sql) macht die Suche tolerant bei Umlauten.
+// Search condition: title, description, provider name, username, category
+// or a badge (e.g. "Bioland", on the offer or the provider) matches.
+// suchform() (migrations/008_suche.sql) makes the search tolerant of umlauts.
 function searchCondition(search: string) {
   const pattern = likePattern(search);
   const matchingCategories = categoriesMatching(search);
@@ -243,7 +241,7 @@ function searchCondition(search: string) {
   )`;
 }
 
-// Anbieter, deren Name zum Suchbegriff passt (für die Trefferliste über den Angeboten)
+// Providers whose name matches the search (shown above the offer list)
 export async function findProvidersMatching(search: string) {
   const pattern = likePattern(search);
   return sql<{ username: string; display_name: string }[]>`
@@ -255,7 +253,7 @@ export async function findProvidersMatching(search: string) {
   `;
 }
 
-// Alle aktiven Angebote eines Anbieters (für die Seitenleiste "Alle Angebote von …").
+// All active offers of one provider (side panel "all offers of …").
 export async function findActiveOffersOfUsername(username: string): Promise<Offer[]> {
   return sql<Offer[]>`
     SELECT ${offerColumns}
@@ -270,22 +268,22 @@ export async function findActiveOffersOfUsername(username: string): Promise<Offe
   `;
 }
 
-// Alle Angebote eines Kontos, auch abgelaufene und vergebene.
+// All offers of an account, including expired and taken ones.
 export async function findOffersOfUser(userId: number): Promise<Offer[]> {
   return sql<Offer[]>`
     SELECT ${offerColumns}
     FROM offers JOIN users ON users.id = offers.user_id
     WHERE offers.user_id = ${userId}
-    -- Zuerst die aktiven, davon die bald ablaufenden oben;
-    -- danach abgelaufene und vergebene, die zuletzt beendeten oben.
+    -- Active first, the ones ending soonest on top;
+    -- then expired and taken ones, most recently ended on top.
     ORDER BY (offers.status = 'active' AND offers.ends_at > now()) DESC,
              CASE WHEN offers.status = 'active' AND offers.ends_at > now() THEN offers.ends_at END ASC,
              offers.ends_at DESC
   `;
 }
 
-// Verlängern: ab jetzt (oder ab dem alten Ende, falls das noch in der Zukunft liegt).
-// Ein vergebenes Angebot wird dabei wieder aktiv.
+// Extend from now (or from the old end, if that is still in the future).
+// A taken offer becomes active again.
 export async function extendOffer(offerId: number, userId: number, days: number): Promise<void> {
   await sql`
     UPDATE offers SET
@@ -303,7 +301,7 @@ export async function markTaken(offerId: number, userId: number): Promise<void> 
   `;
 }
 
-// Gibt den Dateinamen des Fotos zurück (falls es eins gab), damit die Datei gelöscht werden kann.
+// Returns the photo's file name (if any), so the file can be deleted.
 export async function deleteOffer(offerId: number, userId: number): Promise<string | null> {
   const rows = await sql<{ image_path: string | null }[]>`
     DELETE FROM offers WHERE id = ${offerId} AND user_id = ${userId} RETURNING image_path
@@ -311,7 +309,7 @@ export async function deleteOffer(offerId: number, userId: number): Promise<stri
   return rows[0]?.image_path ?? null;
 }
 
-// Foto setzen (oder mit null entfernen). Gibt das bisherige Foto zurück.
+// Set the photo (or remove it with null). Returns the previous photo.
 export async function setOfferImage(offerId: number, userId: number, path: string | null): Promise<string | null> {
   const [old] = await sql<{ image_path: string | null }[]>`
     SELECT image_path FROM offers WHERE id = ${offerId} AND user_id = ${userId}

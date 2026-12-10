@@ -1,4 +1,4 @@
-# Caddy leitet alle Anfragen an die App weiter und kümmert sich um HTTPS.
+# Caddy forwards all requests to the app and takes care of HTTPS.
 {$DOMAIN} {
 	encode gzip
 	reverse_proxy app:3000

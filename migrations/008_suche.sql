@@ -1,9 +1,9 @@
--- Suche, die bei Umlauten und Groß-/Kleinschreibung tolerant ist.
+-- Search that tolerates umlauts and case.
 --
--- suchform() bringt einen Text in eine einheitliche Form:
---   klein geschrieben, ä/ae -> a, ö/oe -> o, ü/ue -> u, ß -> ss
--- So findet „Kaese“ auch „Käse“ und „apfel“ auch „Äpfel“.
--- Dieselbe Umwandlung gibt es in src/offers/search.ts für die Kategorienamen.
+-- suchform() normalises a text:
+--   lower case, ä/ae -> a, ö/oe -> o, ü/ue -> u, ß -> ss
+-- So "Kaese" finds "Käse" and "apfel" finds "Äpfel".
+-- src/offers/search.ts does the same for category names.
 
 CREATE OR REPLACE FUNCTION suchform(text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT AS $$

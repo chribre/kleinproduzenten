@@ -1,8 +1,8 @@
-// Die Web-Anwendung: setzt alle Teile zusammen.
+// The web application: wires all parts together.
 //
-// Reihenfolge ist wichtig: Middleware (läuft vor jeder Anfrage) zuerst,
-// danach die Seiten. app.ts startet keinen Server, damit Tests die App
-// direkt aufrufen können. Gestartet wird sie in server.ts.
+// Order matters: middleware (runs before every request) first, then the
+// routes. This file does not start a server, so tests can call the app
+// directly. The server is started in server.ts.
 
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -23,23 +23,23 @@ import { layout, notFound } from './views/layout.ts';
 
 export const app = new Hono();
 
-// Sicherheits-Kopfzeilen (z. B. dass die Seite nicht in fremde Seiten eingebettet wird)
+// Security headers (e.g. the page may not be embedded in other sites)
 app.use(secureHeaders({ contentSecurityPolicy: undefined }));
 
-// Schutz vor CSRF: Formulare dürfen nur von unserer eigenen Seite abgeschickt werden.
+// CSRF protection: forms may only be submitted from our own site.
 app.use(csrf({ origin: config.publicUrl }));
 
-// Anfragen dürfen höchstens 25 MB groß sein (mehrere Bilder auf einmal)
+// Request size limit: 25 MB (several images at once)
 app.use(bodyLimit({ maxSize: 25 * 1024 * 1024, onError: (c) => c.text('Die Dateien sind zu groß (höchstens 25 MB zusammen).', 413) }));
 
-// Eigene Dateien (CSS, kleine Skripte) und die Kartenbibliothek
+// Own static files (CSS, small scripts) and the map library from node_modules
 app.use('/static/*', serveStatic({ root: './public', rewriteRequestPath: (p) => p.replace(/^\/static/, '') }));
 app.use('/vendor/*', serveStatic({ root: './node_modules/maplibre-gl/dist', rewriteRequestPath: (p) => p.replace(/^\/vendor/, '') }));
 
-// Hochgeladene Bilder
+// Uploaded images
 app.use('/uploads/*', serveStatic({ root: config.uploadDir, rewriteRequestPath: (p) => p.replace(/^\/uploads/, '') }));
 
-// Angemeldeten Nutzer für alle Seiten laden
+// Load the signed-in user for every request
 app.use(loadUser);
 
 app.route('/', authRoutes);
@@ -48,13 +48,13 @@ app.route('/', messageRoutes);
 app.route('/', siteRoutes);
 app.route('/', adminRoutes);
 app.route('/', moderationRoutes);
-// Als letztes: /benutzername passt auf fast jede Adresse (siehe users/routes.ts)
+// Last: /username matches almost any path (see users/routes.ts)
 app.route('/', userRoutes);
 
 app.notFound((c) => c.html(layout({ title: 'Nicht gefunden', user: c.get('user') ?? null, body: notFound() }), 404));
 
 app.onError((error, c) => {
-  // Absichtlich ausgelöste Fehler (z. B. 403 vom CSRF-Schutz) unverändert weitergeben
+  // Intentional HTTP errors (e.g. 403 from CSRF protection) pass through unchanged
   if (error instanceof HTTPException) return error.getResponse();
 
   console.error(error);

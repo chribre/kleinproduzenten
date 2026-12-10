@@ -1,33 +1,33 @@
-// Tests für das Vergröbern von Standorten (src/offers/location.ts).
-// Aufruf: npm test
+// Tests for coarsening locations (src/offers/location.ts).
+// Run with: npm test
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { coarsen } from '../src/offers/location.ts';
 
-// Abstand zweier Punkte in Metern (Näherung, für kurze Strecken genau genug)
+// Distance of two points in metres (approximation, good enough for short distances)
 function distanceMeters(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const dLat = (a.lat - b.lat) * 111_320;
   const dLon = (a.lon - b.lon) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
   return Math.sqrt(dLat * dLat + dLon * dLon);
 }
 
-test('der vergröberte Punkt liegt höchstens eine halbe Zellendiagonale entfernt', () => {
+test('the coarsened point is at most half a cell diagonal away', () => {
   const garden = { lat: 51.34123, lon: 12.38456 };
   const shown = coarsen(garden);
   assert.ok(distanceMeters(garden, shown) <= 400 * Math.SQRT1_2 + 1);
 });
 
-test('der vergröberte Punkt ist nicht der echte Punkt', () => {
+test('the coarsened point is not the real point', () => {
   const garden = { lat: 51.34123, lon: 12.38456 };
   assert.notDeepEqual(coarsen(garden), garden);
 });
 
-test('nahe Punkte in derselben Zelle landen auf demselben Punkt', () => {
-  // Zwei Angebote vom selben Grundstück, etwa 10 m auseinander.
-  // (Wir nehmen Punkte nahe der Zellenmitte. Liegt ein Grundstück genau auf
-  // einer Zellengrenze, können zwei Nachbarzellen herauskommen. Das ist in
-  // Ordnung, denn beide Punkte sind trotzdem ungenau.)
+test('nearby points in the same cell land on the same point', () => {
+  // Two offers from the same plot, about 10 m apart.
+  // (Points near the cell centre are used. A plot right on a cell border may
+  // give two neighbouring cells; that is fine, both points are still
+  // imprecise.)
   const center = coarsen({ lat: 51.34123, lon: 12.38456 });
   const first = coarsen({ lat: center.lat + 0.00005, lon: center.lon });
   const second = coarsen({ lat: center.lat, lon: center.lon + 0.0001 });
@@ -35,12 +35,12 @@ test('nahe Punkte in derselben Zelle landen auf demselben Punkt', () => {
   assert.deepEqual(second, center);
 });
 
-test('mehrfaches Vergröbern verrät nichts Neues', () => {
+test('coarsening twice reveals nothing new', () => {
   const once = coarsen({ lat: 48.1371, lon: 11.5754 });
   assert.deepEqual(coarsen(once), once);
 });
 
-test('funktioniert auch auf der Südhalbkugel und westlich von Greenwich', () => {
+test('works in the southern hemisphere and west of Greenwich', () => {
   const point = { lat: -33.8688, lon: -70.6693 };
   assert.ok(distanceMeters(point, coarsen(point)) <= 400 * Math.SQRT1_2 + 1);
 });

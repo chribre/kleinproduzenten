@@ -1,10 +1,10 @@
-// Ablauftest: Konto anlegen, Angebot einstellen, auf der Karte finden.
+// End-to-end tests: accounts, offers, map, messages, moderation.
 //
-// Braucht eine leere Test-Datenbank mit PostGIS. Aufruf zum Beispiel:
+// Needs an empty test database with PostGIS, for example:
 //   TEST_DATABASE_URL=postgres://kp:kp@localhost:5432/kp_test npm test
-// Ohne TEST_DATABASE_URL wird dieser Test übersprungen.
+// Without TEST_DATABASE_URL these tests are skipped.
 //
-// ACHTUNG: Der Test löscht alle Daten in der Test-Datenbank.
+// WARNING: the tests delete all data in the test database.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,13 +15,13 @@ const skip = databaseUrl ? false : 'TEST_DATABASE_URL ist nicht gesetzt';
 if (databaseUrl) {
   process.env['DATABASE_URL'] = databaseUrl;
   process.env['PUBLIC_URL'] = 'http://localhost';
-  // Hochgeladene Bilder landen in einem Wegwerf-Ordner
+  // Uploaded images go to a throwaway folder
   const { mkdtempSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   process.env['UPLOAD_DIR'] = mkdtempSync(`${tmpdir()}/kp-uploads-`);
 }
 
-// Erst nach dem Setzen der Umgebungsvariablen laden (config.ts liest sie beim Import)
+// Import only after setting the environment (config.ts reads it on import)
 const { app } = databaseUrl ? await import('../src/app.ts') : { app: null };
 const { sql } = databaseUrl ? await import('../src/db.ts') : { sql: null };
 const { migrate } = databaseUrl ? await import('../src/migrate.ts') : { migrate: null };
@@ -37,7 +37,7 @@ after(async () => {
   await sql?.end();
 });
 
-// Hilfsfunktion: Formular abschicken, wie es ein Browser tun würde
+// Helper: submit a form like a browser would
 function post(path: string, fields: Record<string, string>, cookie = '') {
   return app!.request(path, {
     method: 'POST',
@@ -50,8 +50,8 @@ function post(path: string, fields: Record<string, string>, cookie = '') {
   });
 }
 
-test('vom Konto bis zum Angebot auf der Karte', { skip }, async () => {
-  // 1. Konto anlegen
+test('from account to offer on the map', { skip }, async () => {
+  // 1. Create an account
   const register = await post('/registrieren', {
     display_name: 'Gartenhof Test',
     username: 'gartenhof',
@@ -64,11 +64,11 @@ test('vom Konto bis zum Angebot auf der Karte', { skip }, async () => {
   assert.equal(register.status, 302);
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!;
 
-  // Das erste Konto wird Admin
+  // The first account becomes admin
   const [admin] = await sql!`SELECT is_admin FROM users WHERE username = 'gartenhof'`;
   assert.equal(admin!['is_admin'], true);
 
-  // 2. Angebot einstellen
+  // 2. Post an offer
   const create = await post(
     '/angebote/neu',
     {
@@ -91,56 +91,53 @@ test('vom Konto bis zum Angebot auf der Karte', { skip }, async () => {
   const offerPath = create.headers.get('location')!;
   assert.match(offerPath, /^\/gartenhof\/\d+$/);
 
-  // 3. Auf der Karte finden – nur mit dem vergröberten Punkt
+  // 3. Find it on the map – only with the coarsened point
   const map = await app!.request('/api/angebote?bbox=12.3,51.3,12.5,51.4');
   const data = (await map.json()) as { features: { geometry: { coordinates: number[] }; properties: { title: string; price: string } }[] };
   assert.equal(data.features.length, 1);
   assert.equal(data.features[0]!.properties.title, 'Zucchini aus dem Garten');
-  // \s statt Leerzeichen: Die Zahlenformatierung nutzt ein geschütztes Leerzeichen vor dem €
+  // \s instead of a space: number formatting puts a non-breaking space before €
   assert.match(data.features[0]!.properties.price, /^1,50\s€ pro kg VB$/);
   assert.notDeepEqual(data.features[0]!.geometry.coordinates, [12.38456, 51.34123]);
 
-  // Die runden Kategorie-Knöpfe zeigen, welche Kategorien es im Ausschnitt gibt,
-  // auch wenn gerade nach einer anderen Kategorie gefiltert wird
+  // The round category buttons show which categories exist in the area,
+  // even while filtering by another category
   const filtered = (await (await app!.request('/api/angebote?bbox=12.3,51.3,12.5,51.4&category=obst')).json()) as { features: unknown[]; categories: string[] };
   assert.equal(filtered.features.length, 0);
   assert.deepEqual(filtered.categories, ['gemuese']);
 
-  // Suche: überall (ohne Ausschnitt), tolerant bei Umlauten, findet auch Kategorie und Anbieter
+  // Search: everywhere (no area), tolerant of umlauts, also finds category and provider
   type SearchResult = { features: { properties: { title: string } }[]; providers: { username: string }[] };
   const search = async (q: string) =>
     (await (await app!.request(`/api/angebote?q=${encodeURIComponent(q)}`)).json()) as SearchResult;
   assert.equal((await search('ZUCCHINI')).features.length, 1);
-  assert.equal((await search('gemuse')).features.length, 1); // Kategorie „Gemüse“
+  assert.equal((await search('gemuse')).features.length, 1); // category "Gemüse"
   assert.equal((await search('Gemuese')).features.length, 1);
   const byProvider = await search('gartenhof');
   assert.equal(byProvider.features.length, 1);
   assert.deepEqual(byProvider.providers.map((p) => p.username), ['gartenhof']);
   assert.equal((await search('Kürbis')).features.length, 0);
 
-  // 4. Detailseite ist öffentlich und verrät den genauen Ort nicht
+  // 4. The detail page is public and does not reveal the exact location
   const detail = await app!.request(offerPath);
   const page = await detail.text();
   assert.equal(detail.status, 200);
   assert.ok(page.includes('Zucchini aus dem Garten'));
   assert.ok(!page.includes('51.34123'));
 
-  // 5. Anbieterseite zeigt das Angebot; die alte Adresse leitet weiter
+  // 5. The provider page shows the offer
   const profile = await (await app!.request('/gartenhof')).text();
   assert.ok(profile.includes('Gartenhof Test'));
   assert.ok(profile.includes('Zucchini aus dem Garten'));
   const offerId = offerPath.split('/').at(-1);
-  const old = await app!.request(`/angebote/${offerId}`);
-  assert.equal(old.status, 301);
-  assert.equal(old.headers.get('location'), offerPath);
 
-  // 6. Als vergeben markieren: verschwindet von der Karte
+  // 6. Mark as taken: disappears from the map
   await post(`/angebote/${offerId}/vergeben`, {}, cookie);
   const after = (await (await app!.request('/api/angebote?bbox=12.3,51.3,12.5,51.4')).json()) as { features: unknown[] };
   assert.equal(after.features.length, 0);
 });
 
-// Konto anlegen und das Sitzungs-Cookie zurückgeben
+// Create an account and return the session cookie
 async function register(username: string) {
   const response = await post('/registrieren', {
     display_name: `Test ${username}`,
@@ -154,7 +151,7 @@ async function register(username: string) {
   return response.headers.get('set-cookie')!.split(';')[0]!;
 }
 
-test('Anfrage zu einem Angebot und Antwort', { skip }, async () => {
+test('request about an offer and reply', { skip }, async () => {
   const provider = await register('anbieterin');
   const requester = await register('fragender');
   const stranger = await register('fremde');
@@ -166,35 +163,35 @@ test('Anfrage zu einem Angebot und Antwort', { skip }, async () => {
   );
   const offerId = create.headers.get('location')!.split('/').at(-1);
 
-  // Anfragen: führt direkt ins Gespräch
+  // Requesting leads straight into the conversation
   const request = await post(`/angebote/${offerId}/anfragen`, { body: 'Sind die noch da?' }, requester);
   assert.equal(request.status, 302);
   const conversationPath = request.headers.get('location')!;
   assert.match(conversationPath, /^\/nachrichten\/\d+$/);
 
-  // Die Anbieterin sieht eine ungelesene Nachricht in der Kopfzeile und im Postfach
+  // The provider sees an unread message in the header and the inbox
   const inbox = await (await app!.request('/nachrichten', { headers: { cookie: provider } })).text();
   assert.match(inbox, /Sind die noch da\?/);
   assert.match(inbox, /class="badge">1</);
 
-  // Sie liest und antwortet
+  // She reads and replies
   await app!.request(conversationPath, { headers: { cookie: provider } });
   await post(conversationPath, { body: 'Ja, komm gern vorbei.' }, provider);
   const thread = await (await app!.request(conversationPath, { headers: { cookie: requester } })).text();
   assert.match(thread, /Ja, komm gern vorbei\./);
 
-  // Unbeteiligte sehen das Gespräch nicht und können nicht antworten
+  // Others cannot see the conversation or reply
   const foreign = await app!.request(conversationPath, { headers: { cookie: stranger } });
   assert.equal(foreign.status, 404);
   const foreignReply = await post(conversationPath, { body: 'Hallo?' }, stranger);
   assert.equal(foreignReply.status, 404);
 
-  // Das eigene Angebot kann man nicht anfragen
+  // You cannot request your own offer
   const own = await post(`/angebote/${offerId}/anfragen`, { body: 'Ich selbst' }, provider);
   assert.equal(own.headers.get('location'), `/anbieterin/${offerId}`);
 });
 
-test('reservierte Benutzernamen werden abgelehnt', { skip }, async () => {
+test('reserved usernames are rejected', { skip }, async () => {
   const response = await post('/registrieren', {
     display_name: 'Test',
     username: 'anmelden',
@@ -208,7 +205,7 @@ test('reservierte Benutzernamen werden abgelehnt', { skip }, async () => {
   assert.match(await response.text(), /reserviert/);
 });
 
-test('Formulare von fremden Seiten werden abgelehnt (CSRF-Schutz)', { skip }, async () => {
+test('forms from other sites are rejected (CSRF protection)', { skip }, async () => {
   const response = await app!.request('/anmelden', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://boese.example' },
@@ -217,17 +214,17 @@ test('Formulare von fremden Seiten werden abgelehnt (CSRF-Schutz)', { skip }, as
   assert.equal(response.status, 403);
 });
 
-test('ohne Anmeldung geht es beim Einstellen zur Anmeldeseite', { skip }, async () => {
+test('posting without login redirects to the login page', { skip }, async () => {
   const response = await app!.request('/angebote/neu');
   assert.equal(response.status, 302);
   assert.equal(response.headers.get('location'), '/anmelden');
 });
 
-test('allgemeine Nachricht über die Anbieterseite', { skip }, async () => {
+test('general message from the provider page', { skip }, async () => {
   const provider = await register('hofladen');
   const writer = await register('kundin');
 
-  // Auf der Anbieterseite gibt es für Angemeldete ein Nachrichtenformular
+  // The provider page has a message form for signed-in users
   const page = await (await app!.request('/hofladen', { headers: { cookie: writer } })).text();
   assert.match(page, /action="\/hofladen\/nachricht"/);
 
@@ -235,7 +232,7 @@ test('allgemeine Nachricht über die Anbieterseite', { skip }, async () => {
   const path = first.headers.get('location')!;
   assert.match(path, /^\/nachrichten\/\d+$/);
 
-  // Eine zweite Nachricht landet im selben Gespräch
+  // A second message ends up in the same conversation
   const second = await post('/hofladen/nachricht', { body: 'Und Äpfel?' }, writer);
   assert.equal(second.headers.get('location'), path);
 
@@ -244,12 +241,12 @@ test('allgemeine Nachricht über die Anbieterseite', { skip }, async () => {
   assert.match(thread, /Habt ihr im Herbst Kürbisse\?/);
   assert.match(thread, /Und Äpfel\?/);
 
-  // Sich selbst schreiben geht nicht
+  // No messages to yourself
   const self = await post('/hofladen/nachricht', { body: 'Hallo ich' }, provider);
   assert.equal(self.headers.get('location'), '/hofladen');
 });
 
-// Ein winziges, aber echtes PNG-Bild (1 × 1 Pixel)
+// A tiny but real PNG image (1 × 1 pixel)
 const PNG = Uint8Array.from(
   atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='),
   (char) => char.charCodeAt(0),
@@ -259,10 +256,10 @@ function postMultipart(path: string, form: FormData, cookie: string) {
   return app!.request(path, { method: 'POST', headers: { origin: 'http://localhost', cookie }, body: form });
 }
 
-test('Profilbild, Galerie und Angebotsfoto hochladen', { skip }, async () => {
+test('upload profile picture, gallery and offer photo', { skip }, async () => {
   const cookie = await register('bildergarten');
 
-  // Profil mit Profilbild und zwei Galeriebildern
+  // Profile with picture and two gallery images
   const profile = new FormData();
   profile.set('display_name', 'Bildergarten');
   profile.set('lat', '53.5');
@@ -279,11 +276,11 @@ test('Profilbild, Galerie und Angebotsfoto hochladen', { skip }, async () => {
   const galleryImages = [...page.matchAll(/alt="Bild \d von Bildergarten"/g)];
   assert.equal(galleryImages.length, 2);
 
-  // Die Datei wird tatsächlich ausgeliefert
+  // The file is actually served
   const src = page.match(/src="(\/uploads\/[0-9a-f]+\.png)"/)![1]!;
   assert.equal((await app!.request(src)).status, 200);
 
-  // Ein umbenanntes Textdokument wird nicht als Bild angenommen
+  // A renamed text file is not accepted as an image
   const fake = new FormData();
   fake.set('display_name', 'Bildergarten');
   fake.set('lat', '53.5');
@@ -293,7 +290,7 @@ test('Profilbild, Galerie und Angebotsfoto hochladen', { skip }, async () => {
   assert.equal(rejected.status, 400);
   assert.match(await rejected.text(), /kein JPEG-, PNG- oder WebP-Bild/);
 
-  // Ein Galeriebild entfernen
+  // Remove a gallery image
   const [image] = await sql!`SELECT id FROM profile_images ORDER BY id LIMIT 1`;
   const remove = new FormData();
   remove.set('display_name', 'Bildergarten');
@@ -304,7 +301,7 @@ test('Profilbild, Galerie und Angebotsfoto hochladen', { skip }, async () => {
   const [{ count }] = await sql!`SELECT count(*)::int AS count FROM profile_images`;
   assert.equal(count, 1);
 
-  // Angebot mit Foto
+  // Offer with photo
   const offer = new FormData();
   for (const [name, value] of Object.entries({
     title: 'Radieschen', category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7',
@@ -315,7 +312,7 @@ test('Profilbild, Galerie und Angebotsfoto hochladen', { skip }, async () => {
   assert.match(offerPage, /class="offer-image " src="\/uploads\/[0-9a-f]+\.png"/);
 });
 
-test('ohne Standort ist keine Registrierung möglich', { skip }, async () => {
+test('registration requires a location', { skip }, async () => {
   const response = await post('/registrieren', {
     display_name: 'Ohne Ort',
     username: 'ohne_ort',
@@ -326,7 +323,7 @@ test('ohne Standort ist keine Registrierung möglich', { skip }, async () => {
   assert.match(await response.text(), /auf deinen Standort/);
 });
 
-test('Anbietern folgen und Übersicht', { skip }, async () => {
+test('following providers and dashboard', { skip }, async () => {
   const provider = await register('folgehof');
   const fan = await register('fan');
   await post(
@@ -335,35 +332,35 @@ test('Anbietern folgen und Übersicht', { skip }, async () => {
     provider,
   );
 
-  // Folgen über die Anbieterseite
+  // Follow via the provider page
   const followed = await post('/folgehof/folgen', {}, fan);
   assert.equal(followed.headers.get('location'), '/folgehof');
   const page = await (await app!.request('/folgehof', { headers: { cookie: fan } })).text();
   assert.match(page, /Gefolgt ✓/);
 
-  // Die Übersicht zeigt das Angebot des gefolgten Anbieters
+  // The dashboard shows the followed provider's offer
   const overview = await (await app!.request('/uebersicht', { headers: { cookie: fan } })).text();
   assert.match(overview, /Honig vom Folgehof/);
 
-  // Die Anbieterin sieht ihr eigenes Angebot in ihrer Übersicht
+  // The provider sees her own offer on her dashboard
   const own = await (await app!.request('/uebersicht', { headers: { cookie: provider } })).text();
   assert.match(own, /Meine Angebote[\s\S]*Honig vom Folgehof/);
 
-  // Nicht mehr folgen
+  // Unfollow
   await post('/folgehof/entfolgen', {}, fan);
   const after = await (await app!.request('/uebersicht', { headers: { cookie: fan } })).text();
   assert.doesNotMatch(after, /Honig vom Folgehof/);
 });
 
-// ---------- Meilenstein 2: Zugang und Moderation ----------
+// ---------- Access control and moderation ----------
 
-// Anmelden und das Sitzungs-Cookie zurückgeben (für schon vorhandene Konten)
+// Log in and return the session cookie (for existing accounts)
 async function login(email: string) {
   const response = await post('/anmelden', { email, password: 'ein-langes-passwort' });
   return { status: response.status, cookie: response.headers.get('set-cookie')?.split(';')[0] ?? '' };
 }
 
-// Die Einstellungen direkt in der Datenbank setzen (die Admin-Formulare testen wir unten extra)
+// Set settings directly in the database (the admin forms are tested separately below)
 async function setSettings(fields: { mode?: string; rules?: string; blocked?: string }) {
   await sql!`
     UPDATE instance_settings SET
@@ -384,11 +381,11 @@ const newUser = (username: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 
-test('Adminpanel nur für Admins, Einstellungen erscheinen auf „Über“', { skip }, async () => {
+test('instance settings only for admins, settings appear on the about page', { skip }, async () => {
   const normal = await register('keinadmin');
   assert.equal((await app!.request('/admin', { headers: { cookie: normal } })).status, 403);
 
-  // gartenhof ist das erste Konto und damit Admin
+  // gartenhof is the first account and therefore admin
   const admin = await login('garten@example.org');
   assert.equal((await app!.request('/admin', { headers: { cookie: admin.cookie } })).status, 200);
 
@@ -402,7 +399,7 @@ test('Adminpanel nur für Admins, Einstellungen erscheinen auf „Über“', { s
   assert.match(about, /Nur Selbstgemachtes\./);
   assert.match(about, /Verein Beispiel e\. V\./);
 
-  // Neuigkeit mit Markdown veröffentlichen: Übersicht als Kachel, Artikelseite als HTML
+  // Publish a Markdown news post: tile in the overview, HTML on the article page
   const created = await post(
     '/admin/neuigkeiten',
     { title: 'Saisonstart', body: '## Es geht los!\n\n**Erdbeeren** gibt es ab Juni.\n\n<script>alert(1)</script>\n\n![fremd](https://example.com/t.png)' },
@@ -419,7 +416,7 @@ test('Adminpanel nur für Admins, Einstellungen erscheinen auf „Über“', { s
   await setSettings({});
 });
 
-test('Hausregeln müssen bei der Registrierung bestätigt werden', { skip }, async () => {
+test('house rules must be accepted when registering', { skip }, async () => {
   await setSettings({ rules: 'Seid nett.' });
   const without = await post('/registrieren', newUser('regellos'));
   assert.equal(without.status, 400);
@@ -429,7 +426,7 @@ test('Hausregeln müssen bei der Registrierung bestätigt werden', { skip }, asy
   await setSettings({});
 });
 
-test('Registrierung auf Antrag: erst nach Freigabe anmelden', { skip }, async () => {
+test('registration by application: login only after approval', { skip }, async () => {
   await setSettings({ mode: 'antrag' });
   const applied = await post('/registrieren', newUser('antragsteller', { application_text: 'Ich habe Äpfel.' }));
   assert.equal(applied.status, 200);
@@ -443,7 +440,7 @@ test('Registrierung auf Antrag: erst nach Freigabe anmelden', { skip }, async ()
   await setSettings({});
 });
 
-test('Registrierung nur mit Einladung oder gar nicht', { skip }, async () => {
+test('registration by invite only, or not at all', { skip }, async () => {
   await setSettings({ mode: 'einladung' });
   assert.equal((await post('/registrieren', newUser('ohnelink'))).status, 403);
 
@@ -452,7 +449,7 @@ test('Registrierung nur mit Einladung oder gar nicht', { skip }, async () => {
   const [invite] = await sql!`SELECT code FROM invites WHERE used_by IS NULL`;
   const code = String(invite!['code']);
   assert.equal((await post('/registrieren', newUser('mitlink', { einladung: code }))).status, 302);
-  // Jeder Link gilt nur einmal
+  // Each link works only once
   assert.equal((await post('/registrieren', newUser('zweitermitlink', { einladung: code }))).status, 403);
 
   await setSettings({ mode: 'geschlossen' });
@@ -460,7 +457,7 @@ test('Registrierung nur mit Einladung oder gar nicht', { skip }, async () => {
   await setSettings({});
 });
 
-test('Begriffe auf der Ausschlussliste werden abgelehnt', { skip }, async () => {
+test('blocked terms are rejected', { skip }, async () => {
   await setSettings({ blocked: 'Rohmilch\nPilze' });
   const cookie = await register('milchhof');
   const response = await post(
@@ -473,7 +470,7 @@ test('Begriffe auf der Ausschlussliste werden abgelehnt', { skip }, async () => 
   await setSettings({});
 });
 
-test('Meldung führt zum Ausblenden, Sperren beendet die Anmeldung', { skip }, async () => {
+test('a report leads to hiding, blocking ends the session', { skip }, async () => {
   const provider = await register('meldehof');
   const reporter = await register('melderin');
   const create = await post(
@@ -491,18 +488,18 @@ test('Meldung führt zum Ausblenden, Sperren beendet die Anmeldung', { skip }, a
   const [report] = await sql!`SELECT id FROM reports WHERE resolved_at IS NULL`;
   await post(`/moderation/meldungen/${report!['id']}/angebot-ausblenden`, {}, admin.cookie);
 
-  // Für andere nicht mehr zu sehen, für die Anbieterin schon (mit Hinweis)
+  // Invisible to others, still visible to the provider (with a note)
   assert.equal((await app!.request(offerPath)).status, 404);
   assert.match(await (await app!.request(offerPath, { headers: { cookie: provider } })).text(), /ausgeblendet/);
 
-  // Konto sperren: die Sitzung endet, die Anbieterseite verschwindet
+  // Blocking the account: the session ends, the provider page disappears
   const [user] = await sql!`SELECT id FROM users WHERE username = 'meldehof'`;
   await post(`/moderation/konten/${user!['id']}/sperren`, {}, admin.cookie);
   assert.equal((await app!.request('/uebersicht', { headers: { cookie: provider } })).status, 302);
   assert.equal((await app!.request('/meldehof')).status, 404);
 });
 
-test('Dauerangebot: mit Saison, „noch da“ und Ausblenden nach 90 Tagen', { skip }, async () => {
+test('permanent offer: season, "still available" and hiding after 90 days', { skip }, async () => {
   const cookie = await register('ziegenhof');
   const base = { category: 'milchprodukte', price_type: 'vb', lat: '53.5', lon: '12.7' };
   const created = await post('/angebote/neu', { ...base, title: 'Ziegenkäse', duration_days: 'dauer' }, cookie);
@@ -511,12 +508,12 @@ test('Dauerangebot: mit Saison, „noch da“ und Ausblenden nach 90 Tagen', { s
     (await app!.request('/api/angebote?anbieter=ziegenhof')).json().then((d) => (d as { features: unknown[] }).features.length);
   assert.equal(await visible(), 1);
 
-  // Nach 70 Tagen ohne Bestätigung: noch sichtbar, aber „Meine Seite“ fragt nach
+  // After 70 days without confirmation: still visible, but the dashboard asks
   await sql!`UPDATE offers SET ends_at = now() + interval '20 days' WHERE id = ${offerId}`;
   assert.equal(await visible(), 1);
   assert.match(await (await app!.request('/uebersicht', { headers: { cookie } })).text(), /Gibt es das noch\?/);
 
-  // Nach 90 Tagen: ausgeblendet (nicht gelöscht), ein Klick holt es zurück
+  // After 90 days: hidden (not deleted), one click brings it back
   await sql!`UPDATE offers SET starts_at = now() - interval '91 days', ends_at = now() - interval '1 day' WHERE id = ${offerId}`;
   assert.equal(await visible(), 0);
   await post(`/angebote/${offerId}/noch-da`, {}, cookie);
@@ -524,14 +521,14 @@ test('Dauerangebot: mit Saison, „noch da“ und Ausblenden nach 90 Tagen', { s
   const [row] = await sql!`SELECT ends_at > now() + interval '89 days' AS fresh FROM offers WHERE id = ${offerId}`;
   assert.equal(row!['fresh'], true);
 
-  // Saison: außerhalb der Saison nicht sichtbar
+  // Season: not visible out of season
   const month = new Date().getMonth() + 1;
-  const other = ((month + 5) % 12) + 1; // ein Monat, der sicher nicht der aktuelle ist
+  const other = ((month + 5) % 12) + 1; // a month that is surely not the current one
   await post('/angebote/neu', { ...base, title: 'Sommeräpfel', duration_days: 'dauer', season_start: String(other), season_end: String(other) }, cookie);
   assert.equal(await visible(), 1);
 });
 
-test('abgelaufenes Angebot erneut einstellen', { skip }, async () => {
+test('re-list an expired offer', { skip }, async () => {
   const cookie = await register('nochmalhof');
   const created = await post(
     '/angebote/neu',
@@ -546,7 +543,7 @@ test('abgelaufenes Angebot erneut einstellen', { skip }, async () => {
   assert.equal(row!['fresh'], true);
 });
 
-test('Auszeichnungen: Admin legt an, Anbieter wählt aus, Abzeichen sind sichtbar', { skip }, async () => {
+test('badges: admin creates, provider picks, pills are visible', { skip }, async () => {
   const admin = await login('garten@example.org');
   await post('/admin/auszeichnungen', { name: 'Naturnaher Garten', description: '' }, admin.cookie);
   await post('/admin/auszeichnungen', { name: 'Öko-zertifiziert', description: '' }, admin.cookie);
@@ -555,7 +552,7 @@ test('Auszeichnungen: Admin legt an, Anbieter wählt aus, Abzeichen sind sichtba
   const eco = String(badges.find((b) => b['name'] === 'Öko-zertifiziert')!['id']);
 
   const cookie = await register('naturgarten');
-  // Profil: Häkchen bei „Naturnaher Garten“ (Formular mit mehreren Feldern gleichen Namens)
+  // Profile: check "Naturnaher Garten" (form with several fields of the same name)
   const profile = new URLSearchParams({ display_name: 'Naturgarten', lat: '53.5', lon: '12.7', place_name: 'Teststadt' });
   profile.append('badge', garden);
   await app!.request('/profil', {
@@ -565,7 +562,7 @@ test('Auszeichnungen: Admin legt an, Anbieter wählt aus, Abzeichen sind sichtba
   });
   assert.match(await (await app!.request('/naturgarten')).text(), /<li>Naturnaher Garten<\/li>/);
 
-  // Angebot mit „Öko-zertifiziert“
+  // Offer with "Öko-zertifiziert"
   const created = await post(
     '/angebote/neu',
     { title: 'Bio-Möhren', category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7', badge: eco },
@@ -573,23 +570,23 @@ test('Auszeichnungen: Admin legt an, Anbieter wählt aus, Abzeichen sind sichtba
   );
   const page = await (await app!.request(created.headers.get('location')!)).text();
   assert.match(page, /<li>Öko-zertifiziert<\/li>/);
-  assert.match(page, /<li>Naturnaher Garten<\/li>/); // vom Anbieter
+  assert.match(page, /<li>Naturnaher Garten<\/li>/); // from the provider
 
-  // Auf der Karte stehen beide am Angebot
+  // On the map both are attached to the offer
   const map = (await (await app!.request('/api/angebote?anbieter=naturgarten')).json()) as { features: { properties: { badges: { name: string; image: string | null }[] } }[] };
   assert.deepEqual(map.features[0]!.properties.badges.map((b) => b.name).sort(), ['Naturnaher Garten', 'Öko-zertifiziert'].sort());
 
-  // Suche nach dem Namen einer Auszeichnung (die am Anbieter hängt) findet das Angebot
+  // Searching for a badge name (on the provider) finds the offer
   const titles = async (query: string) =>
     ((await (await app!.request(`/api/angebote?${query}`)).json()) as { features: { properties: { title: string } }[] }).features.map((f) => f.properties.title);
   assert.deepEqual(await titles('q=naturnaher'), ['Bio-Möhren']);
-  // Filtergruppe: „Öko-zertifiziert“ (am Angebot) gehört zur Gruppe „Bio“
+  // Filter group: "Öko-zertifiziert" (on the offer) belongs to the group "Bio"
   await sql!`UPDATE badges SET filter_group = 'Bio' WHERE name = 'Öko-zertifiziert'`;
   assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Bio'), ['Bio-Möhren']);
   assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Naturnaher%20Garten'), []);
 });
 
-test('Eigenes CSS aus dem Adminpanel wird als /instanz.css ausgeliefert', { skip }, async () => {
+test('custom CSS from the instance settings is served as /instanz.css', { skip }, async () => {
   const admin = await login('garten@example.org');
   await post('/admin/einstellungen', { registration_mode: 'offen', custom_css: ':root { --green: #6a1b9a; }' }, admin.cookie);
   const response = await app!.request('/instanz.css');
@@ -599,18 +596,18 @@ test('Eigenes CSS aus dem Adminpanel wird als /instanz.css ausgeliefert', { skip
   assert.match(await (await app!.request('/ueber')).text(), /href="\/instanz.css"/);
 });
 
-test('Moderation: Rolle vom Admin, Warnungen, geprüfte Auszeichnungen', { skip }, async () => {
+test('moderation: role from admin, warnings, verified badges', { skip }, async () => {
   const admin = await login('garten@example.org');
   const modCookie = await register('mona');
-  // Ohne Rolle: keine Moderationsseite
+  // Without the role: no moderation page
   assert.equal((await app!.request('/moderation', { headers: { cookie: modCookie } })).status, 403);
 
-  // Admin vergibt die Rolle; danach Moderation ja, Instanz-Einstellungen nein
+  // Admin grants the role; then moderation yes, instance settings no
   await post('/admin/moderation', { account: '@mona' }, admin.cookie);
   assert.equal((await app!.request('/moderation', { headers: { cookie: modCookie } })).status, 200);
   assert.equal((await app!.request('/admin', { headers: { cookie: modCookie } })).status, 403);
 
-  // Warnung an ein Konto: erscheint auf dessen „Meine Seite“, bis „Verstanden“
+  // Warning to an account: shown on its dashboard until "Verstanden"
   const userCookie = await register('gewarnt');
   const [warned] = await sql!`SELECT id FROM users WHERE username = 'gewarnt'`;
   await post('/moderation/warnungen', { account: 'Test gewarnt', reason: 'kommunikation', message: 'Bitte freundlich bleiben.' }, modCookie);
@@ -620,7 +617,7 @@ test('Moderation: Rolle vom Admin, Warnungen, geprüfte Auszeichnungen', { skip 
   await post(`/warnungen/${warning!['id']}/verstanden`, {}, userCookie);
   assert.doesNotMatch(await dashboard(), /Bitte freundlich bleiben/);
 
-  // Auszeichnung am Profil bestätigen; bleibt geprüft, wenn das Profil gespeichert wird
+  // Verify a profile badge; it stays verified when the profile is saved
   await post('/admin/auszeichnungen', { name: 'Bioland', description: '' }, admin.cookie);
   const [badge] = await sql!`SELECT id FROM badges WHERE name = 'Bioland'`;
   await sql!`INSERT INTO user_badges (user_id, badge_id) VALUES (${warned!['id']}, ${badge!['id']})`;
@@ -637,7 +634,7 @@ test('Moderation: Rolle vom Admin, Warnungen, geprüfte Auszeichnungen', { skip 
   assert.match(page, /gewerblich/);
 });
 
-test('Meldungen: nur eine offene pro Angebot und höchstens 5 am Tag', { skip }, async () => {
+test('reports: one open per offer and at most 5 per day', { skip }, async () => {
   const seller = await register('verkauf');
   const offerIds: string[] = [];
   for (let i = 0; i < 7; i++) {
@@ -647,16 +644,16 @@ test('Meldungen: nur eine offene pro Angebot und höchstens 5 am Tag', { skip },
   const reporter = await register('vielmelder');
   const report = (id: string) => post('/melden', { offer_id: id, reason: 'Stimmt nicht.' }, reporter);
   assert.equal((await report(offerIds[0]!)).status, 200);
-  assert.equal((await report(offerIds[0]!)).status, 429); // dasselbe Angebot noch offen
+  assert.equal((await report(offerIds[0]!)).status, 429); // same offer still open
   for (const id of offerIds.slice(1, 5)) assert.equal((await report(id)).status, 200);
-  assert.equal((await report(offerIds[5]!)).status, 429); // sechste Meldung am selben Tag
+  assert.equal((await report(offerIds[5]!)).status, 429); // sixth report on the same day
 });
 
-test('Wurst und Fleisch nur für gewerbliche Konten', { skip }, async () => {
+test('sausage and meat only for commercial accounts', { skip }, async () => {
   const cookie = await register('privatgarten');
   const offer = { title: 'Bratwurst', category: 'fleisch', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7' };
   const refused = await post('/angebote/neu', offer, cookie);
-  assert.equal(refused.status, 400); // Formular kommt mit Fehlermeldung zurück
+  assert.equal(refused.status, 400); // form comes back with an error message
   assert.match(await refused.text(), /nur gewerbliche Konten/);
   await sql!`UPDATE users SET account_type = 'gewerblich' WHERE username = 'privatgarten'`;
   assert.equal((await post('/angebote/neu', offer, cookie)).status, 302);

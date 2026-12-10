@@ -1,11 +1,7 @@
--- Migration 006: Anbietern folgen
+-- Migration 006: following providers
 --
--- Eine Zeile bedeutet: follower folgt followee. Wer folgt, sieht die Angebote
--- der gefolgten Person in seiner Übersicht.
---
--- Vorbereitet für die Föderation: Folgen ist bei ActivityPub eine "Follow"-
--- Aktivität (so funktioniert auch Folgen bei Mastodon). ap_id ist dann die
--- weltweit eindeutige Adresse dieser Aktivität.
+-- A row means: follower follows followee. Followers see the followee's
+-- offers on their dashboard.
 
 CREATE TABLE follows (
   follower_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

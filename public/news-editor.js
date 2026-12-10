@@ -1,8 +1,8 @@
-// Bild in einen Neuigkeiten-Beitrag einfügen.
-// Nach der Auswahl wird das Bild sofort hochgeladen (POST /admin/bilder).
-// Der Server antwortet mit der Adresse, und hier wird
-//   ![Bildbeschreibung](/uploads/….jpg)
-// an der Stelle des Cursors in den Text eingefügt.
+// Insert an image into a news post.
+// The image is uploaded right after picking it (POST /admin/bilder).
+// The server answers with its URL, and
+//   ![Image description](/uploads/….jpg)
+// is inserted into the text at the cursor.
 
 const fileInput = document.getElementById('news-image');
 const textarea = document.getElementById('news-body');

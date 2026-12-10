@@ -1,5 +1,5 @@
-// Hilfen für die Suche. Gleiche Umwandlung wie die Datenbank-Funktion suchform()
-// in migrations/008_suche.sql: klein, ä/ae -> a, ö/oe -> o, ü/ue -> u, ß -> ss.
+// Search helpers. Same normalisation as the database function suchform()
+// in migrations/008_suche.sql: lower case, ä/ae -> a, ö/oe -> o, ü/ue -> u, ß -> ss.
 
 import { categories } from './categories.ts';
 
@@ -11,13 +11,13 @@ export function searchForm(text: string): string {
     .replaceAll('ß', 'ss');
 }
 
-// Kategorien, deren Name zum Suchbegriff passt (z. B. „gemu“ -> Gemüse)
+// Categories whose name matches the search term (e.g. "gemu" -> Gemüse)
 export function categoriesMatching(search: string): string[] {
   const term = searchForm(search);
   return categories.filter((c) => searchForm(c.label).includes(term)).map((c) => c.key);
 }
 
-// Suchbegriff für LIKE: %, _ und \ sollen als normale Zeichen gelten
+// Search term for LIKE: %, _ and \ are treated as plain characters
 export function likePattern(text: string): string {
   return '%' + text.replace(/[\\%_]/g, (char) => '\\' + char) + '%';
 }

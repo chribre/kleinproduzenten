@@ -1,4 +1,4 @@
-// Tests für die Prüfung des Angebotsformulars (src/offers/validation.ts).
+// Tests for the offer form validation (src/offers/validation.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,45 +21,45 @@ const validForm = {
   ask_before_expiry: 'on',
 };
 
-test('ein gültiges Formular wird angenommen', () => {
+test('a valid form is accepted', () => {
   const result = parseOfferForm(validForm);
   assert.equal(result.ok, true);
   if (result.ok) {
-    assert.equal(result.value.priceCents, 150); // "1,50" mit Komma wird 150 Cent
+    assert.equal(result.value.priceCents, 150); // "1,50" with a comma becomes 150 cents
     assert.equal(result.value.quantity, 8);
     assert.equal(result.value.pricePerUnit, true);
     assert.equal(result.value.askBeforeExpiry, true);
   }
 });
 
-test('ohne Ort auf der Karte gibt es eine Fehlermeldung', () => {
+test('missing location on the map gives an error', () => {
   const result = parseOfferForm({ ...validForm, lat: '', lon: '' });
   assert.equal(result.ok, false);
   if (!result.ok) assert.match(result.errors.join(), /Karte/);
 });
 
-test('fester Preis braucht einen Betrag', () => {
+test('fixed price needs an amount', () => {
   const result = parseOfferForm({ ...validForm, price_type: 'fixed', price: '' });
   assert.equal(result.ok, false);
 });
 
-test('VB ohne Betrag ist erlaubt', () => {
+test('negotiable without an amount is allowed', () => {
   const result = parseOfferForm({ ...validForm, price: '' });
   assert.equal(result.ok, true);
 });
 
-test('bei "zu verschenken" wird ein eingegebener Preis ignoriert', () => {
+test('a price entered for "free" is ignored', () => {
   const result = parseOfferForm({ ...validForm, price_type: 'free', price: '3' });
   assert.equal(result.ok, true);
   if (result.ok) assert.equal(result.value.priceCents, null);
 });
 
-test('unbekannte Kategorie wird abgelehnt', () => {
+test('unknown category is rejected', () => {
   const result = parseOfferForm({ ...validForm, category: 'waffen' });
   assert.equal(result.ok, false);
 });
 
-test('Laufzeit über der Höchstdauer wird abgelehnt', () => {
+test('duration above the maximum is rejected', () => {
   const result = parseOfferForm({ ...validForm, duration_days: '365' });
   assert.equal(result.ok, false);
 });

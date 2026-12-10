@@ -1,7 +1,7 @@
-// HTML für die Moderationsseite (/moderation): für Moderierende und Admins.
+// HTML of the moderation page (/moderation): for moderators and admins.
 //
-// Bereiche untereinander: Meldungen, Anträge, Auszeichnungen prüfen, Warnungen, Konten.
-// Einstellungen, Auszeichnungen anlegen und Neuigkeiten bleiben im Adminpanel (/admin).
+// Sections: reports, applications, badge verification, warnings, accounts.
+// Settings, creating badges and news stay in the instance settings (/admin).
 
 import { html } from 'hono/html';
 import { asset } from './asset.ts';
@@ -12,17 +12,17 @@ import { WARNING_REASONS, type BadgeClaim, type Warning } from '../moderation/re
 const dateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: config.timeZone });
 
 export function moderationPage(data: {
-  isAdmin: boolean; // Admins sehen einen Link zu den Instanz-Einstellungen und dürfen Moderierende sperren
+  isAdmin: boolean; // admins see a link to the instance settings and may block moderators
   reports: OpenReport[];
   accounts: Account[];
   claims: BadgeClaim[];
   warnings: Warning[];
-  sent: boolean; // gerade eine Warnung verschickt?
+  sent: boolean; // was a warning just sent?
 }) {
   const { isAdmin, reports, accounts, claims, warnings, sent } = data;
   const pending = accounts.filter((a) => a.status === 'pending');
   const unchecked = claims.filter((c) => !c.verified).length;
-  // Warnen kann man alle aktiven Konten außer Admins und Moderierenden
+  // All active accounts except admins and moderators can be warned
   const warnable = accounts.filter((a) => a.status === 'active' && !a.is_admin && !a.is_moderator);
 
   return html`

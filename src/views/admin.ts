@@ -1,5 +1,5 @@
-// HTML für das Adminpanel (/admin): eine Seite mit allen Bereichen untereinander.
-// Meldungen, Anträge und Konten stehen auf der Moderationsseite (views/moderation.ts).
+// HTML of the instance settings (/admin): one page with all sections.
+// Reports, applications and accounts are on the moderation page (views/moderation.ts).
 
 import { uploadUrl } from '../uploads.ts';
 import { html } from 'hono/html';
@@ -20,7 +20,7 @@ export function adminPage(data: {
   invites: { code: string; created_at: Date }[];
   news: News[];
   badges: Badge[];
-  accounts: Account[]; // für die Rollenvergabe
+  accounts: Account[]; // for granting roles
 }) {
   const { settings, saved, invites, news, badges, accounts } = data;
   const moderators = accounts.filter((a) => a.is_moderator && !a.is_admin);
