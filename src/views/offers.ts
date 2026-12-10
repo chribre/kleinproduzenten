@@ -133,16 +133,17 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
       <dd><a href="/${offer.username}">${offer.display_name}</a>${badgeList(offer.provider_badges)}</dd>
     </dl>
 
-    <div id="map" class="map small" ${mapAttributes()}
-      data-offer-lat="${offer.lat}" data-offer-lon="${offer.lon}"
-      data-exact="${offer.location_is_exact_public ? 'yes' : 'no'}">${mapCredit()}</div>
-
     ${isOwner
       ? html`<p class="actions"><a class="button" href="/angebote/${offer.id}/bearbeiten">Bearbeiten</a>
               <a href="/uebersicht">Zu meinen Angeboten</a></p>`
       : isLoggedIn
         ? html`<div id="anfragen">${requestForm(`/angebote/${offer.id}/anfragen`)}</div>`
         : html`<p id="anfragen"><a class="button" href="/anmelden">Zum Anfragen anmelden</a></p>`}
+
+    <!-- Small, quiet map below the message form, as on the provider page -->
+    <div id="map" class="map small mini" ${mapAttributes()}
+      data-offer-lat="${offer.lat}" data-offer-lon="${offer.lon}"
+      data-exact="${offer.location_is_exact_public ? 'yes' : 'no'}">${mapCredit()}</div>
   </article>
   <script src="${asset('offer-map.js')}"></script>`;
 }

@@ -17,7 +17,9 @@ const map = new maplibregl.Map({
   style: mapElement.dataset.style,
   center: position,
   zoom: 13,
+  scrollZoom: false, // the mouse wheel scrolls the page, zooming only with the buttons
 });
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
 const places = JSON.parse(mapElement.dataset.places || '[]');
 
