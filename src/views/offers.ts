@@ -56,7 +56,7 @@ export function mapPage(filterGroups: string[], myGroups: { id: number; name: st
           <summary class="chip" id="category-summary">Filter ▾</summary>
           <div class="chip-panel">
             ${categories.map(
-              (c) => html`<label class="check"><input type="checkbox" name="category" value="${c.key}"> ${c.label}</label>`,
+              (c) => html`<label class="check category-choice" style="--color:${c.color}"><input type="checkbox" name="category" value="${c.key}"> ${c.label}</label>`,
             )}
             <hr>
             ${filterGroups.map(

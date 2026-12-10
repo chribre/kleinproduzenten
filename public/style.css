@@ -554,3 +554,10 @@ ul.badges li a:hover { text-decoration: underline; }
 /* Two-factor setup (/profil/sicherheit) */
 .qr-code svg { width: 200px; height: 200px; display: block; margin: 1rem 0; }
 .recovery-codes { columns: 2; max-width: 320px; font-size: 1.1rem; }
+
+/* Categories show their colour on hover: round buttons and entries in the filter menu */
+@media (hover: hover) {
+  .category-icons button:hover { border-color: var(--color); }
+  .chip-panel label.category-choice:hover { background: color-mix(in srgb, var(--color) 18%, #fff); }
+}
+.chip-panel label.category-choice { border-radius: 6px; padding: 0.1rem 0.4rem; margin-left: -0.4rem; margin-right: -0.4rem; accent-color: var(--color); }
