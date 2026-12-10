@@ -21,7 +21,7 @@
 //
 //   POST /melden                                 report to moderation (any signed-in user, max. 5 per day)
 
-import { createBadge, deleteBadge, listBadges, updateBadge } from '../badges/repository.ts';
+import { cleanUrl, createBadge, deleteBadge, listBadges, updateBadge } from '../badges/repository.ts';
 import { canSeeOffer } from '../groups/repository.ts';
 import { Hono } from 'hono';
 import { requireAdmin, requireUser } from '../auth/sessions.ts';
@@ -204,7 +204,7 @@ adminRoutes.post('/admin/auszeichnungen', async (c) => {
     if (!upload.ok) return c.text(upload.error, 400);
     imagePath = upload.path;
   }
-  await createBadge(name, description, imagePath, filterGroup);
+  await createBadge(name, description, imagePath, filterGroup, cleanUrl(String(form['url'] ?? '')));
   return c.redirect('/admin#auszeichnungen');
 });
 
@@ -226,6 +226,7 @@ adminRoutes.post('/admin/auszeichnungen/:id{[0-9]+}', async (c) => {
       name,
       description: String(form['description'] ?? '').trim().slice(0, 200),
       filterGroup: String(form['filter_group'] ?? '').trim().slice(0, 40),
+      url: cleanUrl(String(form['url'] ?? '')),
       imagePath,
       keepImage: !file && form['remove_image'] !== 'on',
     });

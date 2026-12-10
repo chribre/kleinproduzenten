@@ -130,7 +130,7 @@ export function offerTile(offer: Offer, actions: unknown = '') {
     <strong>${offer.title}</strong>
     <span class="price">${formatPrice(offer)}</span>
     <span class="meta">${quantity ? html`${quantity} · ` : ''}${formatRemaining(offer)}</span>
-    ${badgeList(offer.provider_badges, true)}
+    ${badgeList(offer.provider_badges, true, false)}
   </a>`;
   if (!actions) return tile;
   return html`<div class="own-tile ${offer.is_active ? '' : 'inactive'}">${tile}${actions}</div>`;

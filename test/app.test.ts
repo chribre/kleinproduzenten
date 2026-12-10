@@ -561,7 +561,7 @@ test('badges: admin creates, provider picks, pills are visible', { skip }, async
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost', cookie },
     body: profile.toString(),
   });
-  assert.match(await (await app!.request('/naturgarten')).text(), /<li>Naturnaher Garten<\/li>/);
+  assert.match(await (await app!.request('/naturgarten')).text(), /<li><a href="\/ueber#auszeichnung-\d+">Naturnaher Garten<\/a><\/li>/);
 
   // Badges belong to the account: every offer shows them
   const created = await post(
@@ -570,8 +570,8 @@ test('badges: admin creates, provider picks, pills are visible', { skip }, async
     cookie,
   );
   const page = await (await app!.request(created.headers.get('location')!)).text();
-  assert.match(page, /<li>Öko-zertifiziert<\/li>/);
-  assert.match(page, /<li>Naturnaher Garten<\/li>/);
+  assert.match(page, /<li><a href="\/ueber#auszeichnung-\d+">Öko-zertifiziert<\/a><\/li>/);
+  assert.match(page, /<li><a href="\/ueber#auszeichnung-\d+">Naturnaher Garten<\/a><\/li>/);
 
   // On the map both are attached to the offer
   const map = (await (await app!.request('/api/angebote?anbieter=naturgarten')).json()) as { features: { properties: { badges: { name: string; image: string | null }[] } }[] };
@@ -994,4 +994,19 @@ test('group picture and group cards with members and offers', { skip }, async ()
   const dashboard = await (await app!.request('/uebersicht', { headers: { cookie: founder } })).text();
   assert.match(dashboard, /class="group-card"/);
   assert.match(dashboard, /2 Mitglieder ·\s+1 Angebot</);
+});
+
+test('badges link to their explanation on the about page', { skip }, async () => {
+  const admin = await register('linkadmin');
+  await sql!`UPDATE users SET is_admin = true WHERE username = 'linkadmin'`;
+  await post('/admin/auszeichnungen', { name: 'Linksiegel', description: 'Geprüfte Testerklärung', url: 'www.example.org' }, admin);
+  const [badge] = await sql!`SELECT id, url FROM badges WHERE name = 'Linksiegel'`;
+  assert.equal(badge!['url'], 'https://www.example.org');
+  await sql!`INSERT INTO user_badges (user_id, badge_id) SELECT id, ${badge!['id']} FROM users WHERE username = 'linkadmin'`;
+
+  const profile = await (await app!.request('/linkadmin')).text();
+  assert.match(profile, new RegExp(`<a href="/ueber#auszeichnung-${badge!['id']}">Linksiegel</a>`));
+  const about = await (await app!.request('/ueber')).text();
+  assert.match(about, new RegExp(`id="auszeichnung-${badge!['id']}"`));
+  assert.match(about, /Geprüfte Testerklärung <a href="https:\/\/www.example.org"/);
 });

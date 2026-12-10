@@ -7,17 +7,26 @@ import { uploadUrl } from '../uploads.ts';
 // Pills side by side, e.g. [Öko-zertifiziert] [Naturnaher Garten].
 // A badge with an image (seal logo) shows it before the name.
 // small: smaller variant for tiles
-export function badgeList(badges: BadgeLabel[], small = false) {
+// linked: each badge links to its explanation on the about page.
+// Off inside elements that are links themselves (offer tiles).
+export function badgeList(badges: BadgeLabel[], small = false, linked = true) {
   if (badges.length === 0) return '';
   return html`<ul class="badges ${small ? 'small' : ''}" aria-label="Auszeichnungen">${badges.map(
     (badge) => {
       const logo = badge.image ? html`<img src="${uploadUrl(badge.image)}" alt="">` : '';
       // ✓ = verified by moderation
+      const label = badge.verified ? html`${logo}${badge.name} ✓` : html`${logo}${badge.name}`;
+      const content = linked ? html`<a href="${badgeUrl(badge)}">${label}</a>` : label;
       return badge.verified
-        ? html`<li class="verified" title="Von der Moderation geprüft">${logo}${badge.name} ✓</li>`
-        : html`<li>${logo}${badge.name}</li>`;
+        ? html`<li class="verified" title="Von der Moderation geprüft">${content}</li>`
+        : html`<li>${content}</li>`;
     },
   )}</ul>`;
+}
+
+// Where a badge is explained: its entry on the about page
+export function badgeUrl(badge: { id: number }) {
+  return `/ueber#auszeichnung-${badge.id}`;
 }
 
 // Checkboxes for all badges of the instance

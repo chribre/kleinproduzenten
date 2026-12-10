@@ -13,6 +13,8 @@ import { config } from '../config.ts';
 import { layout, notFound } from '../views/layout.ts';
 import { newsArticle, newsList } from '../views/news.ts';
 import { getNews, getSettings, listNews } from '../admin/repository.ts';
+import { listBadges } from '../badges/repository.ts';
+import { uploadUrl } from '../uploads.ts';
 
 export const siteRoutes = new Hono();
 
@@ -41,6 +43,7 @@ siteRoutes.get('/neuigkeiten/:id{[0-9]+}', async (c) => {
 
 siteRoutes.get('/ueber', async (c) => {
   const settings = await getSettings();
+  const badges = await listBadges();
   // Note for empty fields: only admins can fill them in
   const missing = (what: string) => html`<p class="meta">${what} wurde noch nicht eingetragen. Admins pflegen das unter „Admin“ → „Einstellungen“.</p>`;
 
@@ -53,6 +56,20 @@ siteRoutes.get('/ueber', async (c) => {
 
     <h2 id="hausregeln">Hausregeln</h2>
     ${settings.house_rules.trim() ? html`<p class="description">${settings.house_rules}</p>` : missing('Die Hausregeln')}
+${badges.length > 0
+  ? html`
+    <h2 id="auszeichnungen">Auszeichnungen</h2>
+    <p>Anbietende wählen ihre Auszeichnungen selbst aus. Ein ✓ bedeutet: Die Moderation hat sie geprüft.
+      Falsche Angaben können gemeldet werden.</p>
+    <dl class="badge-explanations">${badges.map(
+      (b) => html`<div id="auszeichnung-${b.id}">
+        <dt>${b.image_path ? html`<img src="${uploadUrl(b.image_path)}" alt="">` : ''}${b.name}</dt>
+        <dd>${b.description}${b.url
+          ? html` <a href="${b.url}" target="_blank" rel="noopener nofollow">Offizielle Seite</a>`
+          : ''}</dd>
+      </div>`,
+    )}</dl>`
+  : ''}
 
     <h2>Software</h2>
     <p>Diese Seite läuft mit „Kleinproduzenten“, freier Software unter der Lizenz AGPL-3.0.

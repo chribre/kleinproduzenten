@@ -108,7 +108,8 @@ export function adminPage(data: {
   <section id="auszeichnungen" class="admin-section">
     <h2>Auszeichnungen</h2>
     <p class="hint">Eigenschaften, die Anbietende für ihr Konto auswählen können (sie gelten für alle ihre Angebote),
-      z. B. „Öko-zertifiziert“ oder „Naturnaher Garten“. Es ist eine Selbstauskunft; falsche Angaben können gemeldet werden.</p>
+      z. B. „Öko-zertifiziert“ oder „Naturnaher Garten“. Es ist eine Selbstauskunft; falsche Angaben können gemeldet werden.
+      Alle stehen mit Erklärung und Link auf der Seite <a href="/ueber#auszeichnungen">Über</a>; ein Klick auf eine Auszeichnung führt dorthin.</p>
     ${badges.length === 0
       ? html`<p class="meta">Noch keine Auszeichnungen.</p>`
       : html`<ul class="invite-list">${badges.map(
@@ -124,6 +125,8 @@ export function adminPage(data: {
       <label>Kurze Erklärung (freiwillig) <input name="description" maxlength="200" placeholder="z. B. ausgezeichnet von der Aktion „Natur im Garten“"></label>
       <label>Im Kartenfilter anbieten als (freiwillig)
         <input name="filter_group" maxlength="40" placeholder="z. B. Bio"></label>
+      <label>Link zur offiziellen Seite (freiwillig)
+        <input name="url" maxlength="200" placeholder="z. B. www.bioland.de"></label>
       <p class="hint">Gleicher Name bei mehreren Auszeichnungen fasst sie im Filter zusammen,
         z. B. „Bioland“ und „Öko-zertifiziert“ beide als „Bio“. Leer lassen, wenn sie nicht im Filter stehen soll.</p>
       <label>Bild, z. B. Logo eines Gütesiegels (freiwillig, JPEG, PNG oder WebP)
@@ -236,6 +239,7 @@ function badgeEditForm(badge: Badge) {
       <label>Name <input name="name" required minlength="2" maxlength="40" value="${badge.name}"></label>
       <label>Kurze Erklärung <input name="description" maxlength="200" value="${badge.description}"></label>
       <label>Im Kartenfilter anbieten als <input name="filter_group" maxlength="40" value="${badge.filter_group}"></label>
+      <label>Link zur offiziellen Seite <input name="url" maxlength="200" value="${badge.url}" placeholder="z. B. www.bioland.de"></label>
       <label>Neues Bild (ersetzt das bisherige) <input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
       ${badge.image_path ? html`<label class="check"><input type="checkbox" name="remove_image"> Bild entfernen</label>` : ''}
       <button type="submit">Speichern</button>

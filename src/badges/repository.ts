@@ -3,20 +3,20 @@
 
 import { sql } from '../db.ts';
 
-export type Badge = { id: number; name: string; description: string; image_path: string | null; filter_group: string };
+export type Badge = { id: number; name: string; description: string; image_path: string | null; filter_group: string; url: string };
 
 // A badge as attached to profiles and offers: name, optional image, and
 // whether moderation verified it (only possible for profile badges)
-export type BadgeLabel = { name: string; image: string | null; verified: boolean };
+export type BadgeLabel = { id: number; name: string; image: string | null; verified: boolean };
 
 // Badges of a user as a JSON list [{ name, image, verified }],
 // for SELECT queries that include "users"
 export const userBadgesJson = sql`(
-  SELECT COALESCE(json_agg(json_build_object('name', badges.name, 'image', badges.image_path, 'verified', user_badges.verified) ORDER BY badges.name), '[]')
+  SELECT COALESCE(json_agg(json_build_object('id', badges.id, 'name', badges.name, 'image', badges.image_path, 'verified', user_badges.verified) ORDER BY badges.name), '[]')
   FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = users.id
 )`;
 export async function listBadges(): Promise<Badge[]> {
-  return sql<Badge[]>`SELECT id, name, description, image_path, filter_group FROM badges ORDER BY name`;
+  return sql<Badge[]>`SELECT id, name, description, image_path, filter_group, url FROM badges ORDER BY name`;
 }
 
 // Names for the map filter (e.g. "Bio", "Naturnaher Garten"), each once
@@ -27,9 +27,9 @@ export async function listFilterGroups(): Promise<string[]> {
   return rows.map((row) => row.filter_group);
 }
 
-export async function createBadge(name: string, description: string, imagePath: string | null, filterGroup: string): Promise<void> {
+export async function createBadge(name: string, description: string, imagePath: string | null, filterGroup: string, url = ''): Promise<void> {
   await sql`
-    INSERT INTO badges (name, description, image_path, filter_group) VALUES (${name}, ${description}, ${imagePath}, ${filterGroup})
+    INSERT INTO badges (name, description, image_path, filter_group, url) VALUES (${name}, ${description}, ${imagePath}, ${filterGroup}, ${url})
     ON CONFLICT (name) DO NOTHING
   `;
 }
@@ -38,14 +38,14 @@ export async function createBadge(name: string, description: string, imagePath: 
 // Returns the old image when it was replaced or removed, so the file can be deleted.
 export async function updateBadge(
   badgeId: number,
-  changes: { name: string; description: string; filterGroup: string; imagePath: string | null; keepImage: boolean },
+  changes: { name: string; description: string; filterGroup: string; url: string; imagePath: string | null; keepImage: boolean },
 ): Promise<string | null> {
   const [old] = await sql<{ image_path: string | null }[]>`SELECT image_path FROM badges WHERE id = ${badgeId}`;
   if (!old) return null;
   const imagePath = changes.keepImage ? old.image_path : changes.imagePath;
   await sql`
     UPDATE badges SET name = ${changes.name}, description = ${changes.description},
-      filter_group = ${changes.filterGroup}, image_path = ${imagePath}
+      filter_group = ${changes.filterGroup}, url = ${changes.url}, image_path = ${imagePath}
     WHERE id = ${badgeId}
   `;
   return old.image_path !== imagePath ? old.image_path : null;
@@ -83,4 +83,13 @@ export async function setUserBadges(userId: number, badgeIds: number[]): Promise
 export function badgeIdsFrom(value: unknown): number[] {
   const list = Array.isArray(value) ? value : value === undefined ? [] : [value];
   return list.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+}
+
+// Link to an official page: https:// is added when missing; anything that is
+// not a web address becomes '' (no link)
+export function cleanUrl(text: string): string {
+  let url = text.trim().slice(0, 200);
+  if (url === '') return '';
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  return URL.canParse(url) ? url : '';
 }
