@@ -15,7 +15,7 @@ import { sql } from '../db.ts';
 import { config } from '../config.ts';
 import { getProfile } from '../users/profile.ts';
 import { findActiveOffersOfUsername, findOffersOnMap, getOffer } from '../offers/repository.ts';
-import { getNews, getSettings } from '../admin/repository.ts';
+import { getLogoPath, getNews, getSettings } from '../admin/repository.ts';
 import { instanceKeys, userKeys } from './keys.ts';
 import { collection, CONTEXT, instanceActor, newsArticle, offerNote, personActor } from './objects.ts';
 import { actorForKey } from './actors.ts';
@@ -114,7 +114,7 @@ federationRoutes.get(`/ap/u/:username{${USERNAME}}/followers`, async (c) => {
   return activityJson(c, collection(ap.userFollowers(profile.username), null, row!.count));
 });
 
-federationRoutes.get('/ap/instanz', async (c) => activityJson(c, instanceActor((await instanceKeys()).publicKey)));
+federationRoutes.get('/ap/instanz', async (c) => activityJson(c, instanceActor((await instanceKeys()).publicKey, await getLogoPath())));
 
 federationRoutes.get('/ap/instanz/outbox', async (c) => {
   const notes = (await findOffersOnMap({}, null)).map(offerNote);

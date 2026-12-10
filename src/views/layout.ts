@@ -10,6 +10,8 @@ import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 import { config } from '../config.ts';
 import type { CurrentUser } from '../auth/sessions.ts';
+import { getLogoPath } from '../admin/repository.ts';
+import { logoUrl } from '../uploads.ts';
 
 type Content = HtmlEscapedString | Promise<HtmlEscapedString>;
 
@@ -22,6 +24,9 @@ export function layout(options: {
   fullscreen?: boolean;
 }) {
   const { title, user, body, head, fullscreen } = options;
+  // Logo from the instance settings (null = none). Hono waits for the promise
+  // when the page is sent.
+  const logo = getLogoPath();
 
   return html`<!DOCTYPE html>
 <html lang="de">
@@ -31,6 +36,14 @@ export function layout(options: {
   <title>${title} · ${config.instanceName}</title>
   <link rel="stylesheet" href="${asset('style.css')}">
   <link rel="stylesheet" href="/instanz.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#33691e">
+  ${logo.then((path) => path ? html`
+  <link rel="icon" type="image/png" href="${logoUrl(path, '32')}">
+  <link rel="apple-touch-icon" href="${logoUrl(path, '180')}">
+  <meta property="og:site_name" content="${config.instanceName}">
+  <meta property="og:title" content="${title}">
+  <meta property="og:image" content="${config.publicUrl}${logoUrl(path, '512')}">` : '')}
   ${head ?? ''}
 </head>
 <body class="${fullscreen ? 'fullscreen' : ''}">
@@ -39,7 +52,7 @@ export function layout(options: {
       ? ''
       : html`<!-- Mobile only: back to the previous page (public/menu.js), otherwise to the map -->
         <a class="back-link" href="/" aria-label="Zurück">←</a>`}
-    <a class="brand" href="/">${config.instanceName}</a>
+    <a class="brand" href="/">${logo.then((path) => path ? html`<img src="${logoUrl(path, 'kopf')}" alt="">` : '')}${config.instanceName}</a>
     <!-- Mobile only: opens and closes the navigation (public/menu.js) -->
     <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-nav">
       Menü${user && user.unread > 0 ? html` <span class="badge">${user.unread}</span>` : ''}

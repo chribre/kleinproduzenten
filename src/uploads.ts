@@ -57,6 +57,45 @@ export function uploadUrl(path: string): string {
   return `/uploads/${path}`;
 }
 
+// ---------- Instance logo ----------
+//
+// The admin page renders the uploaded logo in the browser in several sizes
+// (public/logo-upload.js) and sends them all as PNG:
+//   kopf  next to the instance name in the header (96 px high)
+//   32    favicon (browser tab)
+//   180   home screen icon on iPhones
+//   192   app icon on Android (web app manifest)
+//   512   app icon, splash screen, preview image for links (og:image) and the federated instance actor
+// They are stored as <name>-<size>.png in UPLOAD_DIR; <name> is in the settings.
+
+export const LOGO_SIZES = ['kopf', '32', '180', '192', '512'] as const;
+export type LogoSize = (typeof LOGO_SIZES)[number];
+
+export async function saveLogo(files: Record<LogoSize, File | undefined>): Promise<SaveResult> {
+  const name = `logo-${randomBytes(8).toString('hex')}`;
+  const images: [LogoSize, Uint8Array][] = [];
+  for (const size of LOGO_SIZES) {
+    const file = files[size];
+    if (!file || file.size > MAX_IMAGE_BYTES) return { ok: false, error: 'Das Logo konnte nicht verarbeitet werden.' };
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (detectImageType(bytes) !== 'png') return { ok: false, error: 'Das Logo konnte nicht verarbeitet werden.' };
+    images.push([size, bytes]);
+  }
+  await mkdir(config.uploadDir, { recursive: true });
+  for (const [size, bytes] of images) await writeFile(join(config.uploadDir, `${name}-${size}.png`), bytes);
+  return { ok: true, path: name };
+}
+
+export async function deleteLogo(name: string): Promise<void> {
+  for (const size of LOGO_SIZES) await unlink(join(config.uploadDir, `${name}-${size}.png`)).catch(() => {});
+}
+
+// URL of one logo size (served by GET /logo/:size, see site/routes.ts).
+// The name is appended so browsers load a new logo right away.
+export function logoUrl(name: string, size: LogoSize): string {
+  return `/logo/${size}?v=${name}`;
+}
+
 // Uploaded files of a form field (empty fields are skipped)
 export function filesFrom(value: unknown): File[] {
   const list = Array.isArray(value) ? value : [value];

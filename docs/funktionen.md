@@ -39,6 +39,7 @@
 - Private Instanz: alles nur für Angemeldete, keine Föderation.
 - Hausregeln (auf „Über“, bei der Registrierung zu bestätigen), Ausschlussliste von Begriffen, Impressum.
 - Eigenes CSS, z. B. `:root { --green: #6a1b9a; }` für eine andere Hauptfarbe.
+- Logo: steht neben dem Namen in der Kopfzeile. Der Browser rechnet daraus beim Hochladen alle Größen aus (Tab-Symbol, Handy-Symbol, Vorschaubild für geteilte Links, Bild des Instanz-Akteurs). Die Seite lässt sich als Web-App auf dem Handy installieren („Zum Startbildschirm hinzufügen“).
 - Auszeichnungen, Einladungslinks.
 - Produktliste (`/admin/produkte`): Name, andere Namen, Kategorie und Saisonmonate. Etwa 160 Produkte sind vorinstalliert (Gemüse, Obst, Kräuter, Nüsse, Pilze, Verarbeitetes, Pflanzen) und lassen sich ändern, ergänzen oder löschen.
 - Neuigkeiten in Markdown (Tabellen, Aufgabenlisten, Bilder vom eigenen Server); Hilfe unter dem Textfeld.

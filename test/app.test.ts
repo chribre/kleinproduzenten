@@ -32,7 +32,7 @@ before(async () => {
   if (!sql || !migrate) return;
   await migrate();
   await sql`TRUNCATE users, sessions, email_tokens, recovery_codes, offers, conversations, messages, profile_images, follows, invites, reports, news, badges, remote_actors, deliveries, groups RESTART IDENTITY CASCADE`;
-  await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = '', blocked_domains = '', federation_mode = 'blocklist', allowed_domains = '', is_private = false`;
+  await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = '', blocked_domains = '', federation_mode = 'blocklist', allowed_domains = '', is_private = false, logo_path = NULL`;
 });
 
 after(async () => {
@@ -400,6 +400,25 @@ test('instance settings only for admins, settings appear on the about page', { s
   const about = await (await app!.request('/ueber')).text();
   assert.match(about, /Nur Selbstgemachtes\./);
   assert.match(about, /Verein Beispiel e\. V\./);
+
+  // Logo: without it the header has only the name; uploaded (sizes rendered
+  // by the browser), it shows up in the header, as favicon, in the manifest
+  // and on the instance actor
+  assert.doesNotMatch(about, /class="brand" href="\/"><img/);
+  const logo = new FormData();
+  for (const size of ['kopf', '32', '180', '192', '512']) logo.set(size, new File([PNG], `${size}.png`));
+  assert.equal((await postMultipart('/admin/logo', logo, admin.cookie)).status, 200);
+  const withLogo = await (await app!.request('/ueber')).text();
+  const logoPath = withLogo.match(/<link rel="icon" type="image\/png" href="(\/logo\/32\?v=logo-[0-9a-f]+)">/)![1]!;
+  assert.match(withLogo, /class="brand" href="\/"><img src="\/logo\/kopf\?v=/);
+  assert.match(withLogo, /<meta property="og:image" content="http:\/\/localhost\/logo\/512\?v=/);
+  assert.equal((await app!.request(logoPath)).headers.get('content-type'), 'image/png');
+  const manifest = await (await app!.request('/manifest.webmanifest')).json();
+  assert.equal(manifest.icons.length, 2);
+  const actor = await (await app!.request('/ap/instanz')).json();
+  assert.match(actor.icon.url, /\/logo\/512\?v=/);
+  assert.equal((await post('/admin/logo/loeschen', {}, admin.cookie)).status, 302);
+  assert.equal((await app!.request(logoPath)).status, 404);
 
   // Publish a Markdown news post: tile in the overview, HTML on the article page
   const created = await post(

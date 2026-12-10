@@ -4,17 +4,21 @@
 //   GET /neuigkeiten/:id   one post as an article (Markdown)
 //   GET /ueber             about this instance, with house rules and imprint
 //   GET /instanz.css       custom CSS of the instance (instance settings)
+//   GET /logo/:size        logo of the instance in one size (instance settings)
+//   GET /manifest.webmanifest   makes the site installable as an app
 //
 // Admins maintain house rules and imprint in the instance settings (/admin).
 
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Hono } from 'hono';
 import { html } from 'hono/html';
 import { config } from '../config.ts';
 import { layout, notFound } from '../views/layout.ts';
 import { newsArticle, newsList } from '../views/news.ts';
-import { getNews, getSettings, listNews } from '../admin/repository.ts';
+import { getLogoPath, getNews, getSettings, listNews } from '../admin/repository.ts';
 import { listBadges } from '../badges/repository.ts';
-import { uploadUrl } from '../uploads.ts';
+import { LOGO_SIZES, logoUrl, uploadUrl, type LogoSize } from '../uploads.ts';
 
 export const siteRoutes = new Hono();
 
@@ -26,6 +30,41 @@ siteRoutes.get('/instanz.css', async (c) => {
   c.header('Content-Type', 'text/css; charset=utf-8');
   c.header('Cache-Control', 'no-cache');
   return c.body(settings.custom_css);
+});
+
+// Logo of the instance. Served here instead of under /uploads, so that
+// private instances show it on the login page too. Pages link it with its
+// name appended (logoUrl), so the browser may keep it for a year.
+siteRoutes.get('/logo/:size', async (c) => {
+  const name = await getLogoPath();
+  const size = c.req.param('size') as LogoSize;
+  if (!name || !LOGO_SIZES.includes(size)) return c.notFound();
+  const bytes = await readFile(join(config.uploadDir, `${name}-${size}.png`));
+  c.header('Content-Type', 'image/png');
+  c.header('Cache-Control', 'public, max-age=31536000');
+  return c.body(bytes);
+});
+
+// Web app manifest: lets phones and computers install this site like an app
+// ("Zum Startbildschirm hinzufügen"). It then opens in its own window without
+// the browser's address bar. The icons come from the logo; without a logo
+// the browser makes an icon itself.
+siteRoutes.get('/manifest.webmanifest', async (c) => {
+  const logo = await getLogoPath();
+  const icons = logo
+    ? (['192', '512'] as const).map((size) => ({ src: logoUrl(logo, size), sizes: `${size}x${size}`, type: 'image/png' }))
+    : [];
+  c.header('Content-Type', 'application/manifest+json');
+  c.header('Cache-Control', 'no-cache');
+  return c.body(JSON.stringify({
+    name: config.instanceName,
+    short_name: config.instanceName,
+    start_url: '/',
+    display: 'standalone',
+    background_color: '#ffffff',
+    theme_color: '#33691e', // --green in public/style.css
+    icons,
+  }));
 });
 
 siteRoutes.get('/neuigkeiten', async (c) => {

@@ -1,7 +1,8 @@
 // HTML of the instance settings (/admin): one page with all sections.
 // Reports, applications and accounts are on the moderation page (views/moderation.ts).
 
-import { uploadUrl } from '../uploads.ts';
+import { logoUrl, uploadUrl } from '../uploads.ts';
+import { asset } from './asset.ts';
 import { html } from 'hono/html';
 import { config } from '../config.ts';
 import {
@@ -18,6 +19,7 @@ const dateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'sh
 
 export function adminPage(data: {
   settings: Settings;
+  logo: string | null; // name of the instance logo, see uploads.ts
   saved: boolean;
   invites: { code: string; created_at: Date }[];
   news: News[];
@@ -27,7 +29,7 @@ export function adminPage(data: {
   instanceFollowers: { domain: string; count: number }[]; // who follows this instance
   connectError: string;
 }) {
-  const { settings, saved, invites, news, badges, accounts } = data;
+  const { settings, logo, saved, invites, news, badges, accounts } = data;
   const moderators = accounts.filter((a) => a.is_moderator && !a.is_admin);
   const candidates = accounts.filter((a) => a.status === 'active' && !a.is_moderator && !a.is_admin);
 
@@ -38,6 +40,7 @@ export function adminPage(data: {
   <p class="admin-toc">
     <a href="#rollen">Rollen</a> ·
     <a href="#einstellungen">Einstellungen</a> ·
+    <a href="#logo">Logo</a> ·
     <a href="#einladungen">Einladungen</a> ·
     <a href="#auszeichnungen">Auszeichnungen</a> ·
     <a href="#produkte">Produkte</a> ·
@@ -86,6 +89,32 @@ export function adminPage(data: {
       </label>
       <button type="submit" class="button">Speichern</button>
     </form>
+  </section>
+
+  <section id="logo" class="admin-section">
+    <h2>Logo</h2>
+    <p>Steht links neben „${config.instanceName}“ in der Kopfzeile. Daraus entstehen automatisch
+      das Symbol im Browser-Tab, das Symbol auf dem Handy-Startbildschirm und das Vorschaubild,
+      wenn jemand einen Link zu dieser Instanz teilt.</p>
+    ${logo
+      ? html`<div class="logo-preview">
+          <img src="${logoUrl(logo, 'kopf')}" alt="Logo in der Kopfzeile" height="48">
+          <img src="${logoUrl(logo, '180')}" alt="Symbol auf dem Handy" width="60" height="60">
+          <img src="${logoUrl(logo, '32')}" alt="Symbol im Browser-Tab" width="16" height="16">
+        </div>
+        <form method="post" action="/admin/logo/loeschen" class="inline">
+          <button type="submit" class="link">Logo entfernen</button>
+        </form>`
+      : html`<p class="hint">Noch kein Logo. Ohne Logo steht nur der Name in der Kopfzeile.</p>`}
+    <form id="logo-form" class="offer-form">
+      <label>${logo ? 'Neues Logo' : 'Logo hochladen'}
+        <input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" required>
+        <span class="hint">Am besten quadratisch und mindestens 512 × 512 Pixel groß, mit durchsichtigem Hintergrund (PNG oder SVG).</span>
+      </label>
+      <button type="submit" class="button">Hochladen</button>
+      <span id="logo-status" class="hint" role="status"></span>
+    </form>
+    <script src="${asset('logo-upload.js')}"></script>
   </section>
 
   <section id="einladungen" class="admin-section">

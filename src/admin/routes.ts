@@ -14,6 +14,8 @@
 //   POST /admin/auszeichnungen                   new badge (e.g. "Öko-zertifiziert")
 //   POST /admin/auszeichnungen/:id                  edit a badge
 //   POST /admin/auszeichnungen/:id/loeschen
+//   POST /admin/logo                             upload the instance logo (all sizes, see uploads.ts)
+//   POST /admin/logo/loeschen                    remove the logo
 //   POST /admin/bilder                           upload an image for a post (answers with JSON)
 //   POST /admin/instanzen                        connect with another instance (federation)
 //   POST /admin/instanzen/:id/trennen            disconnect
@@ -31,7 +33,7 @@ import { getProfile } from '../users/profile.ts';
 import { layout, notFound } from '../views/layout.ts';
 import { newsForm } from '../views/news.ts';
 import { uploadedImages } from '../news/markdown.ts';
-import { deleteImage, filesFrom, saveImage, uploadUrl } from '../uploads.ts';
+import { deleteImage, deleteLogo, filesFrom, LOGO_SIZES, saveImage, saveLogo, uploadUrl } from '../uploads.ts';
 import { adminPage } from '../views/admin.ts';
 import { productEditPage, productListPage } from '../views/products.ts';
 import { createProduct, deleteProduct, getProduct, listProducts, parseProductForm, updateProduct } from '../products/repository.ts';
@@ -48,7 +50,9 @@ import {
   deleteInvite,
   deleteNews,
   getNews,
+  getLogoPath,
   getSettings,
+  setLogoPath,
   listAccounts,
   listNews,
   listOpenInvites,
@@ -70,6 +74,7 @@ adminRoutes.use('/admin/*', requireAdmin);
 adminRoutes.get('/admin', async (c) => {
   const body = adminPage({
     settings: await getSettings(),
+    logo: await getLogoPath(),
     saved: c.req.query('gespeichert') !== undefined,
     invites: await listOpenInvites(),
     news: await listNews(),
@@ -100,6 +105,25 @@ adminRoutes.post('/admin/einstellungen', async (c) => {
     is_private: field('is_private', 5) === 'on',
   });
   return c.redirect('/admin?gespeichert#einstellungen');
+});
+
+// The sizes come already rendered from the browser (public/logo-upload.js)
+adminRoutes.post('/admin/logo', async (c) => {
+  const form = await c.req.parseBody();
+  const files = Object.fromEntries(LOGO_SIZES.map((size) => [size, filesFrom(form[size])[0]]));
+  const saved = await saveLogo(files as Parameters<typeof saveLogo>[0]);
+  if (!saved.ok) return c.json({ error: saved.error }, 400);
+  const old = await getLogoPath();
+  await setLogoPath(saved.path);
+  if (old) await deleteLogo(old);
+  return c.json({ ok: true });
+});
+
+adminRoutes.post('/admin/logo/loeschen', async (c) => {
+  const old = await getLogoPath();
+  await setLogoPath(null);
+  if (old) await deleteLogo(old);
+  return c.redirect('/admin#logo');
 });
 
 adminRoutes.post('/admin/einladungen', async (c) => {

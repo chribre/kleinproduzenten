@@ -46,6 +46,16 @@ export async function updateSettings(settings: Omit<Settings, 'blocked_domains' 
   `;
 }
 
+// Logo of the instance: file name in UPLOAD_DIR, or null
+export async function getLogoPath(): Promise<string | null> {
+  const [row] = await sql<{ logo_path: string | null }[]>`SELECT logo_path FROM instance_settings WHERE id = 1`;
+  return row?.logo_path ?? null;
+}
+
+export async function setLogoPath(path: string | null): Promise<void> {
+  await sql`UPDATE instance_settings SET logo_path = ${path} WHERE id = 1`;
+}
+
 // Federation rule: which other servers this instance talks to
 export async function setDomainRules(rules: Pick<Settings, 'federation_mode' | 'blocked_domains' | 'allowed_domains'>): Promise<void> {
   await sql`

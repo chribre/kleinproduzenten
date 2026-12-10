@@ -8,7 +8,7 @@
 import { config } from '../config.ts';
 import type { Offer } from '../offers/repository.ts';
 import { formatPrice } from '../offers/format.ts';
-import { uploadUrl } from '../uploads.ts';
+import { logoUrl, uploadUrl } from '../uploads.ts';
 import { renderMarkdown } from '../news/markdown.ts';
 import type { News } from '../admin/repository.ts';
 import { ap, keyId, INSTANCE_USERNAME } from './urls.ts';
@@ -62,7 +62,7 @@ export function personActor(
   };
 }
 
-export function instanceActor(publicKeyPem: string): Json {
+export function instanceActor(publicKeyPem: string, logoPath: string | null): Json {
   return {
     '@context': CONTEXT,
     id: ap.instance,
@@ -77,6 +77,7 @@ export function instanceActor(publicKeyPem: string): Json {
     endpoints: { sharedInbox: ap.sharedInbox },
     manuallyApprovesFollowers: false,
     discoverable: true,
+    ...(logoPath ? { icon: { type: 'Image', mediaType: 'image/png', url: ap.page(logoUrl(logoPath, '512')) } } : {}),
     publicKey: publicKey(ap.instance, publicKeyPem),
   };
 }

@@ -595,3 +595,9 @@ ul.badges li a:hover { text-decoration: underline; }
 .map-credit .heart { height: 1.2em; vertical-align: -0.25em; }
 /* Phones: above the bottom sheet, like the zoom buttons */
 @media (max-width: 760px) { .map-app .map-credit { bottom: 76px; } }
+
+/* Instance logo next to the name in the header (instance settings) */
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; }
+.brand img { height: 2rem; width: auto; }
+.logo-preview { display: flex; align-items: flex-end; gap: 1.5rem; margin: 1rem 0 0.5rem; }
+.logo-preview img { border: 1px solid #ddd; border-radius: 4px; }
