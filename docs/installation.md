@@ -9,13 +9,35 @@ git clone <repository> kleinproduzenten && cd kleinproduzenten
 ./install.sh
 ```
 
-Das Skript fragt Domain, Namen und Kartenmitte, schreibt `.env` mit einem zufälligen Datenbank-Passwort und startet App, Datenbank und Caddy. Caddy holt das HTTPS-Zertifikat selbst. Danach sofort das erste Konto anlegen: es wird Admin.
+Das Skript fragt Domain, Namen, Kartenmitte und freiwillig ein Mailpostfach, schreibt `.env` mit einem zufälligen Datenbank-Passwort und startet App, Datenbank und Caddy. Caddy holt das HTTPS-Zertifikat selbst. Danach sofort das erste Konto anlegen: es wird Admin.
 
 - Aktualisieren: `git pull && docker compose up -d --build` (Migrationen laufen beim Start).
 - Logs: `docker compose logs -f app`
 - Daten liegen in `data/` (Datenbank, Bilder, Zertifikate). Für eine Sicherung diesen Ordner kopieren, am besten bei gestopptem `docker compose stop`.
 
 Alle Einstellungen stehen in [.env.example](../.env.example).
+
+## E-Mail (freiwillig)
+
+Mit einem Mailpostfach bestätigen neue Konten ihre Adresse, und „Passwort vergessen?“ funktioniert. Ohne läuft alles wie vorher. Die Zugangsdaten stehen beim Mailanbieter unter „SMTP“ (fragt `install.sh` ab, sonst in `.env` eintragen und `docker compose up -d` ausführen):
+
+```sh
+SMTP_HOST=smtp.example.org
+SMTP_PORT=587               # 465 bei Verschlüsselung von Anfang an
+SMTP_USER=ernte@example.org
+SMTP_PASSWORD=…
+MAIL_FROM=Ernte Dorf A <ernte@example.org>   # leer = SMTP_USER
+```
+
+Probe: mit einem zweiten Konto registrieren, die Mail muss ankommen. Fehler stehen in `docker compose logs app`.
+
+## Zwei-Faktor zurücksetzen
+
+Hat jemand Handy und Notfallcodes verloren, schaltet die Instanzleitung die Zwei-Faktor-Anmeldung für das Konto ab:
+
+```sh
+docker compose exec db psql -U kleinproduzenten -c "UPDATE users SET totp_secret = NULL WHERE email = 'name@example.org'"
+```
 
 ## Datenbank neu anlegen
 

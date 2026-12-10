@@ -6,6 +6,10 @@
 //   einladung    only with an invite link (/registrieren?einladung=CODE)
 //   geschlossen  no new accounts
 // The very first account of an instance is always allowed (and becomes admin).
+//
+// If mail is configured (src/mail.ts), new accounts confirm their address by
+// a link before they can log in. Accounts with two-factor login enter a code
+// from their app after the password.
 
 import { asset } from '../views/asset.ts';
 import { Hono } from 'hono';
@@ -13,7 +17,10 @@ import { html } from 'hono/html';
 import { sql } from '../db.ts';
 import { errorList, layout } from '../views/layout.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
-import { endSession, startSession } from './sessions.ts';
+import { codeSession, countWrongCode, endSession, finishCodeLogin, startSession } from './sessions.ts';
+import { checkCode } from './two-factor.ts';
+import { sendConfirmation } from './email-routes.ts';
+import { mail } from '../mail.ts';
 import { RESERVED_USERNAMES } from '../users/reserved.ts';
 import { config } from '../config.ts';
 import { mapHead } from '../views/offers.ts';
@@ -140,10 +147,13 @@ authRoutes.post('/registrieren', async (c) => {
   const isAdmin = count === 0;
   // In "antrag" mode the account waits for approval (except the first one)
   const status = settings.registration_mode === 'antrag' && !isAdmin ? 'pending' : 'active';
+  // With mail configured the address must be confirmed (except for the first
+  // account, so a broken mail setup cannot lock out the admin)
+  const mustConfirm = mail.enabled && !isAdmin;
 
   const [user] = await sql<{ id: number }[]>`
-    INSERT INTO users (username, display_name, email, password_hash, is_admin, status, application_text)
-    VALUES (${username}, ${displayName}, ${email}, ${await hashPassword(password)}, ${isAdmin}, ${status}, ${applicationText})
+    INSERT INTO users (username, display_name, email, password_hash, is_admin, status, application_text, email_confirmed)
+    VALUES (${username}, ${displayName}, ${email}, ${await hashPassword(password)}, ${isAdmin}, ${status}, ${applicationText}, ${!mustConfirm})
     RETURNING id
   `;
   if (settings.registration_mode === 'einladung') await useInvite(invite, user!.id);
@@ -157,6 +167,16 @@ authRoutes.post('/registrieren', async (c) => {
     location,
     locationIsExactPublic: false,
   });
+
+  if (mustConfirm) {
+    const sent = await sendConfirmation(user!.id, email);
+    const body = html`<h1>Fast geschafft</h1>
+      ${sent
+        ? html`<p>Wir haben dir eine E-Mail an <strong>${email}</strong> geschickt. Bitte klicke auf den Link darin, um deine Adresse zu bestätigen.</p>`
+        : html`<p>Die Bestätigungsmail konnte gerade nicht verschickt werden. Versuch später, dich anzumelden: Dann schicken wir sie erneut.</p>`}
+      ${status === 'pending' ? html`<p>Außerdem gibt die Instanzleitung deinen Antrag noch frei.</p>` : ''}`;
+    return c.html(layout({ title: 'E-Mail bestätigen', user: null, body }));
+  }
 
   if (status === 'pending') {
     const body = html`<h1>Danke!</h1>
@@ -183,6 +203,7 @@ function loginForm(email: string, errors: string[]) {
     </label>
     <button type="submit" class="button">Anmelden</button>
   </form>
+  ${mail.enabled ? html`<p><a href="/passwort-vergessen">Passwort vergessen?</a></p>` : ''}
   <p>Noch kein Konto? <a href="/registrieren">Mitmachen</a></p>`;
 }
 
@@ -195,8 +216,9 @@ authRoutes.post('/anmelden', async (c) => {
   const email = (form['email'] ?? '').trim().toLowerCase();
   const password = form['password'] ?? '';
 
-  const [user] = await sql<{ id: number; password_hash: string; status: string }[]>`
-    SELECT id, password_hash, status FROM users WHERE email = ${email}
+  const [user] = await sql<{ id: number; password_hash: string; status: string; email_confirmed: boolean; has_code: boolean }[]>`
+    SELECT id, password_hash, status, email_confirmed, totp_secret IS NOT NULL AS has_code
+    FROM users WHERE email = ${email}
   `;
 
   // Same message whether the email or the password is wrong, so nobody can
@@ -208,7 +230,16 @@ authRoutes.post('/anmelden', async (c) => {
     );
   }
 
-  // Only after a correct password do we reveal that the account is pending or blocked
+  // Only after a correct password do we reveal that something is missing.
+  // An unconfirmed address gets a fresh link (the old one may have expired).
+  if (mail.enabled && !user.email_confirmed) {
+    const sent = await sendConfirmation(user.id, email);
+    const message = sent
+      ? 'Bitte bestätige zuerst deine E-Mail-Adresse. Wir haben dir den Link gerade noch einmal geschickt.'
+      : 'Bitte bestätige zuerst deine E-Mail-Adresse. Die Mail konnte gerade nicht verschickt werden, bitte versuch es später.';
+    return c.html(layout({ title: 'Anmelden', user: null, body: loginForm(email, [message]) }), 403);
+  }
+
   if (user.status !== 'active') {
     const message = user.status === 'pending'
       ? 'Dein Antrag wird noch geprüft. Du kannst dich anmelden, sobald er freigegeben ist.'
@@ -216,8 +247,56 @@ authRoutes.post('/anmelden', async (c) => {
     return c.html(layout({ title: 'Anmelden', user: null, body: loginForm(email, [message]) }), 403);
   }
 
+  // Two-factor login: the password was right, now the code from the app
+  if (user.has_code) {
+    await startSession(c, user.id, true);
+    return c.redirect('/anmelden/code');
+  }
+
   await startSession(c, user.id);
   return c.redirect('/');
+});
+
+// ---------- Second step: code from the app ----------
+
+const MAX_CODE_ATTEMPTS = 5;
+
+function codeForm(errors: string[]) {
+  return html`
+  <h1>Anmelden</h1>
+  ${errorList(errors)}
+  <form method="post" action="/anmelden/code" class="narrow">
+    <label>Code aus deiner Authenticator-App
+      <input name="code" required autocomplete="one-time-code" inputmode="numeric" autofocus>
+    </label>
+    <p class="hint">Handy verloren? Dann gib einen deiner Notfallcodes ein.</p>
+    <button type="submit" class="button">Bestätigen</button>
+  </form>`;
+}
+
+authRoutes.get('/anmelden/code', async (c) => {
+  if (!(await codeSession(c))) return c.redirect('/anmelden');
+  return c.html(layout({ title: 'Anmelden', user: null, body: codeForm([]) }));
+});
+
+authRoutes.post('/anmelden/code', async (c) => {
+  const session = await codeSession(c);
+  if (!session) return c.redirect('/anmelden');
+
+  const form = await c.req.parseBody();
+  if (await checkCode(session.userId, String(form['code'] ?? ''))) {
+    await finishCodeLogin(c, session.userId);
+    return c.redirect('/');
+  }
+
+  // Wrong code: after too many tries the password is needed again
+  if (session.attempts + 1 >= MAX_CODE_ATTEMPTS) {
+    await endSession(c);
+    const message = 'Zu viele falsche Codes. Bitte melde dich neu an.';
+    return c.html(layout({ title: 'Anmelden', user: null, body: loginForm('', [message]) }), 401);
+  }
+  await countWrongCode(c);
+  return c.html(layout({ title: 'Anmelden', user: null, body: codeForm(['Der Code stimmt nicht.']) }), 401);
 });
 
 // ---------- Log out ----------

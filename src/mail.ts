@@ -1,0 +1,46 @@
+// Sending mail (optional).
+//
+// Mail is used for confirming the address at registration and for "forgot
+// password". It needs an SMTP mailbox (SMTP_HOST etc. in .env). Without one,
+// mail.enabled is false and the site works as before: no confirmation, no
+// password reset by mail.
+//
+// nodemailer does the SMTP conversation (encryption, login, encoding).
+
+import nodemailer from 'nodemailer';
+import { config } from './config.ts';
+
+const { host, port, user, password, from } = config.smtp;
+
+// Created only when mail is configured
+const transport = host
+  ? nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465, // port 465: encrypted from the start; otherwise STARTTLS
+      auth: user ? { user, pass: password } : undefined,
+    })
+  : null;
+
+export type Mail = { to: string; subject: string; text: string };
+
+export const mail = {
+  enabled: transport !== null,
+
+  // Sends a plain text mail. Tests replace this function to catch mails.
+  async send(message: Mail): Promise<void> {
+    await transport!.sendMail({ from: from || user, ...message });
+  },
+};
+
+// Sends a mail and reports failure instead of throwing, so a broken mail
+// server shows a message instead of an error page.
+export async function trySend(message: Mail): Promise<boolean> {
+  try {
+    await mail.send(message);
+    return true;
+  } catch (error) {
+    console.error('Sending mail failed:', error);
+    return false;
+  }
+}

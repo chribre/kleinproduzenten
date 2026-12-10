@@ -12,9 +12,10 @@ src/
   db.ts            Datenbankverbindung
   migrate.ts       Führt migrations/*.sql aus
   uploads.ts       Bilder prüfen und speichern
+  mail.ts          Mails verschicken (nur wenn SMTP eingestellt ist)
   seed.ts          Testdaten
 
-  auth/            Passwörter, Sitzungen, Registrieren/Anmelden
+  auth/            Passwörter, Sitzungen, Registrieren/Anmelden, Links per Mail, Zwei-Faktor
   users/           Profil, Folgen, reservierte Namen, Anbieter- und Angebotsseite, „Meine Seite“
   offers/          Kategorien, Ort vergröbern, Formularprüfung, Datenbank, Formatierung, Suche, Routen und Karten-API
   messages/        Gespräche und Nachrichten

@@ -25,11 +25,13 @@ if (databaseUrl) {
 const { app } = databaseUrl ? await import('../src/app.ts') : { app: null };
 const { sql } = databaseUrl ? await import('../src/db.ts') : { sql: null };
 const { migrate } = databaseUrl ? await import('../src/migrate.ts') : { migrate: null };
+const { mail } = databaseUrl ? await import('../src/mail.ts') : { mail: null };
+const twoFactor = databaseUrl ? await import('../src/auth/two-factor.ts') : null;
 
 before(async () => {
   if (!sql || !migrate) return;
   await migrate();
-  await sql`TRUNCATE users, sessions, offers, conversations, messages, profile_images, follows, invites, reports, news, badges, remote_actors, deliveries, groups RESTART IDENTITY CASCADE`;
+  await sql`TRUNCATE users, sessions, email_tokens, recovery_codes, offers, conversations, messages, profile_images, follows, invites, reports, news, badges, remote_actors, deliveries, groups RESTART IDENTITY CASCADE`;
   await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = '', blocked_domains = '', federation_mode = 'blocklist', allowed_domains = '', is_private = false`;
 });
 
@@ -1009,4 +1011,134 @@ test('badges link to their explanation on the about page', { skip }, async () =>
   const about = await (await app!.request('/ueber')).text();
   assert.match(about, new RegExp(`id="auszeichnung-${badge!['id']}"`));
   assert.match(about, /Geprüfte Testerklärung <a href="https:\/\/www.example.org"/);
+});
+
+// Pretends that SMTP is configured and collects the mails instead of sending them
+async function withMail(run: (outbox: { to: string; subject: string; text: string }[]) => Promise<void>) {
+  const outbox: { to: string; subject: string; text: string }[] = [];
+  const original = mail!.send;
+  mail!.enabled = true;
+  mail!.send = async (message) => { outbox.push(message); };
+  try {
+    await run(outbox);
+  } finally {
+    mail!.enabled = false;
+    mail!.send = original;
+  }
+}
+
+// The path of the link in a mail, e.g. /email-bestaetigen?token=…
+function linkIn(text: string) {
+  return text.match(/http:\/\/localhost(\/\S+)/)![1]!;
+}
+
+test('without mail: registration works as before, no password reset', { skip }, async () => {
+  await register('ohnemail'); // not the first account
+  const [user] = await sql!`SELECT email_confirmed FROM users WHERE username = 'ohnemail'`;
+  assert.equal(user!['email_confirmed'], true);
+  assert.doesNotMatch(await (await app!.request('/anmelden')).text(), /Passwort vergessen/);
+  assert.match(await (await app!.request('/passwort-vergessen')).text(), /kein Mailversand eingerichtet/);
+});
+
+test('with mail: confirm the address, then reset the password', { skip }, async () => {
+  await withMail(async (outbox) => {
+    const fields = {
+      display_name: 'Mail Test', username: 'mailtest', email: 'MailTest@example.org', password: 'ein-langes-passwort',
+      lat: '53.5', lon: '12.7', place_name: 'Teststadt',
+    };
+    const login = (password = fields.password) => post('/anmelden', { email: 'mailtest@example.org', password });
+
+    // Registration sends a link instead of signing in
+    const register = await post('/registrieren', fields);
+    assert.equal(register.status, 200);
+    assert.equal(register.headers.get('set-cookie'), null);
+    assert.equal(outbox.length, 1);
+    assert.equal(outbox[0]!.to, 'mailtest@example.org');
+
+    // Login before confirming: refused, a new link is sent, the old one stops working
+    assert.equal((await login()).status, 403);
+    assert.equal(outbox.length, 2);
+    assert.equal((await app!.request(linkIn(outbox[0]!.text))).status, 400);
+
+    // Confirm, then login works; a link works only once
+    assert.equal((await app!.request(linkIn(outbox[1]!.text))).status, 200);
+    assert.equal((await app!.request(linkIn(outbox[1]!.text))).status, 400);
+    const session = await login();
+    assert.equal(session.status, 302);
+    const cookie = session.headers.get('set-cookie')!.split(';')[0]!;
+
+    // Forgot password: the same answer for unknown addresses, mail only for known ones
+    assert.match(await (await app!.request('/anmelden')).text(), /Passwort vergessen/);
+    const unknown = await post('/passwort-vergessen', { email: 'niemand@example.org' });
+    assert.match(await unknown.text(), /Falls es zu/);
+    assert.equal(outbox.length, 2);
+    await post('/passwort-vergessen', { email: 'mailtest@example.org' });
+    assert.equal(outbox.length, 3);
+    const resetPath = linkIn(outbox[2]!.text);
+
+    // Showing the form does not use up the link; a short password is refused
+    assert.equal((await app!.request(resetPath)).status, 200);
+    const token = new URL(resetPath, 'http://localhost').searchParams.get('token')!;
+    assert.equal((await post('/passwort-neu', { token, password: 'kurz' })).status, 400);
+    assert.equal((await post('/passwort-neu', { token, password: 'das-neue-passwort' })).status, 200);
+    assert.equal((await post('/passwort-neu', { token, password: 'noch-ein-passwort' })).status, 400);
+
+    // Old sessions are signed out, the old password no longer works
+    const page = await app!.request('/uebersicht', { headers: { cookie } });
+    assert.equal(page.status, 302);
+    assert.equal((await login()).status, 401);
+    assert.equal((await login('das-neue-passwort')).status, 302);
+  });
+});
+
+test('two-factor login with app code and recovery code', { skip }, async () => {
+  const cookie = await register('zweifaktor');
+  const login = () => post('/anmelden', { email: 'zweifaktor@example.org', password: 'ein-langes-passwort' });
+  const cookieOf = (response: Response) => response.headers.get('set-cookie')!.split(';')[0]!;
+  const signedIn = async (cookie: string) => (await app!.request('/uebersicht', { headers: { cookie } })).status === 200;
+
+  // The setup page shows a QR code and the secret
+  const setup = await (await app!.request('/profil/sicherheit', { headers: { cookie } })).text();
+  assert.match(setup, /<svg/);
+  const secret = setup.match(/name="secret" value="([A-Z2-7]{32})"/)![1]!;
+  const codeAt = (offsetSeconds: number) => {
+    const step = Math.floor(Date.now() / 1000 / 30) + offsetSeconds / 30;
+    return twoFactor!.totpCode(twoFactor!.base32Decode(secret), step);
+  };
+
+  const [current, next] = [codeAt(0), codeAt(30)]; // computed once, in case the 30 seconds run out meanwhile
+
+  // A wrong code does not switch it on, the right one does and shows recovery codes
+  assert.equal((await post('/profil/sicherheit/an', { secret, code: current === '000000' ? '111111' : '000000' }, cookie)).status, 400);
+  const enabled = await (await post('/profil/sicherheit/an', { secret, code: current }, cookie)).text();
+  const recovery = [...enabled.matchAll(/<code>([a-z2-7]{4}-[a-z2-7]{4})<\/code>/g)].map((m) => m[1]!);
+  assert.equal(recovery.length, 8);
+
+  // Password alone is not enough: the session waits for the code
+  const first = await login();
+  assert.equal(first.headers.get('location'), '/anmelden/code');
+  const waiting = cookieOf(first);
+  assert.equal(await signedIn(waiting), false);
+
+  // The code that switched it on cannot be used again; the next one works
+  assert.equal((await post('/anmelden/code', { code: current }, waiting)).status, 401);
+  const done = await post('/anmelden/code', { code: next }, waiting);
+  assert.equal(done.status, 302);
+  assert.equal(await signedIn(cookieOf(done)), true);
+
+  // A recovery code works once
+  const second = cookieOf(await login());
+  const withRecovery = await post('/anmelden/code', { code: recovery[0]!.toUpperCase() }, second);
+  assert.equal(withRecovery.status, 302);
+  const third = cookieOf(await login());
+  assert.equal((await post('/anmelden/code', { code: recovery[0]! }, third)).status, 401);
+
+  // After 5 wrong codes the password is needed again
+  for (let i = 0; i < 4; i++) await post('/anmelden/code', { code: '999999' }, third);
+  assert.equal((await app!.request('/anmelden/code', { headers: { cookie: third } })).headers.get('location'), '/anmelden');
+
+  // Switching off needs the password
+  assert.equal((await post('/profil/sicherheit/aus', { password: 'falsch-falsch' }, cookie)).status, 400);
+  assert.equal((await post('/profil/sicherheit/aus', { password: 'ein-langes-passwort' }, cookie)).status, 302);
+  assert.equal((await login()).headers.get('location'), '/');
 });

@@ -209,5 +209,7 @@ export function profileForm(
     ${badgeCheckboxes(badges.all, badges.selected)}
     <button type="submit" class="button">Speichern</button>
   </form>
+  <h2>Sicherheit</h2>
+  <p><a href="/profil/sicherheit">Anmeldung mit Zwei-Faktor absichern</a></p>
   <script src="${asset('pick-location.js')}"></script>`;
 }

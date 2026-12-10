@@ -551,3 +551,7 @@ ul.badges li a:hover { text-decoration: underline; }
 .badge-explanations dt { font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
 .badge-explanations dt img { height: 1.8em; width: auto; max-width: 4em; object-fit: contain; }
 .badge-explanations dd { margin: 0.2rem 0 0; }
+
+/* Two-factor setup (/profil/sicherheit) */
+.qr-code svg { width: 200px; height: 200px; display: block; margin: 1rem 0; }
+.recovery-codes { columns: 2; max-width: 320px; font-size: 1.1rem; }

@@ -22,12 +22,15 @@
     "hono": "^5.0.0",
     "maplibre-gl": "^5.24.1",
     "marked": "^18.4.1",
+    "nodemailer": "^10.6.6",
     "postgres": "^4.2.0",
     "sanitize-html": "^2.18.2",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
     "typescript": "^7.0.2"
   }
 }

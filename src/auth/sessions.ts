@@ -5,6 +5,10 @@
 // 2. The token is stored in the sessions table and sent to the browser as a cookie.
 // 3. On every request loadUser() reads the cookie and looks up the token.
 // 4. Logging out deletes the row.
+//
+// With two-factor login the password alone gives a session that "needs a
+// code": it lasts 10 minutes and does not count as signed in. After the
+// correct code it is replaced by a normal session (see auth/routes.ts).
 
 import { randomBytes } from 'node:crypto';
 import type { Context, Next } from 'hono';
@@ -15,6 +19,7 @@ import { countUnread } from '../messages/repository.ts';
 
 const COOKIE_NAME = 'session';
 const SESSION_DAYS = 30;
+const CODE_MINUTES = 10;
 
 export type CurrentUser = {
   id: number;
@@ -33,11 +38,15 @@ declare module 'hono' {
   }
 }
 
-export async function startSession(c: Context, userId: number): Promise<void> {
+export async function startSession(c: Context, userId: number, needsCode = false): Promise<void> {
   const token = randomBytes(32).toString('hex');
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  const minutes = needsCode ? CODE_MINUTES : SESSION_DAYS * 24 * 60;
+  const expiresAt = new Date(Date.now() + minutes * 60 * 1000);
 
-  await sql`INSERT INTO sessions (token, user_id, expires_at) VALUES (${token}, ${userId}, ${expiresAt})`;
+  await sql`
+    INSERT INTO sessions (token, user_id, expires_at, needs_code)
+    VALUES (${token}, ${userId}, ${expiresAt}, ${needsCode})
+  `;
 
   setCookie(c, COOKIE_NAME, token, {
     httpOnly: true, // not readable by JavaScript in the browser
@@ -56,6 +65,36 @@ export async function endSession(c: Context): Promise<void> {
   deleteCookie(c, COOKIE_NAME, { path: '/' });
 }
 
+// The session that waits for the two-factor code, if there is one.
+// Counts a wrong code; after 5 wrong codes the session ends.
+export async function codeSession(c: Context): Promise<{ userId: number; attempts: number } | null> {
+  const token = getCookie(c, COOKIE_NAME);
+  if (!token) return null;
+  const [row] = await sql<{ user_id: number; code_attempts: number }[]>`
+    SELECT user_id, code_attempts FROM sessions
+    WHERE token = ${token} AND needs_code AND expires_at > now()
+  `;
+  return row ? { userId: row.user_id, attempts: row.code_attempts } : null;
+}
+
+export async function countWrongCode(c: Context): Promise<void> {
+  const token = getCookie(c, COOKIE_NAME) ?? '';
+  await sql`UPDATE sessions SET code_attempts = code_attempts + 1 WHERE token = ${token} AND needs_code`;
+}
+
+// The correct code was entered: the waiting session becomes a normal one
+// (with a new token)
+export async function finishCodeLogin(c: Context, userId: number): Promise<void> {
+  const token = getCookie(c, COOKIE_NAME) ?? '';
+  await sql`DELETE FROM sessions WHERE token = ${token} AND needs_code`;
+  await startSession(c, userId);
+}
+
+// Signs out everywhere, e.g. after a new password was set
+export async function endAllSessions(userId: number): Promise<void> {
+  await sql`DELETE FROM sessions WHERE user_id = ${userId}`;
+}
+
 // Middleware: runs before every page and stores the signed-in user in c.get('user').
 export async function loadUser(c: Context, next: Next): Promise<void> {
   const token = getCookie(c, COOKIE_NAME);
@@ -67,6 +106,7 @@ export async function loadUser(c: Context, next: Next): Promise<void> {
       FROM sessions
       JOIN users ON users.id = sessions.user_id
       WHERE sessions.token = ${token} AND sessions.expires_at > now()
+        AND NOT sessions.needs_code -- still waiting for the two-factor code
         AND users.status = 'active' -- blocked accounts are signed out immediately
     `;
     if (rows[0]) {

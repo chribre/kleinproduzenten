@@ -11,6 +11,11 @@ function read(name: string, fallback?: string): string {
   return value;
 }
 
+// Settings that may stay empty
+function optional(name: string): string {
+  return (process.env[name] ?? '').trim();
+}
+
 const [centerLat, centerLon, centerZoom] = read('MAP_CENTER', '51.16,10.45,6')
   .split(',')
   .map(Number);
@@ -26,4 +31,13 @@ export const config = {
   timeZone: read('TIMEZONE', 'Europe/Berlin'),
   // Folder for uploaded images
   uploadDir: read('UPLOAD_DIR', './data/uploads'),
+  // Outgoing mail (optional). Without SMTP_HOST no mails are sent and
+  // registration works without confirming the address (see src/mail.ts).
+  smtp: {
+    host: optional('SMTP_HOST'),
+    port: Number(optional('SMTP_PORT') || '587'),
+    user: optional('SMTP_USER'),
+    password: optional('SMTP_PASSWORD'),
+    from: optional('MAIL_FROM'),
+  },
 };

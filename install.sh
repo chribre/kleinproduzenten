@@ -4,7 +4,7 @@
 # Usage (on the server, in the folder of this repository):
 #   ./install.sh
 #
-# Asks for the domain and a name, writes .env with a random database
+# Asks for the domain, a name and (optionally) a mailbox, writes .env with a random database
 # password and starts app, database and web server (with HTTPS).
 set -e
 
@@ -22,6 +22,17 @@ else
   read -r name
   printf "Map centre as latitude,longitude,zoom (empty = Germany): "
   read -r center
+  echo "Optional: an SMTP mailbox for confirmation mails and 'forgot password'."
+  printf "SMTP server (e.g. smtp.example.org, empty = no mail): "
+  read -r smtp_host
+  if [ -n "$smtp_host" ]; then
+    printf "SMTP port (empty = 587): "
+    read -r smtp_port
+    printf "SMTP user name: "
+    read -r smtp_user
+    printf "SMTP password: "
+    stty -echo 2>/dev/null; read -r smtp_password; stty echo 2>/dev/null; echo
+  fi
 
   password=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
   cat > .env <<ENV
@@ -31,6 +42,11 @@ INSTANCE_NAME=${name:-Kleinproduzenten}
 MAP_CENTER=${center:-51.16,10.45,6}
 MAP_STYLE_URL=https://tiles.openfreemap.org/styles/liberty
 TIMEZONE=Europe/Berlin
+SMTP_HOST=$smtp_host
+SMTP_PORT=${smtp_port:-587}
+SMTP_USER=$smtp_user
+SMTP_PASSWORD=$smtp_password
+MAIL_FROM=
 ENV
   echo ".env written."
 fi

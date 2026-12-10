@@ -14,6 +14,8 @@ import { config } from './config.ts';
 import { loadUser } from './auth/sessions.ts';
 import { getSettings } from './admin/repository.ts';
 import { authRoutes } from './auth/routes.ts';
+import { emailRoutes } from './auth/email-routes.ts';
+import { securityRoutes } from './auth/security-routes.ts';
 import { offerRoutes } from './offers/routes.ts';
 import { userRoutes } from './users/routes.ts';
 import { messageRoutes } from './messages/routes.ts';
@@ -44,7 +46,8 @@ app.use(loadUser);
 
 // Private instance (setting in /admin): no federation at all, and without
 // login only the pages needed to sign in. Static files above stay open.
-const OPEN_PAGES = ['/anmelden', '/registrieren', '/ueber', '/instanz.css'];
+const OPEN_PAGES = ['/anmelden', '/anmelden/code', '/registrieren', '/ueber', '/instanz.css',
+  '/email-bestaetigen', '/passwort-vergessen', '/passwort-neu'];
 app.use(async (c, next) => {
   if (!(await getSettings()).is_private) return next();
   const path = c.req.path;
@@ -61,6 +64,8 @@ app.use('/uploads/*', serveStatic({ root: config.uploadDir, rewriteRequestPath: 
 // Federation first: it answers ActivityPub requests to /username itself
 app.route('/', federationRoutes);
 app.route('/', authRoutes);
+app.route('/', emailRoutes);
+app.route('/', securityRoutes);
 app.route('/', offerRoutes);
 app.route('/', messageRoutes);
 app.route('/', siteRoutes);
