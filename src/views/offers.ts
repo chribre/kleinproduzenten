@@ -128,8 +128,8 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
       ? html`<p class="actions"><a class="button" href="/angebote/${offer.id}/bearbeiten">Bearbeiten</a>
               <a href="/uebersicht">Zu meinen Angeboten</a></p>`
       : isLoggedIn
-        ? requestForm(`/angebote/${offer.id}/anfragen`)
-        : html`<p><a class="button" href="/anmelden">Zum Anfragen anmelden</a></p>`}
+        ? html`<div id="anfragen">${requestForm(`/angebote/${offer.id}/anfragen`)}</div>`
+        : html`<p id="anfragen"><a class="button" href="/anmelden">Zum Anfragen anmelden</a></p>`}
   </article>
   <script src="${asset('offer-map.js')}"></script>`;
 }

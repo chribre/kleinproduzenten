@@ -687,7 +687,15 @@ function offerDetails(feature) {
   show.addEventListener('click', () => {
     map.easeTo({ center: feature.geometry.coordinates, zoom: Math.max(map.getZoom(), DETAIL_ZOOM) });
   });
-  actions.append(page, show);
+  actions.append(page);
+  // Write to the provider: the request form on the offer page (not for other instances)
+  if (!offer.remote) {
+    const write = element('a', 'button small secondary', 'Nachricht');
+    write.append(element('span', 'long', ' schreiben'));
+    write.href = `${offerPageUrl(offer)}#anfragen`;
+    actions.append(write);
+  }
+  actions.append(show);
   if (state.mode !== 'provider' && !offer.remote) actions.append(providerButton(offer, 'Alle von diesem Anbieter'));
   details.append(actions);
   return details;
