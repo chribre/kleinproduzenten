@@ -12,10 +12,10 @@
   applyTheme();
   systemDark.addEventListener('change', applyTheme);
 
-  // The button shows what a click switches to: moon = dark, sun = light
+  // The button shows the current mode (sun = light, moon = dark); its title names what a click switches to
   const updateButton = (button) => {
     const dark = currentTheme() === 'dark';
-    button.querySelector('img').src = dark ? '/static/symbole/sonne.svg' : '/static/symbole/mond.svg';
+    button.querySelector('img').src = dark ? '/static/symbole/mond.svg' : '/static/symbole/sonne.svg';
     button.title = dark ? 'Helle Ansicht' : 'Dunkle Ansicht';
     button.setAttribute('aria-label', button.title);
   };

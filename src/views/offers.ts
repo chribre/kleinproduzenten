@@ -152,9 +152,22 @@ export function offerDetail(offer: Offer, isOwner: boolean, isLoggedIn: boolean)
 export type OfferFormValues = Record<string, string>;
 
 // All product names and other names, each only once, sorted
+// Is one word the other plus a plural ending ("Erdbeeren" and "Erdbeere")?
+// Same endings as product-pick.js accepts when recognising a title.
+function isPluralOf(a: string, b: string): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return long.startsWith(short) && /^(e|n|s|en|es|er)?$/.test(long.slice(short.length));
+}
+
+// Suggestion words: names first, then synonyms that are not just a plural of a word already listed
 function suggestionWords(products: Product[]): string[] {
-  const words = products.flatMap((p) => [p.name, ...p.synonyms.split(',').map((s) => s.trim())]).filter(Boolean);
-  return [...new Set(words)].sort((a, b) => a.localeCompare(b, 'de'));
+  const names = products.map((p) => p.name);
+  const synonyms = products.flatMap((p) => p.synonyms.split(',').map((s) => s.trim())).filter(Boolean);
+  const words: string[] = [];
+  for (const word of [...names, ...synonyms]) {
+    if (!words.some((w) => isPluralOf(w.toLowerCase(), word.toLowerCase()))) words.push(word);
+  }
+  return words.sort((a, b) => a.localeCompare(b, 'de'));
 }
 
 export function offerForm(options: {
@@ -181,7 +194,8 @@ export function offerForm(options: {
       <input name="title" id="title" required minlength="3" maxlength="120" value="${v('title')}" placeholder="z. B. Zucchini aus dem Garten"
         list="produkte" autocomplete="off">
     </label>
-    <!-- Suggestions while typing: product names and other names (synonyms), each once.
+    <!-- Suggestions while typing: product names and other names (synonyms), each once
+         and without plural forms of the same word.
          No label text: Firefox would show the label instead of the value, so
          "Austernseitling" would appear as a second "Austernpilz". -->
     <datalist id="produkte">

@@ -23,7 +23,8 @@
   --border: #d7d7d7;
   --border-light: #eee;
   --handle: #c4c4c4;            /* grip of the bottom sheet on phones */
-  --icon-background: #fff;      /* behind OpenMoji icons and logos with dark lines */
+  --icon-background: #fff;      /* behind logos and line icons with dark lines */
+  --category-icon-background: #fff; /* round category buttons on the map */
 
   /* Signals */
   --danger: #b71c1c;
@@ -86,6 +87,7 @@
   --border-light: #333;
   --handle: #666;
   --icon-background: #e8e8e8;
+  --category-icon-background: #4a4a4a; /* dark, but the black OpenMoji lines stay visible */
 
   --danger: #ef7070;
   --danger-light: #3a1f1f;
@@ -252,7 +254,7 @@ form .chip, .chip {
 .category-icons::-webkit-scrollbar { display: none; }
 .category-icons button {
   pointer-events: auto; flex: none; width: 38px; height: 38px; padding: 4px; border-radius: 50%;
-  background: var(--icon-background); border: 2px solid var(--icon-background); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  background: var(--category-icon-background); border: 2px solid var(--category-icon-background); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 .category-icons button[hidden] { display: none; }
 .category-icons button img { width: 100%; height: 100%; display: block; }

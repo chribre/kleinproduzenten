@@ -81,7 +81,7 @@ export function layout(options: {
     </nav>
     </div>
     <!-- Light/dark switch (public/theme.js), hidden until the script shows it -->
-    <button type="button" class="theme-toggle" hidden><img src="/static/symbole/mond.svg" alt=""></button>
+    <button type="button" class="theme-toggle" hidden><img src="/static/symbole/sonne.svg" alt=""></button>
   </header>
   <main>
     ${body}

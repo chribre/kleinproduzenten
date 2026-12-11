@@ -19,6 +19,11 @@ const transport = host
       port,
       secure: port === 465, // port 465: encrypted from the start; otherwise STARTTLS
       auth: user ? { user, pass: password } : undefined,
+      // Give up after seconds, not minutes: an unreachable mail server
+      // (e.g. a blocked port) must not leave registration hanging
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
     })
   : null;
 
