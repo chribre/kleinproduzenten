@@ -21,6 +21,7 @@
 const cssColor = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 const mainColor = cssColor('--green', '#33691e');
 const highlightColor = cssColor('--highlight', '#ffd600');
+const onMainColor = cssColor('--on-color', '#ffffff');
 const LABEL_ZOOM = 11;
 const DETAIL_ZOOM = 14;
 const MAX_LABELED_PLACES = 15; // more labelled places would cover the map
@@ -87,7 +88,7 @@ const savedView = JSON.parse(sessionStorage.getItem('kartenansicht') || 'null');
 const map = new maplibregl.Map({
   container: mapElement,
   attributionControl: false, // credits are always visible as text (views/map-credit.ts)
-  style: mapElement.dataset.style,
+  style: document.documentElement.dataset.theme === 'dark' ? mapElement.dataset.styleDark : mapElement.dataset.style,
   center: savedView ? savedView.center : [Number(mapElement.dataset.lon), Number(mapElement.dataset.lat)],
   zoom: savedView ? savedView.zoom : Number(mapElement.dataset.zoom),
 });
@@ -135,7 +136,7 @@ map.on('load', () => {
     source: 'offers',
     filter: ['has', 'point_count'],
     layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 13 },
-    paint: { 'text-color': '#ffffff' },
+    paint: { 'text-color': onMainColor },
   });
   map.addLayer({
     id: 'offer-points',

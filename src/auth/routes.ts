@@ -59,7 +59,7 @@ function registerForm(values: Record<string, string>, errors: string[], settings
       <p class="hint">Bitte gib deinen Standort an, der für die meisten deiner Angebote gilt.
         Im Zweifelsfall reicht es, ungefähr auf deinen Ort zu tippen.
         Öffentlich gezeigt wird nur ein Umkreis von etwa 400 m.</p>
-      <div id="pick-map" class="map small" data-style="${config.mapStyleUrl}"
+      <div id="pick-map" class="map small" data-style="${config.mapStyleUrl}" data-style-dark="${config.mapStyleDarkUrl}"
         data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}">${mapCredit()}</div>
       <input type="hidden" name="lat" id="lat" value="${values['lat'] ?? ''}">
       <input type="hidden" name="lon" id="lon" value="${values['lon'] ?? ''}">

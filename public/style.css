@@ -1,6 +1,7 @@
 /* Site styles. Deliberately plain: readable, also on old phones. */
 
 /* All colours, corners and the popup shadow live here as variables.
+   Dark mode replaces the colours further down (:root[data-theme="dark"], set by theme.js).
    Instances can override any of them in "Eigenes CSS" (admin), e.g.
    :root { --green: #6a1b9a; --green-light: #f3e5f5; }
    map.js and offer-map.js read --green, --highlight and --place for the map. */
@@ -22,6 +23,7 @@
   --border: #d7d7d7;
   --border-light: #eee;
   --handle: #c4c4c4;            /* grip of the bottom sheet on phones */
+  --icon-background: #fff;      /* behind OpenMoji icons and logos with dark lines */
 
   /* Signals */
   --danger: #b71c1c;
@@ -62,6 +64,58 @@
   line-height: 1.5;
   accent-color: var(--green); /* checkboxes and radio buttons in green */
 }
+
+/* Dark mode: same names, dark values. Corners and shadow stay. */
+:root[data-theme="dark"] {
+  color-scheme: dark; /* dark form fields and scrollbars from the browser */
+  background: var(--background);
+
+  --green: #8bc34a;             /* lighter, readable on dark ground */
+  --green-light: #24301b;
+  --green-mid: #34462a;
+  --green-border: #3f5a2c;
+  --badge-border: #4e6e33;
+
+  --text: #e4e4e4;
+  --muted: #a8a8a8;
+  --on-color: #10170b;          /* dark text on the light green buttons */
+  --background: #1c1c1c;
+  --box: #232323;
+  --bubble: #2c2c2c;
+  --border: #444;
+  --border-light: #333;
+  --handle: #666;
+  --icon-background: #e8e8e8;
+
+  --danger: #ef7070;
+  --danger-light: #3a1f1f;
+  --danger-pale: #3a1f1f;
+  --warning: #e0b252;
+  --warning-border: #8d6e00;
+  --warning-light: #2e2715;
+
+  --season-in: #558b2f;
+  --season-in-text: #eaf5dc;
+  --today: #ddd;
+
+  --quote-text: #c8c8c8;
+  --quote-background: #232821;
+  --code-background: #2a2a28;
+  --table-head: #2a2a28;
+  --table-border: #444;
+  --help-border: #383838;
+
+  --credit-text: #ccc;
+  --credit-background: rgba(28, 28, 28, 0.8);
+}
+/* Logos and line icons keep a light backing in dark mode, so their dark lines stay visible */
+:root[data-theme="dark"] :is(.brand img, .seal, .badge-logo, ul.badges li img, .badge-explanations dt img, .report .flag) {
+  background: var(--icon-background); border-radius: 3px;
+}
+
+/* Light/dark switch at the right edge of the header (theme.js) */
+.theme-toggle { flex-shrink: 0; background: none; border: none; padding: 0.2rem; line-height: 0; }
+.theme-toggle img { width: 1.8rem; height: 1.8rem; }
 
 body { margin: 0; }
 main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
@@ -198,7 +252,7 @@ form .chip, .chip {
 .category-icons::-webkit-scrollbar { display: none; }
 .category-icons button {
   pointer-events: auto; flex: none; width: 38px; height: 38px; padding: 4px; border-radius: 50%;
-  background: var(--background); border: 2px solid var(--background); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  background: var(--icon-background); border: 2px solid var(--icon-background); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 .category-icons button[hidden] { display: none; }
 .category-icons button img { width: 100%; height: 100%; display: block; }

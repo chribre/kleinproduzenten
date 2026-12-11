@@ -14,7 +14,7 @@ const start = hasPoint
 const map = new maplibregl.Map({
   container: mapElement,
   attributionControl: false, // credits are always visible as text (views/map-credit.ts)
-  style: mapElement.dataset.style,
+  style: document.documentElement.dataset.theme === 'dark' ? mapElement.dataset.styleDark : mapElement.dataset.style,
   center: start,
   zoom: hasPoint ? 15 : Number(mapElement.dataset.zoom),
 });

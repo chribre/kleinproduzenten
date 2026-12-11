@@ -26,6 +26,8 @@ export const config = {
   databaseUrl: read('DATABASE_URL'),
   port: Number(read('PORT', '3000')),
   mapStyleUrl: read('MAP_STYLE_URL', 'https://tiles.openfreemap.org/styles/liberty'),
+  // Map style in dark mode
+  mapStyleDarkUrl: read('MAP_STYLE_DARK_URL', 'https://tiles.openfreemap.org/styles/dark'),
   mapCenter: { lat: centerLat, lon: centerLon, zoom: centerZoom },
   // Time zone for dates shown on pages (servers usually run in UTC)
   timeZone: read('TIMEZONE', 'Europe/Berlin'),

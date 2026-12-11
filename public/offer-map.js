@@ -16,7 +16,7 @@ const isExact = mapElement.dataset.exact === 'yes';
 const map = new maplibregl.Map({
   container: mapElement,
   attributionControl: false, // credits are always visible as text (views/map-credit.ts)
-  style: mapElement.dataset.style,
+  style: document.documentElement.dataset.theme === 'dark' ? mapElement.dataset.styleDark : mapElement.dataset.style,
   center: position,
   zoom: 13,
   scrollZoom: false, // the mouse wheel scrolls the page, zooming only with the buttons

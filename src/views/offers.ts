@@ -33,7 +33,7 @@ export const mapHead = html`
 
 // Settings for the map script, as data attributes on the map element
 function mapAttributes() {
-  return html`data-style="${config.mapStyleUrl}"
+  return html`data-style="${config.mapStyleUrl}" data-style-dark="${config.mapStyleDarkUrl}"
     data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}"`;
 }
 

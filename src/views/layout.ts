@@ -36,6 +36,7 @@ export function layout(options: {
   <title>${title} · ${config.instanceName}</title>
   <link rel="stylesheet" href="${asset('style.css')}">
   <link rel="stylesheet" href="/instanz.css">
+  <script src="${asset('theme.js')}"></script>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#33691e">
   ${logo.then((path) => path ? html`
@@ -79,6 +80,8 @@ export function layout(options: {
           <a href="/registrieren" class="button">Mitmachen</a>`}
     </nav>
     </div>
+    <!-- Light/dark switch (public/theme.js), hidden until the script shows it -->
+    <button type="button" class="theme-toggle" hidden><img src="/static/symbole/mond.svg" alt=""></button>
   </header>
   <main>
     ${body}
