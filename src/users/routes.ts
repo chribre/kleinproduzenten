@@ -18,7 +18,7 @@ import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
 import { mapHead, offerDetail } from '../views/offers.ts';
-import { profileForm, profilePage } from '../views/profile.ts';
+import { profileForm, profilePage, remoteProfilePage, remoteUnreachable } from '../views/profile.ts';
 import { findActiveOffersOfUsername, findOffersOfUser, getOffer } from '../offers/repository.ts';
 import {
   MAX_GALLERY_IMAGES,
@@ -38,6 +38,8 @@ import { dashboard } from '../views/dashboard.ts';
 import { canSeeOffer, listMyGroups } from '../groups/repository.ts';
 import { followRemote, listRemoteFollows, unfollowRemote } from '../federation/follows.ts';
 import { findRemoteOffersOfFollowed } from '../federation/remote-offers.ts';
+import { loadRemoteProfile } from '../federation/remote-profile.ts';
+import { sql } from '../db.ts';
 import type { CurrentUser } from '../auth/sessions.ts';
 
 export const userRoutes = new Hono();
@@ -75,6 +77,34 @@ userRoutes.post('/folgen-extern', requireUser, async (c) => {
   const error = await followRemote(user, input);
   if (error) return c.html(await dashboardPage(user, error, input), 400);
   return c.redirect('/uebersicht#extern');
+});
+
+// Provider on another instance, e.g. /extern/gartenhof@ernte.dorf-b.de,
+// fetched live from there. Only for signed-in people.
+userRoutes.get('/extern/:handle{[a-zA-Z0-9_.-]+@[a-zA-Z0-9.:-]+}', requireUser, async (c) => {
+  const user = c.get('user')!;
+  const handle = (c.req.param('handle') ?? '').toLowerCase();
+  const profile = await loadRemoteProfile(handle);
+  if (!profile) {
+    // Not reachable: someone who follows them may unfollow here
+    const [followed] = await sql<{ actor_id: number; name: string }[]>`
+      SELECT remote_actors.id AS actor_id, remote_actors.name FROM remote_follows
+      JOIN remote_actors ON remote_actors.id = remote_follows.actor_id
+      WHERE remote_follows.user_id = ${user.id} AND lower(remote_actors.username || '@' || remote_actors.domain) = ${handle}
+    `;
+    return c.html(layout({ title: 'Nicht erreichbar', user, body: remoteUnreachable(handle, followed ?? null) }), 404);
+  }
+
+  // Offers known here (from a follow or a connected instance) get the message form here
+  const known = profile.offers.length === 0 ? [] : await sql<{ id: number; ap_id: string }[]>`
+    SELECT id, ap_id FROM remote_offers WHERE ap_id IN ${sql(profile.offers.map((offer) => offer.ap_id))}
+  `;
+  const [followed] = await sql<{ actor_id: number }[]>`
+    SELECT remote_follows.actor_id FROM remote_follows JOIN remote_actors ON remote_actors.id = remote_follows.actor_id
+    WHERE remote_follows.user_id = ${user.id} AND remote_actors.uri = ${profile.uri}
+  `;
+  const localIds = new Map(known.map((row) => [row.ap_id, row.id]));
+  return c.html(layout({ title: profile.name, user, body: remoteProfilePage(profile, localIds, followed?.actor_id ?? null) }));
 });
 
 userRoutes.post('/folgen-extern/:actorId{[0-9]+}/entfolgen', requireUser, async (c) => {

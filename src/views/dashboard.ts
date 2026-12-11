@@ -167,7 +167,7 @@ function remoteSection(options: Parameters<typeof dashboard>[0]) {
       const offers = remoteOffers.filter((offer) => offer.actor_id === account.actor_id);
       return html`
       <div class="followed-group">
-        <h3><a href="${account.url}" target="_blank" rel="noopener">${account.name}</a>
+        <h3><a href="/extern/${account.handle}">${account.name}</a>
           <span class="meta">@${account.handle}</span></h3>
         <form method="post" action="/folgen-extern/${account.actor_id}/entfolgen" class="inline">
           ${account.accepted ? '' : html`<span class="meta">wartet auf Bestätigung ·</span>`}

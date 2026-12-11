@@ -130,16 +130,23 @@ export async function handleActivity(incoming: Json, sender: RemoteActor): Promi
 // offers from its outbox (our outboxes list them as Notes).
 export async function importOutbox(instance: RemoteActor): Promise<void> {
   const actorDoc = await fetchJson(instance.uri);
-  let page = actorDoc ? await fetchJson(idOf(actorDoc['outbox'])) : null;
+  for (const note of actorDoc ? await fetchOutboxNotes(actorDoc) : []) await saveRemoteOffer(note, instance.domain);
+}
+
+// The Notes in an actor's outbox (first page, at most 500)
+export async function fetchOutboxNotes(actorDoc: Json): Promise<Json[]> {
+  let page = await fetchJson(idOf(actorDoc['outbox']));
   if (page && !Array.isArray(page['orderedItems']) && page['first']) {
     const first = page['first'];
     page = typeof first === 'string' ? await fetchJson(first) : (first as Json);
   }
   const items = Array.isArray(page?.['orderedItems']) ? (page!['orderedItems'] as unknown[]) : [];
+  const notes: Json[] = [];
   for (const item of items.slice(0, 500)) {
     if (!item || typeof item !== 'object') continue;
     const json = item as Json;
     const note = json['type'] === 'Note' ? json : (json['object'] as Json | undefined);
-    if (note && typeof note === 'object') await saveRemoteOffer(note, instance.domain);
+    if (note && typeof note === 'object') notes.push(note);
   }
+  return notes;
 }

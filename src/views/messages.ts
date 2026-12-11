@@ -71,7 +71,7 @@ export function conversationPage(conversation: Conversation, messages: Message[]
         ? html`Zum Angebot: <a href="${conversation.remote_offer_url}" target="_blank" rel="noopener">${conversation.offer_title}</a>`
         : html`Zum Angebot: ${conversation.offer_title} (nicht mehr da)`;
   const other = conversation.other_handle
-    ? html`<a href="${conversation.other_url ?? '#'}" target="_blank" rel="noopener">@${conversation.other_handle}</a>`
+    ? html`<a href="/extern/${conversation.other_handle}">@${conversation.other_handle}</a>`
     : html`<a href="/${conversation.other_username}">Anbieterseite</a>`;
 
   return html`

@@ -802,9 +802,11 @@ test('federation: users follow accounts on other instances, photos, messages, ad
   const remote = 'http://ernte.example/ap/u/hof';
   const remoteDoc = { id: remote, type: 'Person', preferredUsername: 'hof', name: 'Hof Ernte', url: 'http://ernte.example/hof', inbox: `${remote}/inbox`, publicKey: { id: `${remote}#main-key`, owner: remote, publicKeyPem: keys.publicKey } };
   let software = 'mastodon'; // what the remote server says it runs (NodeInfo)
+  let down = false; // the remote server does not answer
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (input: string | URL) => {
     const url = String(input);
+    if (down) return new Response('unavailable', { status: 503 });
     if (url.endsWith('/.well-known/nodeinfo')) return new Response(JSON.stringify({ links: [{ href: 'http://ernte.example/nodeinfo/2.1' }] }), { status: 200 });
     if (url.endsWith('/nodeinfo/2.1')) return new Response(JSON.stringify({ software: { name: software } }), { status: 200 });
     if (url.includes('/.well-known/webfinger')) return new Response(JSON.stringify({ links: [{ rel: 'self', type: 'application/activity+json', href: remote }] }), { status: 200 });
@@ -879,6 +881,16 @@ test('federation: users follow accounts on other instances, photos, messages, ad
     assert.match(thread, /Ja, &amp; gern!/);
     assert.match(thread, /Hof Ernte/);
     assert.match(thread, /@hof@ernte.example/);
+
+    // Their page here, fetched live; if their server does not answer, a notice with "unfollow"
+    const live = await (await app!.request('/extern/hof@ernte.example', { headers: { cookie } })).text();
+    assert.match(live, /Hof Ernte/);
+    assert.match(live, /Gefolgt ✓/);
+    down = true;
+    const offline = await app!.request('/extern/hof@ernte.example', { headers: { cookie } });
+    assert.equal(offline.status, 404);
+    assert.match(await offline.text(), /antwortet gerade nicht[\s\S]*Entfolgen/);
+    down = false;
 
     // A direct message from there without a known reference (e.g. Mastodon): a general conversation
     await deliver({ id: 'http://ernte.example/c3', type: 'Create', actor: remote, object: {

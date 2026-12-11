@@ -12,6 +12,8 @@ import { uploadUrl } from '../uploads.ts';
 import { requestForm } from './messages.ts';
 import { reportForm } from './report.ts';
 import type { Offer } from '../offers/repository.ts';
+import type { RemoteProfile } from '../federation/remote-profile.ts';
+import { formatRemainingUntil } from '../offers/format.ts';
 import { categoryColor, formatPrice, formatQuantity, formatRemaining, imageUrl, offerUrl } from '../offers/format.ts';
 import { errorList } from './layout.ts';
 
@@ -96,6 +98,65 @@ export function profilePage(options: {
   <script src="${asset('sticky-name.js')}"></script>
   <script src="${asset('compact-offers.js')}"></script>
   ${hasLocation ? html`<script src="${asset('offer-map.js')}"></script>` : ''}`;
+}
+
+// Provider on another instance, fetched live from there (federation/remote-profile.ts).
+// localIds: offers also known here (followed account), keyed by ActivityPub id:
+// those tiles open the message form here, the others the page there.
+// followedId: the actor id if the viewer follows them.
+export function remoteProfilePage(profile: RemoteProfile, localIds: Map<string, number>, followedId: number | null) {
+  return html`
+  <section class="profile">
+    <header class="profile-head">
+      ${profile.icon
+        ? html`<img class="avatar" src="${profile.icon}" alt="">`
+        : html`<span class="avatar initial" aria-hidden="true">${profile.name.charAt(0).toUpperCase()}</span>`}
+      <div>
+        <h1>${profile.name}</h1>
+        <p class="meta">@${profile.handle}</p>
+        <p><a href="${profile.url}" target="_blank" rel="noopener">Auf ${profile.domain} ansehen</a></p>
+        ${followedId
+          ? html`<form method="post" action="/folgen-extern/${followedId}/entfolgen" class="inline">
+              <button type="submit" class="secondary">Gefolgt ✓</button></form>`
+          : html`<form method="post" action="/folgen-extern" class="inline">
+              <input type="hidden" name="handle" value="${profile.handle}"><button type="submit">Folgen</button></form>`}
+      </div>
+    </header>
+    ${profile.bio ? html`<div class="description">${profile.bio}</div>` : ''}
+    <h2>Angebote (${profile.offers.length})</h2>
+    ${profile.offers.length === 0
+      ? html`<p class="meta">Gerade keine aktiven Angebote.</p>`
+      : html`<div class="profile-offers">${profile.offers.map((offer) => {
+          const localId = localIds.get(offer.ap_id);
+          return html`
+          <a class="offer-tile" href="${localId ? `/angebote/extern/${localId}` : offer.url}"
+            ${localId ? '' : html`target="_blank" rel="noopener"`}>
+            <img src="${offer.image_url || '/static/placeholder.svg'}" alt="" class="${offer.image_url ? '' : 'placeholder'}"
+              style="background:${categoryColor(offer.category)}">
+            <strong>${offer.title}</strong>
+            <span class="price">${offer.price}</span>
+            <span class="meta">${formatRemainingUntil(offer.ends_at)}</span>
+          </a>`;
+        })}</div>`}
+  </section>`;
+}
+
+// The other instance did not answer (or the account does not exist)
+export function remoteUnreachable(handle: string, followed: { actor_id: number; name: string } | null) {
+  const domain = handle.split('@')[1];
+  return html`
+  <h1>@${handle}</h1>
+  <p class="notice">${domain} antwortet gerade nicht, oder das Konto gibt es dort nicht mehr.</p>
+  ${followed
+    ? html`<p>Möchtest du ${followed.name || `@${handle}`} trotzdem weiter folgen? Sobald ${domain} wieder erreichbar ist,
+        kommen die Angebote wie gewohnt.</p>
+      <div class="card-actions">
+        <a class="button" href="/uebersicht#extern">Weiter folgen</a>
+        <form method="post" action="/folgen-extern/${followed.actor_id}/entfolgen" class="inline">
+          <button type="submit" class="secondary">Entfolgen</button>
+        </form>
+      </div>`
+    : html`<p><a href="/">Zur Karte</a></p>`}`;
 }
 
 // Image row below the header. A click opens the full-size image.

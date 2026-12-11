@@ -20,7 +20,7 @@ function escapeHtml(text: string): string {
 }
 
 // Plain text from the HTML of a post: line breaks kept, tags removed
-function htmlToText(content: string): string {
+export function htmlToText(content: string): string {
   return content
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>\s*<p[^>]*>/gi, '\n\n')

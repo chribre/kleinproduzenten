@@ -30,6 +30,7 @@ export type RemoteOffer = {
   ends_at: Date;
   image_url: string;
   provider_name: string;
+  provider_handle: string; // e.g. "gartenhof@ernte.dorf-b.de"
 };
 
 const MAX_DAYS = 100; // remote offers are shown at most this long without an update
@@ -38,11 +39,12 @@ function text(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
-// URL of the offer photo (first image attachment). Only https (http while
+// URL of the offer photo (first image attachment; field = 'icon' for an
+// actor's picture). Only https (http while
 // developing) and only from the offer's own server, so a note cannot make
 // browsers load pictures from anywhere else.
-function imageUrl(note: Record<string, unknown>, fromHost: string): string {
-  const attachments = Array.isArray(note['attachment']) ? note['attachment'] : [note['attachment']];
+export function imageUrl(note: Record<string, unknown>, fromHost: string, field = 'attachment'): string {
+  const attachments = Array.isArray(note[field]) ? note[field] : [note[field]];
   for (const item of attachments) {
     if (!item || typeof item !== 'object') continue;
     const attachment = item as Record<string, unknown>;
@@ -66,38 +68,61 @@ export async function isConnected(host: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-// Saves (or updates) an offer Note from another instance.
-// fromHost: host of the server that sent it; the note must come from there too.
-export async function saveRemoteOffer(note: Record<string, unknown>, fromHost: string): Promise<boolean> {
+export type ParsedOffer = {
+  ap_id: string; url: string; title: string; description: string; category: string; price: string; is_free: boolean;
+  place_name: string; lat: number; lon: number; published: Date; ends_at: Date; image_url: string; attributed_to: string;
+};
+
+// Reads an offer Note of another instance; null if it is not one.
+// fromHost: host of the server it came from; the note must belong to it.
+export function parseOffer(note: Record<string, unknown>, fromHost: string): ParsedOffer | null {
   const apId = text(note['id'], 500);
-  if (note['type'] !== 'Note' || !URL.canParse(apId) || new URL(apId).host !== fromHost) return false;
+  if (note['type'] !== 'Note' || !URL.canParse(apId) || new URL(apId).host !== fromHost) return null;
 
   // Only offers of our own software have a category; other posts are ignored
   const category = findCategory(text(note['category'], 50));
   const location = note['location'] as Record<string, unknown> | undefined;
   const point = { lat: Number(location?.['latitude']), lon: Number(location?.['longitude']) };
   const title = text(note['name'], 120);
-  if (!category || !title || !isValidPoint(point)) return false;
-
-  const author = await getRemoteActor(text(note['attributedTo'], 500));
-  if (!author || author.domain !== fromHost) return false;
+  if (!category || !title || !isValidPoint(point)) return null;
 
   const published = new Date(text(note['published'], 40));
   const latest = Date.now() + MAX_DAYS * 24 * 60 * 60 * 1000;
   const endTime = Date.parse(text(note['endTime'], 40));
-  const endsAt = new Date(Number.isFinite(endTime) ? Math.min(endTime, latest) : latest);
   const url = text(note['url'], 500);
+  return {
+    ap_id: apId,
+    url: URL.canParse(url) && new URL(url).host === fromHost ? url : apId,
+    title,
+    description: text(note['description'], 2000),
+    category: category.key,
+    price: text(note['price'], 100),
+    is_free: note['free'] === true,
+    place_name: text(location?.['name'], 100),
+    lat: point.lat,
+    lon: point.lon,
+    published: Number.isFinite(published.getTime()) ? published : new Date(),
+    ends_at: new Date(Number.isFinite(endTime) ? Math.min(endTime, latest) : latest),
+    image_url: imageUrl(note, fromHost),
+    attributed_to: text(note['attributedTo'], 500),
+  };
+}
 
-  const offerUrl = URL.canParse(url) && new URL(url).host === fromHost ? url : apId;
+// Saves (or updates) an offer Note from another instance.
+export async function saveRemoteOffer(note: Record<string, unknown>, fromHost: string): Promise<boolean> {
+  const offer = parseOffer(note, fromHost);
+  if (!offer) return false;
+  const author = await getRemoteActor(offer.attributed_to);
+  if (!author || author.domain !== fromHost) return false;
+
   await sql`
     INSERT INTO remote_offers
       (ap_id, actor_id, domain, url, title, description, category, price, is_free, place_name, location, published, ends_at,
        image_url)
     VALUES (
-      ${apId}, ${author.id}, ${fromHost}, ${offerUrl}, ${title}, ${text(note['description'], 2000)}, ${category.key},
-      ${text(note['price'], 100)}, ${note['free'] === true}, ${text(location?.['name'], 100)},
-      ${`SRID=4326;POINT(${point.lon} ${point.lat})`},
-      ${Number.isFinite(published.getTime()) ? published : new Date()}, ${endsAt}, ${imageUrl(note, fromHost)}
+      ${offer.ap_id}, ${author.id}, ${fromHost}, ${offer.url}, ${offer.title}, ${offer.description}, ${offer.category},
+      ${offer.price}, ${offer.is_free}, ${offer.place_name}, ${`SRID=4326;POINT(${offer.lon} ${offer.lat})`},
+      ${offer.published}, ${offer.ends_at}, ${offer.image_url}
     )
     ON CONFLICT (ap_id) DO UPDATE SET
       title = EXCLUDED.title, description = EXCLUDED.description, category = EXCLUDED.category,
@@ -143,7 +168,7 @@ export async function findRemoteOffersOfFollowed(userId: number): Promise<(Remot
   const offers = await sql<(RemoteOffer & { actor_id: number })[]>`
     SELECT remote_offers.id, ap_id, remote_offers.domain, remote_offers.url, title, description, category,
            price, is_free, place_name, ends_at, image_url, remote_offers.actor_id,
-           ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon, remote_actors.name AS provider_name
+           ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon, remote_actors.name AS provider_name, remote_actors.username || '@' || remote_actors.domain AS provider_handle
     FROM remote_offers JOIN remote_actors ON remote_actors.id = remote_offers.actor_id
     WHERE ends_at > now()
       AND remote_offers.actor_id IN (SELECT actor_id FROM remote_follows WHERE user_id = ${userId} AND accepted)
@@ -163,7 +188,7 @@ export async function findRemoteOffersOnMap(filter: MapFilter, viewerId: number 
     SELECT remote_offers.id, ap_id, remote_offers.domain, remote_offers.url, title, description, category,
            price, is_free, place_name, ends_at, image_url,
            ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon,
-           remote_actors.name AS provider_name
+           remote_actors.name AS provider_name, remote_actors.username || '@' || remote_actors.domain AS provider_handle
     FROM remote_offers JOIN remote_actors ON remote_actors.id = remote_offers.actor_id
     WHERE ends_at > now() AND ${visibleTo(viewerId)}
       ${filter.bbox
@@ -187,7 +212,7 @@ export async function findRemoteOffer(id: number, viewerId: number): Promise<(Re
   const offers = await sql<(RemoteOffer & { actor_id: number })[]>`
     SELECT remote_offers.id, ap_id, remote_offers.domain, remote_offers.url, title, description, category,
            price, is_free, place_name, ends_at, image_url, remote_offers.actor_id,
-           ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon, remote_actors.name AS provider_name
+           ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon, remote_actors.name AS provider_name, remote_actors.username || '@' || remote_actors.domain AS provider_handle
     FROM remote_offers JOIN remote_actors ON remote_actors.id = remote_offers.actor_id
     WHERE remote_offers.id = ${id} AND ends_at > now() AND ${visibleTo(viewerId)}
   `;

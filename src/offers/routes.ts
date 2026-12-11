@@ -202,6 +202,7 @@ function remoteFeature(offer: RemoteOffer) {
       exact: false,
       username: '',
       displayName: offer.provider_name,
+      handle: offer.provider_handle,
       badges: [],
     },
   };

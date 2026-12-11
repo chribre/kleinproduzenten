@@ -40,7 +40,6 @@ export type Conversation = {
   other_name: string;
   other_username: string | null; // null if the other person is on another server
   other_handle: string | null; // e.g. "gartenhof@ernte.dorf-b.de" for people on another server
-  other_url: string | null; // their page on the other server
   remote_offer_url: string | null; // the offer on the other server
 };
 
@@ -169,7 +168,7 @@ export async function getConversation(conversationId: number, userId: number): P
     SELECT c.id, c.offer_id, c.offer_title, c.is_general,
            provider.username AS provider_username,
            ${otherName} AS other_name, other.username AS other_username,
-           remote.username || '@' || remote.domain AS other_handle, NULLIF(remote.url, '') AS other_url,
+           remote.username || '@' || remote.domain AS other_handle,
            remote_offers.url AS remote_offer_url
     FROM conversations c
     LEFT JOIN users provider ON provider.id = c.provider_id

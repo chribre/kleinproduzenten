@@ -4,7 +4,7 @@
 // routes. This file does not start a server, so tests can call the app
 // directly. The server is started in server.ts.
 
-import { Hono } from 'hono';
+import { Hono, type Context, type Next } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
@@ -27,6 +27,16 @@ import { groupRoutes } from './groups/routes.ts';
 import { layout, notFound } from './views/layout.ts';
 
 export const app = new Hono();
+
+// Offer photos (uploads, sample images) may be shown by other instances
+// (federation): allow loading them from other sites. Registered before the
+// security headers so it runs after them and replaces their "same-origin".
+const sharedImages = async (c: Context, next: Next) => {
+  await next();
+  c.header('Cross-Origin-Resource-Policy', 'cross-origin');
+};
+app.use('/uploads/*', sharedImages);
+app.use('/static/beispiele/*', sharedImages);
 
 // Security headers (e.g. the page may not be embedded in other sites)
 app.use(secureHeaders({ contentSecurityPolicy: undefined }));

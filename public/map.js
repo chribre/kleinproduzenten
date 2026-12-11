@@ -733,7 +733,10 @@ function offerDetails(feature) {
   // Provider as a link to the provider page (offers from other instances: name and server)
   const providerValue = element('dd');
   if (offer.remote) {
-    providerValue.append(`${offer.displayName} · ${offer.domain}`);
+    // Their page here, fetched live from the other instance
+    const remoteLink = element('a', '', offer.displayName);
+    remoteLink.href = `/extern/${offer.handle}`;
+    providerValue.append(remoteLink, ` · ${offer.domain}`);
   } else {
     const providerLink = element('a', '', offer.displayName);
     providerLink.href = `/${offer.username}`;
