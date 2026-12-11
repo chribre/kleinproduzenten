@@ -620,7 +620,7 @@ ul.badges li a:hover { text-decoration: underline; }
 .badge-explanations > div { padding: 0.5rem 0; border-bottom: 1px solid var(--border); scroll-margin-top: 4.5rem; }
 .badge-explanations > div:target { background: var(--green-light); }
 .badge-explanations dt { font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
-.badge-explanations dt img { height: 1.8em; width: auto; max-width: 4em; object-fit: contain; }
+.badge-explanations dt img { height: 5em; width: auto; max-width: 4em; object-fit: contain; }
 .badge-explanations dd { margin: 0.2rem 0 0; }
 
 /* Two-factor setup (/profil/sicherheit) */
