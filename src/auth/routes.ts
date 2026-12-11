@@ -33,26 +33,40 @@ export const authRoutes = new Hono();
 
 // ---------- Register ----------
 
-function registerForm(values: Record<string, string>, errors: string[], settings: Settings) {
+// Errors are keyed by field name and shown right below that field
+type FieldErrors = Record<string, string>;
+
+function fieldError(errors: FieldErrors, name: string) {
+  return errors[name] ? html`<span class="field-error" role="alert">${errors[name]}</span>` : '';
+}
+
+function registerForm(values: Record<string, string>, errors: FieldErrors, settings: Settings) {
+  const invalid = (name: string) => (errors[name] ? 'true' : 'false');
   return html`
   <h1>Mitmachen</h1>
   ${settings.registration_mode === 'antrag'
     ? html`<p class="hint">Neue Konten werden auf dieser Instanz erst von der Instanzleitung freigegeben.</p>`
     : ''}
-  ${errorList(errors)}
+  ${Object.keys(errors).length > 0 ? html`<p class="errors" role="alert">Bitte prüfe die rot markierten Angaben.</p>` : ''}
   <form method="post" action="/registrieren" class="narrow">
     <input type="hidden" name="einladung" value="${values['einladung'] ?? ''}">
     <label>Name, der anderen angezeigt wird
-      <input name="display_name" required maxlength="60" value="${values['display_name'] ?? ''}" placeholder="z. B. Gartenhof Müller">
+      <input name="display_name" required maxlength="60" value="${values['display_name'] ?? ''}" placeholder="z. B. Gartenhof Müller" aria-invalid="${invalid('display_name')}">
+      ${fieldError(errors, 'display_name')}
     </label>
-    <label>Benutzername (3–30 Zeichen: Kleinbuchstaben, Ziffern, _)
-      <input name="username" required pattern="[a-z0-9_]{3,30}" value="${values['username'] ?? ''}">
+    <label>Benutzername
+      <input name="username" required pattern="[A-Za-z0-9_]{3,30}" value="${values['username'] ?? ''}" aria-invalid="${invalid('username')}"
+        title="3 bis 30 Zeichen: Buchstaben a–z ohne Umlaute, Ziffern und _" autocapitalize="none" spellcheck="false">
+      ${fieldError(errors, 'username')}
+      <span class="hint">Deine Adresse hier, z. B. gartenhof_mueller. Erlaubt sind a–z ohne Umlaute, Ziffern und _ (3 bis 30 Zeichen), keine Leerzeichen. Großbuchstaben werden klein geschrieben.</span>
     </label>
     <label>E-Mail-Adresse
-      <input name="email" type="email" required value="${values['email'] ?? ''}">
+      <input name="email" type="email" required value="${values['email'] ?? ''}" aria-invalid="${invalid('email')}">
+      ${fieldError(errors, 'email')}
     </label>
     <label>Passwort (mindestens 10 Zeichen)
-      <input name="password" type="password" required minlength="10" autocomplete="new-password">
+      <input name="password" type="password" required minlength="10" autocomplete="new-password" aria-invalid="${invalid('password')}">
+      ${fieldError(errors, 'password')}
     </label>
     <fieldset>
       <legend>Standort</legend>
@@ -61,22 +75,26 @@ function registerForm(values: Record<string, string>, errors: string[], settings
         Öffentlich gezeigt wird nur ein Umkreis von etwa 400 m.</p>
       <div id="pick-map" class="map small" data-style="${config.mapStyleUrl}" data-style-dark="${config.mapStyleDarkUrl}"
         data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}">${mapCredit()}</div>
+      ${fieldError(errors, 'location')}
       <input type="hidden" name="lat" id="lat" value="${values['lat'] ?? ''}">
       <input type="hidden" name="lon" id="lon" value="${values['lon'] ?? ''}">
       <label>Ortsname
-        <input name="place_name" required maxlength="100" value="${values['place_name'] ?? ''}" placeholder="z. B. Mirow">
+        <input name="place_name" required maxlength="100" value="${values['place_name'] ?? ''}" placeholder="z. B. Mirow" aria-invalid="${invalid('place_name')}">
+        ${fieldError(errors, 'place_name')}
       </label>
     </fieldset>
     ${settings.registration_mode === 'antrag'
       ? html`<label>Kurz zu dir: Warum möchtest du mitmachen?
-          <textarea name="application_text" rows="3" maxlength="1000" required>${values['application_text'] ?? ''}</textarea>
+          <textarea name="application_text" rows="3" maxlength="1000" required aria-invalid="${invalid('application_text')}">${values['application_text'] ?? ''}</textarea>
+          ${fieldError(errors, 'application_text')}
         </label>`
       : ''}
     ${settings.house_rules
       ? html`<fieldset>
           <legend>Hausregeln</legend>
           <div class="description rules">${settings.house_rules}</div>
-          <label class="check"><input type="checkbox" name="accept_rules" required> Ich habe die Hausregeln gelesen und halte mich daran.</label>
+          <label class="check"><input type="checkbox" name="accept_rules" required ${values['accept_rules'] === 'on' ? 'checked' : ''}> Ich habe die Hausregeln gelesen und halte mich daran.</label>
+          ${fieldError(errors, 'accept_rules')}
         </fieldset>`
       : ''}
     <button type="submit" class="button">${settings.registration_mode === 'antrag' ? 'Antrag stellen' : 'Konto anlegen'}</button>
@@ -103,7 +121,7 @@ authRoutes.get('/registrieren', async (c) => {
   const settings = await getSettings();
   const invite = c.req.query('einladung') ?? '';
   const closed = await registrationClosedReason(settings, invite);
-  const body = closed ? closedPage(closed) : registerForm({ einladung: invite }, [], settings);
+  const body = closed ? closedPage(closed) : registerForm({ einladung: invite }, {}, settings);
   return c.html(layout({ title: 'Mitmachen', user: c.get('user'), head: mapHead, body }));
 });
 
@@ -121,25 +139,27 @@ authRoutes.post('/registrieren', async (c) => {
   const placeName = (form['place_name'] ?? '').trim();
   const location = { lat: Number(form['lat']), lon: Number(form['lon']) };
 
-  const errors: string[] = [];
-  if (displayName.length < 2 || displayName.length > 60) errors.push('Bitte einen Namen mit 2 bis 60 Zeichen angeben.');
-  if (!/^[a-z0-9_]{3,30}$/.test(username)) errors.push('Der Benutzername darf nur Kleinbuchstaben, Ziffern und _ enthalten (3–30 Zeichen).');
-  if (RESERVED_USERNAMES.has(username)) errors.push('Dieser Benutzername ist für die Seite reserviert. Bitte einen anderen wählen.');
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push('Bitte eine gültige E-Mail-Adresse angeben.');
-  if (password.length < 10) errors.push('Das Passwort muss mindestens 10 Zeichen lang sein.');
+  const errors: FieldErrors = {};
+  if (displayName.length < 2 || displayName.length > 60) errors['display_name'] = 'Bitte einen Namen mit 2 bis 60 Zeichen angeben.';
+  if (!/^[a-z0-9_]{3,30}$/.test(username)) errors['username'] = 'Der Benutzername darf nur a–z ohne Umlaute, Ziffern und _ enthalten (3 bis 30 Zeichen, keine Leerzeichen).';
+  else if (RESERVED_USERNAMES.has(username)) errors['username'] = 'Dieser Benutzername ist für die Seite reserviert. Bitte einen anderen wählen.';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors['email'] = 'Bitte eine gültige E-Mail-Adresse angeben.';
+  if (password.length < 10) errors['password'] = 'Das Passwort muss mindestens 10 Zeichen lang sein.';
   // The site is map based, so a location is required
-  if (!form['lat'] || !form['lon'] || !isValidPoint(location)) errors.push('Bitte tippe auf der Karte auf deinen Standort.');
-  if (placeName.length === 0 || placeName.length > 100) errors.push('Bitte einen Ortsnamen angeben (höchstens 100 Zeichen).');
-  if (settings.house_rules && form['accept_rules'] !== 'on') errors.push('Bitte bestätige die Hausregeln.');
+  if (!form['lat'] || !form['lon'] || !isValidPoint(location)) errors['location'] = 'Bitte tippe auf der Karte auf deinen Standort.';
+  if (placeName.length === 0 || placeName.length > 100) errors['place_name'] = 'Bitte einen Ortsnamen angeben (höchstens 100 Zeichen).';
+  if (settings.house_rules && form['accept_rules'] !== 'on') errors['accept_rules'] = 'Bitte bestätige die Hausregeln.';
   const applicationText = (form['application_text'] ?? '').trim().slice(0, 1000);
-  if (settings.registration_mode === 'antrag' && !applicationText) errors.push('Bitte schreib kurz, warum du mitmachen möchtest.');
+  if (settings.registration_mode === 'antrag' && !applicationText) errors['application_text'] = 'Bitte schreib kurz, warum du mitmachen möchtest.';
 
-  if (errors.length === 0) {
-    const taken = await sql`SELECT 1 FROM users WHERE username = ${username} OR email = ${email}`;
-    if (taken.length > 0) errors.push('Benutzername oder E-Mail-Adresse ist schon vergeben.');
-  }
+  // Already taken? Checked together with the rest, so all problems show at once
+  const [taken] = await sql<{ username: boolean; email: boolean }[]>`
+    SELECT bool_or(username = ${username}) AS username, bool_or(email = ${email}) AS email
+    FROM users WHERE username = ${username} OR email = ${email}`;
+  if (taken?.username && !errors['username']) errors['username'] = `Den Benutzernamen „${username}“ gibt es schon. Bitte einen anderen wählen.`;
+  if (taken?.email && !errors['email']) errors['email'] = 'Mit dieser E-Mail-Adresse gibt es schon ein Konto. Melde dich damit an.';
 
-  if (errors.length > 0) {
+  if (Object.keys(errors).length > 0) {
     return c.html(layout({ title: 'Mitmachen', user: null, head: mapHead, body: registerForm(form, errors, settings) }), 400);
   }
 
