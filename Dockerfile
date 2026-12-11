@@ -13,6 +13,7 @@ RUN npm ci --omit=dev
 COPY migrations ./migrations
 COPY public ./public
 COPY src ./src
+COPY texte ./texte
 
 ENV NODE_ENV=production
 EXPOSE 3000

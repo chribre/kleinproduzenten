@@ -66,9 +66,14 @@ export function adminPage(data: {
         <span class="hint">Ohne Anmeldung sind nur Anmelden, Registrieren und „Über“ (Hausregeln, Impressum) erreichbar.
           Die Instanz tauscht dann nichts mit anderen Servern aus.</span>
       </fieldset>
+      <label>Text auf „Über“
+        <textarea name="about_text" rows="4" maxlength="5000" placeholder="Worum geht es auf dieser Instanz?">${settings.about_text}</textarea>
+        <span class="hint">Einleitung oben auf der Seite „Über“. Feld leeren und speichern: zurück zum Standardtext.</span>
+      </label>
       <label>Hausregeln
         <textarea name="house_rules" rows="8" maxlength="10000" placeholder="Was ist hier erlaubt, was nicht?">${settings.house_rules}</textarea>
-        <span class="hint">Stehen auf der Seite „Über“. Bei der Registrierung muss man sie bestätigen.</span>
+        <span class="hint">Stehen auf der Seite „Über“. Bei der Registrierung muss man sie bestätigen.
+          Feld leeren und speichern: zurück zu den Standardregeln.</span>
       </label>
       <label>Ausschlussliste (ein Begriff pro Zeile)
         <textarea name="blocked_terms" rows="5" maxlength="5000" placeholder="z. B. Rohmilch&#10;Pilze">${settings.blocked_terms}</textarea>

@@ -37,7 +37,7 @@
 - Rollen vergeben.
 - Registrierung: offen, auf Antrag, nur mit Einladungslink oder geschlossen.
 - Private Instanz: alles nur für Angemeldete, keine Föderation.
-- Hausregeln (auf „Über“, bei der Registrierung zu bestätigen), Ausschlussliste von Begriffen, Impressum.
+- Texte: Einleitung auf „Über“, Hausregeln (auf „Über“, bei der Registrierung zu bestätigen), Impressum. Einleitung und Hausregeln haben Standardtexte im Ordner `texte/` (versioniert im Repo); Admins ersetzen sie im Adminpanel, ein geleertes Feld stellt den Standard wieder her. Dazu eine Ausschlussliste von Begriffen.
 - Eigenes CSS, z. B. `:root { --green: #6a1b9a; }` für eine andere Hauptfarbe.
 - Logo: steht neben dem Namen in der Kopfzeile. Der Browser rechnet daraus beim Hochladen alle Größen aus (Tab-Symbol, Handy-Symbol, Vorschaubild für geteilte Links, Bild des Instanz-Akteurs). Die Seite lässt sich als Web-App auf dem Handy installieren („Zum Startbildschirm hinzufügen“).
 - Auszeichnungen, Einladungslinks.

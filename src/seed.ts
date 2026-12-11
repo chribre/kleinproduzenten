@@ -372,16 +372,9 @@ await updateProfile(admin!.id, {
 // Sample settings, only if nothing is set yet
 await sql`
   UPDATE instance_settings SET
-    house_rules = ${[
-      '1. Angeboten wird nur, was selbst angebaut, gesammelt oder verarbeitet wurde.',
-      '2. Kein Weiterverkauf von Ware aus dem Supermarkt oder Großhandel.',
-      '3. Leicht verderbliche Lebensmittel mit Herkunft und Datum beschreiben.',
-      '4. Freundlich bleiben. Wer eine Abholung nicht schafft, sagt ab.',
-      '5. Wurst und Fleisch nur von gewerblichen Betrieben mit Zulassung (Kontoart „gewerblich“).',
-    ].join('\n')},
     blocked_terms = ${['Rohmilch', 'Hackfleisch', 'Wildpilze'].join('\n')},
     imprint = ${'BEISPIEL – bitte im Adminpanel durch die echten Angaben ersetzen.\nName der Instanzleitung\nStraße und Hausnummer\nPLZ Ort\nE-Mail-Adresse'}
-  WHERE id = 1 AND house_rules = ''
+  WHERE id = 1 AND imprint = ''
 `;
 
 await sql`DELETE FROM news WHERE author_id IS NULL`;

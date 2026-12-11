@@ -32,7 +32,7 @@ before(async () => {
   if (!sql || !migrate) return;
   await migrate();
   await sql`TRUNCATE users, sessions, email_tokens, recovery_codes, offers, conversations, messages, profile_images, follows, invites, reports, news, badges, remote_actors, deliveries, groups RESTART IDENTITY CASCADE`;
-  await sql`UPDATE instance_settings SET registration_mode = 'offen', house_rules = '', imprint = '', blocked_terms = '', blocked_domains = '', federation_mode = 'blocklist', allowed_domains = '', is_private = false, logo_path = NULL`;
+  await sql`UPDATE instance_settings SET registration_mode = 'offen', about_text = '', house_rules = '', imprint = '', blocked_terms = '', blocked_domains = '', federation_mode = 'blocklist', allowed_domains = '', is_private = false, logo_path = NULL`;
 });
 
 after(async () => {
@@ -62,6 +62,7 @@ test('from account to offer on the map', { skip }, async () => {
     lat: '53.5',
     lon: '12.7',
     place_name: 'Teststadt',
+    accept_rules: 'on',
   });
   assert.equal(register.status, 302);
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!;
@@ -149,6 +150,7 @@ async function register(username: string) {
     lat: '53.5',
     lon: '12.7',
     place_name: 'Teststadt',
+    accept_rules: 'on',
   });
   return response.headers.get('set-cookie')!.split(';')[0]!;
 }
@@ -202,6 +204,7 @@ test('reserved usernames are rejected', { skip }, async () => {
     lat: '53.5',
     lon: '12.7',
     place_name: 'Teststadt',
+    accept_rules: 'on',
   });
   assert.equal(response.status, 400);
   assert.match(await response.text(), /reserviert/);
@@ -380,6 +383,7 @@ const newUser = (username: string, extra: Record<string, string> = {}) => ({
   lat: '53.5',
   lon: '12.7',
   place_name: 'Teststadt',
+  accept_rules: 'on', // there are always house rules (default: texte/hausregeln.txt)
   ...extra,
 });
 
@@ -393,7 +397,7 @@ test('instance settings only for admins, settings appear on the about page', { s
 
   const saved = await post(
     '/admin/einstellungen',
-    { registration_mode: 'offen', house_rules: 'Nur Selbstgemachtes.', blocked_terms: '', imprint: 'Verein Beispiel e. V.' },
+    { registration_mode: 'offen', about_text: 'Gemüse aus Testdorf.', house_rules: 'Nur Selbstgemachtes.', blocked_terms: '', imprint: 'Verein Beispiel e. V.' },
     admin.cookie,
   );
   assert.equal(saved.status, 302);
@@ -437,9 +441,22 @@ test('instance settings only for admins, settings appear on the about page', { s
   await setSettings({});
 });
 
+test('default texts from texte/ until admins replace them', { skip }, async () => {
+  await setSettings({});
+  assert.match(await (await app!.request('/ueber')).text(), /Respektvoller Umgang/);
+  // Saving the default text unchanged keeps the field empty, so later updates of the default apply
+  const admin = await login('garten@example.org');
+  const rules = (await sql!`SELECT house_rules FROM instance_settings`)[0]!;
+  assert.equal(rules['house_rules'], '');
+  const { DEFAULT_TEXTS } = await import('../src/admin/texts.ts');
+  await post('/admin/einstellungen', { registration_mode: 'offen', house_rules: DEFAULT_TEXTS.house_rules, about_text: '' }, admin.cookie);
+  const after = (await sql!`SELECT house_rules, about_text FROM instance_settings`)[0]!;
+  assert.deepEqual([after['house_rules'], after['about_text']], ['', '']);
+});
+
 test('house rules must be accepted when registering', { skip }, async () => {
   await setSettings({ rules: 'Seid nett.' });
-  const without = await post('/registrieren', newUser('regellos'));
+  const without = await post('/registrieren', newUser('regellos', { accept_rules: '' }));
   assert.equal(without.status, 400);
   assert.match(await without.text(), /Bitte bestätige die Hausregeln/);
   const withRules = await post('/registrieren', newUser('regeltreu', { accept_rules: 'on' }));
@@ -1063,7 +1080,7 @@ test('with mail: confirm the address, then reset the password', { skip }, async 
   await withMail(async (outbox) => {
     const fields = {
       display_name: 'Mail Test', username: 'mailtest', email: 'MailTest@example.org', password: 'ein-langes-passwort',
-      lat: '53.5', lon: '12.7', place_name: 'Teststadt',
+      lat: '53.5', lon: '12.7', place_name: 'Teststadt', accept_rules: 'on',
     };
     const login = (password = fields.password) => post('/anmelden', { email: 'mailtest@example.org', password });
 

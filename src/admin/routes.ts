@@ -1,7 +1,7 @@
 // Instance settings (/admin): admins only (the first account of an instance becomes admin).
 //
 //   GET  /admin                                  everything on one page
-//   POST /admin/einstellungen                    registration mode, private instance, house rules, blocked terms, imprint, custom CSS
+//   POST /admin/einstellungen                    registration mode, private instance, about text, house rules, blocked terms, imprint, custom CSS
 //   POST /admin/einladungen                      create an invite link
 //   POST /admin/einladungen/:code/loeschen
 //   POST /admin/moderation                       grant the moderator role (reports, applications, accounts: see /moderation)
@@ -98,6 +98,7 @@ adminRoutes.post('/admin/einstellungen', async (c) => {
   const mode = field('registration_mode', 20);
   await updateSettings({
     registration_mode: (mode in REGISTRATION_MODES ? mode : 'offen') as RegistrationMode,
+    about_text: field('about_text', 5000),
     house_rules: field('house_rules', 10000),
     imprint: field('imprint', 5000),
     blocked_terms: field('blocked_terms', 5000),

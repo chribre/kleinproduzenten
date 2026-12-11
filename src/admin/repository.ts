@@ -3,6 +3,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { sql } from '../db.ts';
+import { storedText, withDefault } from './texts.ts';
 
 // ---------- Settings ----------
 
@@ -16,6 +17,7 @@ export type RegistrationMode = keyof typeof REGISTRATION_MODES;
 
 export type Settings = {
   registration_mode: RegistrationMode;
+  about_text: string; // introduction on /ueber
   house_rules: string;
   imprint: string;
   blocked_terms: string;
@@ -28,16 +30,17 @@ export type Settings = {
 
 export async function getSettings(): Promise<Settings> {
   const [row] = await sql<Settings[]>`
-    SELECT registration_mode, house_rules, imprint, blocked_terms, custom_css, blocked_domains, federation_mode, allowed_domains, is_private FROM instance_settings WHERE id = 1
+    SELECT registration_mode, about_text, house_rules, imprint, blocked_terms, custom_css, blocked_domains, federation_mode, allowed_domains, is_private FROM instance_settings WHERE id = 1
   `;
-  return row!;
+  return { ...row!, about_text: withDefault('about_text', row!.about_text), house_rules: withDefault('house_rules', row!.house_rules) };
 }
 
 export async function updateSettings(settings: Omit<Settings, 'blocked_domains' | 'federation_mode' | 'allowed_domains'>): Promise<void> {
   await sql`
     UPDATE instance_settings SET
       registration_mode = ${settings.registration_mode},
-      house_rules = ${settings.house_rules},
+      about_text = ${storedText('about_text', settings.about_text)},
+      house_rules = ${storedText('house_rules', settings.house_rules)},
       imprint = ${settings.imprint},
       blocked_terms = ${settings.blocked_terms},
       custom_css = ${settings.custom_css},

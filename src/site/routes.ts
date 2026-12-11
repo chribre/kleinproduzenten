@@ -7,7 +7,8 @@
 //   GET /logo/:size        logo of the instance in one size (instance settings)
 //   GET /manifest.webmanifest   makes the site installable as an app
 //
-// Admins maintain house rules and imprint in the instance settings (/admin).
+// Admins maintain the introduction, house rules and imprint in the instance
+// settings (/admin). The rest of /ueber describes the software and stays fixed.
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -100,18 +101,16 @@ siteRoutes.get('/neuigkeiten/:id{[0-9]+}', async (c) => {
 siteRoutes.get('/ueber', async (c) => {
   const settings = await getSettings();
   const badges = await listBadges();
-  // Note for empty fields: only admins can fill them in
+  // Note for an empty imprint: only admins can fill it in
   const missing = (what: string) => html`<p class="meta">${what} wurde noch nicht eingetragen. Admins pflegen das unter „Admin“ → „Einstellungen“.</p>`;
 
   const body = html`
     <h1>Über ${config.instanceName}</h1>
-    <p>Hier bieten Menschen aus der Region an, was sie selbst anbauen oder verarbeiten:
-      Ernteüberschüsse, Eingemachtes, Eier, Honig und mehr. Die Karte zeigt, was es gerade wo gibt.
-      Kontakt und Abholung laufen direkt zwischen Anbietenden und Interessierten.</p>
+    <p class="description">${settings.about_text}</p>
     <p>Orte werden öffentlich nur ungefähr gezeigt (Umkreis von etwa 400 m), außer jemand gibt den genauen Ort frei.</p>
 
     <h2 id="hausregeln">Hausregeln</h2>
-    ${settings.house_rules.trim() ? html`<p class="description">${settings.house_rules}</p>` : missing('Die Hausregeln')}
+    <p class="description">${settings.house_rules}</p>
 ${badges.length > 0
   ? html`
     <h2 id="auszeichnungen">Auszeichnungen</h2>

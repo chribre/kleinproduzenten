@@ -24,13 +24,14 @@ src/
   products/        Produktliste mit Saison, Produkt im Titel erkennen
   news/            Markdown für Neuigkeiten
   site/            Neuigkeiten, Über, /instanz.css
-  admin/           Instanz-Einstellungen, Meldungen
+  admin/           Instanz-Einstellungen, Meldungen, Standardtexte (texts.ts)
   moderation/      Moderationsseite, Warnungen
   federation/      ActivityPub, siehe foederation.md
   views/           HTML der Seiten
 
 migrations/        Datenbankschema: 001_schema.sql, danach eine Datei pro Änderung
 public/            CSS, Browser-Skripte (map.js = Startseite), Symbole, Beispielbilder
+texte/             Standardtexte (Über, Hausregeln), im Adminpanel ersetzbar
 test/              Automatische Tests
 ```
 
