@@ -69,7 +69,7 @@ export function moderationPage(data: {
     ${claims.length === 0
       ? html`<p class="meta">Noch niemand hat ein geschütztes Siegel ausgewählt.</p>`
       : html`<input type="search" class="table-search" data-filter="pruef-tabelle" placeholder="Anbieter oder Auszeichnung suchen …" aria-label="Auszeichnungen durchsuchen">
-        <table class="accounts" id="pruef-tabelle">
+        <table class="accounts" id="pruef-tabelle" data-limit="10">
           <thead><tr><th>Anbieter</th><th>Auszeichnung</th><th>Status</th><th></th></tr></thead>
           <tbody>${claims.map(
             (c) => html`<tr>
