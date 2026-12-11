@@ -17,8 +17,6 @@ Die gleiche Liste steht für Besuchende auf der Seite „Über“ (`src/site/rou
 | [tsx](https://tsx.is/) mit [esbuild](https://esbuild.github.io/) | Startet den TypeScript-Code | MIT |
 | [TypeScript](https://www.typescriptlang.org/) | Typprüfung (nur Entwicklung) | Apache-2.0 |
 
-Leaflet wird nicht verwendet.
-
 ## Programme im Betrieb (Docker)
 
 | Name | Wofür | Lizenz |

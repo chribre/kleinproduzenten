@@ -4,14 +4,14 @@ Kartenbasierte Kleinanzeigen für Lebensmittel aus Garten und Hof: Ernteübersch
 
 ## Installation
 
-Auf einem Server mit Docker, dessen Domain auf ihn zeigt:
+Auf einem Server mit Docker, dessen Domain auf ihn zeigt, als normaler Nutzer:
 
 ```sh
 git clone <repository> kleinproduzenten && cd kleinproduzenten
 ./install.sh
 ```
 
-Das erste Konto, das sich registriert, wird Admin. Details: [docs/installation.md](docs/installation.md).
+Aktualisieren: `git pull && ./install.sh`. Das erste Konto, das sich registriert, wird Admin. Details: [docs/installation.md](docs/installation.md).
 
 ## Dokumentation
 

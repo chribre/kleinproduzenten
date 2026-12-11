@@ -16,8 +16,6 @@ Instanzen sprechen ActivityPub, wie Mastodon. Die Umsetzung steht in `src/federa
 
 Fotos von Angeboten anderer Instanzen lädt der Browser direkt von dort. Diese Instanz übernimmt nur Bildadressen vom Server des Angebots selbst (`https://`), keine von Dritten. Damit das geht, erlauben `/uploads/` und die Beispielbilder das Laden von anderen Seiten (`Cross-Origin-Resource-Policy: cross-origin`). Die andere Instanz sieht dabei, wie bei jedem Bild, die IP-Adresse der Besucherin; die Seite, von der aus geladen wird, verrät der Browser nicht (`Referrer-Policy: no-referrer`). Antwortet der Server nicht, erscheint der Platzhalter in der Kategoriefarbe. Die Ausnahme gilt nur für diese Fotos; Skripte, Schriften und Symbole kommen weiterhin nur vom eigenen Server.
 
-Möglich wäre später ein Zwischenspeicher auf dem eigenen Server (etwa 50 Zeilen: Bild abholen, Größe und Typ prüfen, ablegen). Dann sähe die andere Instanz keine IP-Adressen mehr.
-
 ## Technik in Kürze
 
 | Teil | Datei |
