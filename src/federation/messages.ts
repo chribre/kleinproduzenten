@@ -6,6 +6,7 @@
 // later messages to the message before. Mastodon users can write to
 // providers here too; their replies arrive the same way.
 
+import { notifyLater } from '../messages/notify.ts';
 import { sql } from '../db.ts';
 import { MAX_MESSAGE_LENGTH } from '../messages/repository.ts';
 import type { RemoteActor } from './actors.ts';
@@ -121,13 +122,15 @@ export async function receiveMessage(note: Json, sender: RemoteActor): Promise<v
   if (!body) return;
 
   const conversationId = await findOrStartConversation(idOf(note['inReplyTo']), recipient.id, sender.id);
-  await sql.begin(async (tx) => {
+  const isNew = await sql.begin(async (tx) => {
     const inserted = await tx`
       INSERT INTO messages (conversation_id, sender_id, body, ap_id) VALUES (${conversationId}, NULL, ${body}, ${apId})
       ON CONFLICT (ap_id) DO NOTHING
     `;
     if (inserted.count > 0) await tx`UPDATE conversations SET updated_at = now() WHERE id = ${conversationId}`;
+    return inserted.count > 0;
   });
+  if (isNew) notifyLater(conversationId, null);
 }
 
 // The conversation a received message belongs to:

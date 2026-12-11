@@ -695,7 +695,7 @@ test('moderation: role from admin, warnings, verified badges', { skip }, async (
   assert.doesNotMatch(await dashboard(), /Bitte freundlich bleiben/);
 
   // Verify a profile badge; it stays verified when the badges are saved again
-  await post('/admin/auszeichnungen', { name: 'Bioland', description: '' }, admin.cookie);
+  await post('/admin/auszeichnungen', { name: 'Bioland', description: '', needs_check: 'on' }, admin.cookie);
   const [badge] = await sql!`SELECT id FROM badges WHERE name = 'Bioland'`;
   await sql!`INSERT INTO user_badges (user_id, badge_id) VALUES (${warned!['id']}, ${badge!['id']})`;
   await post(`/moderation/pruefen/${warned!['id']}/${badge!['id']}/bestaetigen`, {}, modCookie);
@@ -1273,4 +1273,31 @@ test('two-factor login with app code and recovery code', { skip }, async () => {
   assert.equal(await signedIn(other), false);
   assert.equal(await signedIn(cookieOf(changed)), true);
   assert.equal((await post('/anmelden', { email: 'zweifaktor@example.org', password: 'noch-ein-passwort' })).status, 302);
+});
+
+test('with mail: a new message sends one mail until it is read', { skip }, async () => {
+  const writer = await register('schreiberin');
+  await register('empfaenger');
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 100)); // the mail is sent in the background
+  await withMail(async (outbox) => {
+    const first = await post('/empfaenger/nachricht', { body: 'Hallo!' }, writer);
+    await wait();
+    assert.equal(outbox.length, 1);
+    assert.equal(outbox[0]!.to, 'empfaenger@example.org');
+    assert.match(outbox[0]!.subject, /Neue Nachricht von Test schreiberin/);
+    assert.doesNotMatch(outbox[0]!.text, /Hallo!/); // no message text in the mail
+    assert.match(outbox[0]!.text, /\n-- \n/); // footer with instance name and address
+
+    // Still unread: no second mail
+    await post('/empfaenger/nachricht', { body: 'Noch was.' }, writer);
+    await wait();
+    assert.equal(outbox.length, 1);
+
+    // Read, then a new message sends a mail again
+    const reader = (await login('empfaenger@example.org')).cookie;
+    await app!.request(first.headers.get('location')!, { headers: { cookie: reader } });
+    await post('/empfaenger/nachricht', { body: 'Und nochmal.' }, writer);
+    await wait();
+    assert.equal(outbox.length, 2);
+  });
 });

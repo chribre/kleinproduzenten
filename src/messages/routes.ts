@@ -11,6 +11,7 @@
 // Conversations with people on other instances are sent and received as
 // ActivityPub direct messages (src/federation/messages.ts).
 
+import { notifyLater } from './notify.ts';
 import { canSeeOffer } from '../groups/repository.ts';
 import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
@@ -61,6 +62,7 @@ messageRoutes.post('/angebote/:id{[0-9]+}/anfragen', requireUser, async (c) => {
     requesterId: user.id,
     body,
   });
+  notifyLater(conversationId, user.id);
   return c.redirect(`/nachrichten/${conversationId}`);
 });
 
@@ -74,6 +76,7 @@ messageRoutes.post('/:username{[a-z0-9_]{3,30}}/nachricht', requireUser, async (
   if (provider.id === user.id || !body) return c.redirect(`/${provider.username}`);
 
   const conversationId = await startOrContinueGeneral({ providerId: provider.id, requesterId: user.id, body });
+  notifyLater(conversationId, user.id);
   return c.redirect(`/nachrichten/${conversationId}`);
 });
 
@@ -125,6 +128,7 @@ messageRoutes.post('/nachrichten/:id{[0-9]+}', requireUser, async (c) => {
     const messageId = await reply(conversationId, user.id, body);
     if (!messageId) return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
     await deliverMessage(messageId); // only for conversations with another instance
+    notifyLater(conversationId, user.id);
   }
   return c.redirect(`/nachrichten/${conversationId}`);
 });

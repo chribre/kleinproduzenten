@@ -34,15 +34,18 @@ export const mail = {
 
   // Sends a plain text mail. Tests replace this function to catch mails.
   async send(message: Mail): Promise<void> {
-    await transport!.sendMail({ from: from || user, ...message });
+    // Without MAIL_FROM the instance name is the sender name
+    await transport!.sendMail({ from: from || { name: config.instanceName, address: user }, ...message });
   },
 };
 
 // Sends a mail and reports failure instead of throwing, so a broken mail
 // server shows a message instead of an error page.
 export async function trySend(message: Mail): Promise<boolean> {
+  // Every mail ends with the instance name and address, so it is clear where it comes from
+  const footer = `\n-- \n${config.instanceName}\n${config.publicUrl}\n`;
   try {
-    await mail.send(message);
+    await mail.send({ ...message, text: message.text + footer });
     return true;
   } catch (error) {
     console.error('Sending mail failed:', error);
