@@ -3,6 +3,7 @@
 
 import { html } from 'hono/html';
 import { asset } from './asset.ts';
+import { PAGE_SIZE, searchField } from './paged.ts';
 import { errorList } from './layout.ts';
 import { categories, findCategory } from '../offers/categories.ts';
 import { MONTHS } from '../offers/validation.ts';
@@ -21,8 +22,8 @@ export function productListPage(products: Product[], form: { values: ProductInpu
   ${productForm('/admin/produkte', form.values, form.errors, 'Hinzufügen')}
 
   <h2>Alle Produkte (${products.length})</h2>
-  <input type="search" class="table-search" data-filter="produkt-tabelle" placeholder="Produkt suchen …" aria-label="Produkte durchsuchen">
-  <table class="accounts" id="produkt-tabelle">
+  ${searchField('produkt-tabelle', products.length, 'Produkt suchen …')}
+  <table class="accounts" id="produkt-tabelle" data-page="${PAGE_SIZE}">
     <thead><tr><th>Name</th><th>Andere Namen</th><th>Kategorie</th><th>Saison</th><th></th></tr></thead>
     <tbody>
       ${products.map(

@@ -5,6 +5,7 @@
 
 import { html } from 'hono/html';
 import { asset } from './asset.ts';
+import { PAGE_SIZE, searchField } from './paged.ts';
 import { config } from '../config.ts';
 import type { Account, OpenReport } from '../admin/repository.ts';
 import { WARNING_REASONS, type BadgeClaim, type Warning } from '../moderation/repository.ts';
@@ -38,14 +39,18 @@ export function moderationPage(data: {
 
   <section id="meldungen" class="admin-section">
     <h2>Meldungen</h2>
-    ${reports.length === 0 ? html`<p class="meta">Keine offenen Meldungen.</p>` : reports.map(reportItem)}
+    ${reports.length === 0
+      ? html`<p class="meta">Keine offenen Meldungen.</p>`
+      : html`${searchField('meldungen-liste', reports.length, 'Meldungen durchsuchen …')}
+        <div id="meldungen-liste" data-page="${PAGE_SIZE}">${reports.map(reportItem)}</div>`}
   </section>
 
   <section id="antraege" class="admin-section">
     <h2>Anträge auf ein Konto</h2>
     ${pending.length === 0
       ? html`<p class="meta">Keine offenen Anträge.</p>`
-      : pending.map(
+      : html`${searchField('antraege-liste', pending.length, 'Anträge durchsuchen …')}
+        <div id="antraege-liste" data-page="${PAGE_SIZE}">${pending.map(
           (a) => html`
           <div class="admin-item">
             <strong>${a.display_name}</strong> <span class="meta">@${a.username} · ${a.email} · ${dateFormat.format(a.created_at)}</span>
@@ -57,7 +62,7 @@ export function moderationPage(data: {
               </form>
             </div>
           </div>`,
-        )}
+        )}</div>`}
   </section>
 
   <section id="pruefen" class="admin-section">
@@ -68,8 +73,8 @@ export function moderationPage(data: {
       die geprüften erhalten; neu ausgewählte sind wieder ungeprüft. Zurücknehmen können nur Admins.</p>
     ${claims.length === 0
       ? html`<p class="meta">Noch niemand hat ein geschütztes Siegel ausgewählt.</p>`
-      : html`<input type="search" class="table-search" data-filter="pruef-tabelle" placeholder="Anbieter oder Auszeichnung suchen …" aria-label="Auszeichnungen durchsuchen">
-        <table class="accounts" id="pruef-tabelle" data-limit="10">
+      : html`${searchField('pruef-tabelle', claims.length, 'Anbieter oder Auszeichnung suchen …')}
+        <table class="accounts" id="pruef-tabelle" data-page="${PAGE_SIZE}">
           <thead><tr><th>Anbieter</th><th>Auszeichnung</th><th>Status</th><th></th></tr></thead>
           <tbody>${claims.map(
             (c) => html`<tr>
@@ -111,20 +116,21 @@ export function moderationPage(data: {
     <h3>Verlauf</h3>
     ${warnings.length === 0
       ? html`<p class="meta">Noch keine Warnungen.</p>`
-      : warnings.map(
+      : html`${searchField('warnungen-liste', warnings.length, 'Warnungen durchsuchen …')}
+        <div id="warnungen-liste" data-page="${PAGE_SIZE}">${warnings.map(
           (w) => html`<div class="admin-item">
             <strong><a href="/${w.username}">${w.user_name}</a></strong>: ${WARNING_REASONS[w.reason]}
             <span class="meta">· ${dateFormat.format(w.created_at)} von ${w.moderator_name ?? 'gelöschtem Konto'}
               · ${w.read_at ? 'gelesen' : 'noch nicht gelesen'}</span>
             ${w.message ? html`<p class="description">${w.message}</p>` : ''}
           </div>`,
-        )}
+        )}</div>`}
   </section>
 
   <section id="konten" class="admin-section">
     <h2>Konten (${accounts.length})</h2>
-    <input type="search" class="table-search" data-filter="konten-tabelle" placeholder="Name, @benutzername oder E-Mail suchen …" aria-label="Konten durchsuchen">
-    <table class="accounts" id="konten-tabelle">
+    ${searchField('konten-tabelle', accounts.length, 'Name, @benutzername oder E-Mail suchen …')}
+    <table class="accounts" id="konten-tabelle" data-page="${PAGE_SIZE}">
       <thead><tr><th>Name</th><th>E-Mail</th><th>Rolle / Status</th><th></th></tr></thead>
       <tbody>
         ${accounts.map(

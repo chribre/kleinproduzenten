@@ -202,10 +202,11 @@ export type Account = {
   created_at: Date;
 };
 
+// Open applications first, blocked accounts last (nothing to do there)
 export async function listAccounts(): Promise<Account[]> {
   return sql<Account[]>`
     SELECT id, username, display_name, email, status, is_admin, is_moderator, account_type, application_text, created_at
-    FROM users ORDER BY status = 'pending' DESC, created_at DESC
+    FROM users ORDER BY status = 'pending' DESC, status = 'blocked', created_at DESC
   `;
 }
 

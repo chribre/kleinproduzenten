@@ -4,6 +4,7 @@
 
 import { logoUrl, uploadUrl } from '../uploads.ts';
 import { asset } from './asset.ts';
+import { PAGE_SIZE, searchField } from './paged.ts';
 import { html } from 'hono/html';
 import { config } from '../config.ts';
 import {
@@ -79,7 +80,8 @@ export function adminPage(data: {
       Alle stehen mit Erklärung und Link auf der Seite <a href="/ueber#auszeichnungen">Über</a>; ein Klick auf eine Auszeichnung führt dorthin.</p>
     ${badges.length === 0
       ? html`<p class="meta">Noch keine Auszeichnungen.</p>`
-      : html`<ul class="invite-list">${badges.map(
+      : html`${searchField('auszeichnungen-liste', badges.length, 'Auszeichnung suchen …')}
+        <ul class="invite-list" id="auszeichnungen-liste" data-page="${PAGE_SIZE}">${badges.map(
           (b) => html`<li>${b.image_path ? html`<img class="badge-logo" src="${uploadUrl(b.image_path)}" alt="">` : ''}<strong>${b.name}</strong>${b.description ? html` <span class="meta">– ${b.description}</span>` : ''}${b.filter_group ? html` <span class="meta">(im Filter als „${b.filter_group}“)</span>` : ''}${b.needs_check ? html` <span class="meta">(erst nach Prüfung sichtbar)</span>` : ''}
             <form method="post" action="/admin/auszeichnungen/${b.id}/loeschen" class="inline"
               onsubmit="return confirm('Auszeichnung löschen? Sie verschwindet auch bei allen Konten.')">
@@ -121,7 +123,8 @@ export function adminPage(data: {
       damit nicht alles an einer hängt.</p>
     ${moderators.length === 0
       ? html`<p class="meta">Noch niemand in der Moderation.</p>`
-      : html`<ul class="invite-list">${moderators.map(
+      : html`${searchField('rollen-liste', moderators.length, 'Name suchen …')}
+        <ul class="invite-list" id="rollen-liste" data-page="${PAGE_SIZE}">${moderators.map(
           (a) => html`<li><a href="/${a.username}">${a.display_name}</a> <span class="meta">@${a.username}</span>
             <form method="post" action="/admin/moderation/${a.id}/entziehen" class="inline"><button type="submit" class="link danger">Rolle entziehen</button></form></li>`,
         )}</ul>`}
@@ -138,7 +141,8 @@ export function adminPage(data: {
   <section id="neuigkeiten" class="admin-section">
     <h2>Neuigkeiten</h2>
     <p><a class="button" href="/admin/neuigkeiten/neu">Neuen Beitrag schreiben</a></p>
-    ${news.map(
+    ${searchField('neuigkeiten-liste', news.length, 'Beitrag suchen …')}
+    <div id="neuigkeiten-liste" data-page="${PAGE_SIZE}">${news.map(
       (n) => html`<div class="admin-item">
         <strong>${n.title}</strong> <span class="meta">${dateFormat.format(n.created_at)}</span>
         <div class="admin-actions">
@@ -149,12 +153,13 @@ export function adminPage(data: {
           </form>
         </div>
       </div>`,
-    )}
+    )}</div>
   </section>
 
   ${federationSection(data)}
 
-  ${dangerZone(data)}`;
+  ${dangerZone(data)}
+  <script src="${asset('table-filter.js')}"></script>`;
 }
 
 // Logo and custom CSS
@@ -249,7 +254,8 @@ function dangerZone(data: Parameters<typeof adminPage>[0]) {
     <form method="post" action="/admin/einladungen"><button type="submit">Neuen Einladungslink erzeugen</button></form>
     ${invites.length === 0
       ? html`<p class="meta">Keine offenen Einladungen.</p>`
-      : html`<ul class="invite-list">${invites.map(
+      : html`${searchField('einladungen-liste', invites.length, 'Einladung suchen …')}
+        <ul class="invite-list" id="einladungen-liste" data-page="${PAGE_SIZE}">${invites.map(
           (i) => html`<li>
             <code>${config.publicUrl}/registrieren?einladung=${i.code}</code>
             <span class="meta">${dateFormat.format(i.created_at)}</span>
@@ -273,7 +279,8 @@ function federationSection(data: Parameters<typeof adminPage>[0]) {
     ${data.connectError ? html`<p class="errors">${data.connectError}</p>` : ''}
     ${data.connections.length === 0
       ? html`<p class="meta">Noch keine Instanz verbunden.</p>`
-      : html`<ul class="invite-list">${data.connections.map(
+      : html`${searchField('instanzen-liste', data.connections.length, 'Instanz suchen …')}
+        <ul class="invite-list" id="instanzen-liste" data-page="${PAGE_SIZE}">${data.connections.map(
           (i) => html`<li><strong>${i.domain}</strong>
             <span class="meta">${i.accepted ? `verbunden · ${i.offers} Angebote` : 'angefragt, wartet auf Antwort'}</span>
             <form method="post" action="/admin/instanzen/${i.actor_id}/trennen" class="inline">

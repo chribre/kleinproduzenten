@@ -1,35 +1,48 @@
-// Search field above a table: shows only rows containing the search text.
-// Usage: <input type="search" data-filter="konten-tabelle"> filters <table id="konten-tabelle">.
-// Case-insensitive. The search always covers all rows.
+// Long lists in admin and moderation: pages of N entries and a search field.
 //
-// Long tables: <table data-limit="10"> shows only the first 10 rows and a
-// button below that shows all of them.
+//   <input type="search" data-filter="konten-tabelle">   (optional)
+//   <table id="konten-tabelle" data-page="10">  or  <ul id="…" data-page="10">
+//
+// Entries are the rows of a table body, otherwise the direct children.
+// The search covers all entries (case-insensitive); its matches are paged too.
+// Without JavaScript everything stays visible.
 
-for (const input of document.querySelectorAll('input[data-filter]')) {
-  const table = document.getElementById(input.dataset.filter);
-  if (!table) continue;
-  input.addEventListener('input', () => {
-    const search = input.value.trim().toLowerCase();
-    [...table.tBodies[0].rows].forEach((row, index) => {
-      const shortened = table.dataset.limit && index >= Number(table.dataset.limit);
-      row.hidden = search === '' ? Boolean(shortened) : !row.textContent.toLowerCase().includes(search);
-    });
-  });
-}
+for (const list of document.querySelectorAll('[data-page]')) {
+  const size = Number(list.dataset.page);
+  const entries = [...(list.tBodies ? list.tBodies[0].rows : list.children)];
+  const input = document.querySelector(`input[data-filter="${list.id}"]`);
+  let page = 0;
 
-for (const table of document.querySelectorAll('table[data-limit]')) {
-  const rows = [...table.tBodies[0].rows];
-  const limit = Number(table.dataset.limit);
-  if (rows.length <= limit) continue;
-  rows.slice(limit).forEach((row) => (row.hidden = true));
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'link';
-  button.textContent = `Alle ${rows.length} anzeigen`;
-  button.addEventListener('click', () => {
-    delete table.dataset.limit;
-    rows.forEach((row) => (row.hidden = false));
-    button.remove();
-  });
-  table.after(button);
+  const pager = document.createElement('p');
+  pager.className = 'pager';
+  const back = button('‹ Zurück', () => page--);
+  const label = document.createElement('span');
+  const next = button('Weiter ›', () => page++);
+  pager.append(back, label, next);
+  list.after(pager);
+
+  function button(text, step) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'link';
+    b.textContent = text;
+    b.addEventListener('click', () => { step(); show(); });
+    return b;
+  }
+
+  function show() {
+    const search = input ? input.value.trim().toLowerCase() : '';
+    const matches = entries.filter((e) => search === '' || e.textContent.toLowerCase().includes(search));
+    const pages = Math.max(1, Math.ceil(matches.length / size));
+    page = Math.min(Math.max(page, 0), pages - 1);
+    for (const e of entries) e.hidden = true;
+    for (const e of matches.slice(page * size, (page + 1) * size)) e.hidden = false;
+    label.textContent = `Seite ${page + 1} von ${pages}`;
+    back.disabled = page === 0;
+    next.disabled = page === pages - 1;
+    pager.hidden = pages === 1;
+  }
+
+  input?.addEventListener('input', () => { page = 0; show(); });
+  show();
 }
