@@ -74,7 +74,8 @@ export type BadgeClaim = {
   username: string;
 };
 
-// All badges providers gave themselves on their profile; hidden ones waiting for a check first
+// Protected badges (needs_check) providers gave themselves; unchecked ones first.
+// Other badges are a self-declaration and never checked.
 export async function listBadgeClaims(): Promise<BadgeClaim[]> {
   return sql<BadgeClaim[]>`
     SELECT user_badges.user_id, user_badges.badge_id, user_badges.verified, badges.needs_check,
@@ -82,12 +83,17 @@ export async function listBadgeClaims(): Promise<BadgeClaim[]> {
     FROM user_badges
     JOIN badges ON badges.id = user_badges.badge_id
     JOIN users ON users.id = user_badges.user_id
-    ORDER BY user_badges.verified, NOT badges.needs_check, badges.name, users.display_name
+    WHERE badges.needs_check
+    ORDER BY user_badges.verified, badges.name, users.display_name
   `;
 }
 
 export async function setBadgeVerified(userId: number, badgeId: number, verified: boolean): Promise<void> {
-  await sql`UPDATE user_badges SET verified = ${verified} WHERE user_id = ${userId} AND badge_id = ${badgeId}`;
+  await sql`
+    UPDATE user_badges SET verified = ${verified}
+    WHERE user_id = ${userId} AND badge_id = ${badgeId}
+      AND badge_id IN (SELECT id FROM badges WHERE needs_check)
+  `;
 }
 
 // ---------- Finding an account from an input field ----------
