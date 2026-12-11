@@ -499,10 +499,9 @@ function placeMarker(features, detailed) {
     });
     if (detailed) {
       const thumb = element('img', 'thumb');
-      thumb.src = offer.image;
       thumb.alt = '';
       thumb.style.background = offer.color;
-      markPlaceholder(thumb, offer.image);
+      showImage(thumb, offer.image);
       link.append(thumb);
     }
     const text = element('span', 'place-text');
@@ -655,10 +654,9 @@ function offerCard(feature) {
   const seal = badges.find((badge) => badge.image);
 
   const image = element('img', 'card-image');
-  image.src = offer.image;
   image.alt = '';
   image.style.background = offer.color;
-  markPlaceholder(image, offer.image);
+  showImage(image, offer.image);
   image.addEventListener('click', () => selectOffer(offer.id));
 
   const body = element('div', 'card-body');
@@ -765,13 +763,12 @@ function offerDetails(feature) {
     page.rel = 'noopener';
   }
   actions.append(page);
-  // Write to the provider: the request form on the offer page (not for other instances)
-  if (!offer.remote) {
-    const write = element('a', 'button small secondary', 'Nachricht');
-    write.append(element('span', 'long', ' schreiben'));
-    write.href = `${offerPageUrl(offer)}#anfragen`;
-    actions.append(write);
-  }
+  // Write to the provider: the request form on the offer page, or for
+  // offers of other instances a form here that sends the message there
+  const write = element('a', 'button small secondary', 'Nachricht');
+  write.append(element('span', 'long', ' schreiben'));
+  write.href = offer.remote ? `/angebote/extern/${offer.remoteId}` : `${offerPageUrl(offer)}#anfragen`;
+  actions.append(write);
   const show = element('button', 'link card-map-link', 'Auf der Karte zeigen');
   show.type = 'button';
   show.addEventListener('click', () => {
@@ -822,9 +819,15 @@ function providerButton(offer, text) {
   return button;
 }
 
+const PLACEHOLDER = '/static/placeholder.svg';
+
 // Show the placeholder image whole (not cropped); real photos fill the box.
-function markPlaceholder(img, src) {
-  if (src.endsWith('/placeholder.svg')) img.classList.add('placeholder');
+// Photos of other instances come from their server: if it does not answer,
+// the placeholder appears instead.
+function showImage(img, src) {
+  img.src = src;
+  if (src === PLACEHOLDER) img.classList.add('placeholder');
+  else img.addEventListener('error', () => showImage(img, PLACEHOLDER), { once: true });
 }
 
 function element(tag, className, text) {

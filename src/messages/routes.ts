@@ -2,23 +2,28 @@
 //
 //   POST /angebote/11/anfragen   new request about an offer (or another message in the same conversation)
 //   POST /username/nachricht     general message from the provider page
+//   GET  /angebote/extern/3      request about an offer on another instance (form)
+//   POST /angebote/extern/3      send it there
 //   GET  /nachrichten            inbox
 //   GET  /nachrichten/5          one conversation; marks it as read
 //   POST /nachrichten/5          reply
 //
-// Messages stay on this instance. Federated direct messages are listed in
-// ROADMAP.md.
+// Conversations with people on other instances are sent and received as
+// ActivityPub direct messages (src/federation/messages.ts).
 
 import { canSeeOffer } from '../groups/repository.ts';
 import { Hono } from 'hono';
 import { requireUser } from '../auth/sessions.ts';
 import { layout, notFound } from '../views/layout.ts';
-import { conversationPage, inbox } from '../views/messages.ts';
+import { conversationPage, inbox, remoteRequestPage } from '../views/messages.ts';
+import { deliverMessage } from '../federation/messages.ts';
+import { findRemoteOffer } from '../federation/remote-offers.ts';
 import { getOffer } from '../offers/repository.ts';
 import { getProfile } from '../users/profile.ts';
 import {
   MAX_MESSAGE_LENGTH,
   countUnread,
+  findRemoteConversation,
   getConversation,
   getMessages,
   listConversations,
@@ -26,6 +31,7 @@ import {
   reply,
   startOrContinue,
   startOrContinueGeneral,
+  startOrContinueRemote,
 } from './repository.ts';
 
 export const messageRoutes = new Hono();
@@ -71,6 +77,28 @@ messageRoutes.post('/:username{[a-z0-9_]{3,30}}/nachricht', requireUser, async (
   return c.redirect(`/nachrichten/${conversationId}`);
 });
 
+// An offer on another instance: show the form, or the conversation if it exists
+messageRoutes.get('/angebote/extern/:id{[0-9]+}', requireUser, async (c) => {
+  const user = c.get('user')!;
+  const offer = await findRemoteOffer(Number(c.req.param('id')), user.id);
+  if (!offer) return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
+  const existing = await findRemoteConversation(offer.ap_id, user.id);
+  if (existing) return c.redirect(`/nachrichten/${existing}`);
+  return c.html(layout({ title: offer.title, user, body: remoteRequestPage(offer) }));
+});
+
+messageRoutes.post('/angebote/extern/:id{[0-9]+}', requireUser, async (c) => {
+  const user = c.get('user')!;
+  const offer = await findRemoteOffer(Number(c.req.param('id')), user.id);
+  if (!offer) return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
+  const body = await readBody(c);
+  if (!body) return c.redirect(`/angebote/extern/${offer.id}`);
+
+  const { conversationId, messageId } = await startOrContinueRemote({ remoteOffer: offer, requesterId: user.id, body });
+  await deliverMessage(messageId);
+  return c.redirect(`/nachrichten/${conversationId}`);
+});
+
 messageRoutes.get('/nachrichten', requireUser, async (c) => {
   const user = c.get('user')!;
   const conversations = await listConversations(user.id);
@@ -94,8 +122,9 @@ messageRoutes.post('/nachrichten/:id{[0-9]+}', requireUser, async (c) => {
   const conversationId = Number(c.req.param('id'));
   const body = await readBody(c);
   if (body) {
-    const ok = await reply(conversationId, user.id, body);
-    if (!ok) return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
+    const messageId = await reply(conversationId, user.id, body);
+    if (!messageId) return c.html(layout({ title: 'Nicht gefunden', user, body: notFound() }), 404);
+    await deliverMessage(messageId); // only for conversations with another instance
   }
   return c.redirect(`/nachrichten/${conversationId}`);
 });

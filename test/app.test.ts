@@ -789,7 +789,7 @@ test('federation: discovery, signed Follow from another server, offers to connec
   }
 });
 
-test('federation: users follow accounts on other instances, admins can allow only listed servers', { skip }, async () => {
+test('federation: users follow accounts on other instances, photos, messages, admins can allow only listed servers', { skip }, async () => {
   const { generateKeyPairSync } = await import('node:crypto');
   const { signedHeaders } = await import('../src/federation/signatures.ts');
   const cookie = await register('fernfan');
@@ -801,9 +801,12 @@ test('federation: users follow accounts on other instances, admins can allow onl
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
   const remote = 'http://ernte.example/ap/u/hof';
   const remoteDoc = { id: remote, type: 'Person', preferredUsername: 'hof', name: 'Hof Ernte', url: 'http://ernte.example/hof', inbox: `${remote}/inbox`, publicKey: { id: `${remote}#main-key`, owner: remote, publicKeyPem: keys.publicKey } };
+  let software = 'mastodon'; // what the remote server says it runs (NodeInfo)
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (input: string | URL) => {
     const url = String(input);
+    if (url.endsWith('/.well-known/nodeinfo')) return new Response(JSON.stringify({ links: [{ href: 'http://ernte.example/nodeinfo/2.1' }] }), { status: 200 });
+    if (url.endsWith('/nodeinfo/2.1')) return new Response(JSON.stringify({ software: { name: software } }), { status: 200 });
     if (url.includes('/.well-known/webfinger')) return new Response(JSON.stringify({ links: [{ rel: 'self', type: 'application/activity+json', href: remote }] }), { status: 200 });
     if (url.startsWith(remote)) return new Response(JSON.stringify(remoteDoc), { status: 200 });
     return new Response('not found', { status: 404 });
@@ -818,6 +821,12 @@ test('federation: users follow accounts on other instances, admins can allow onl
     (await (await app!.request('/api/angebote?q=quitten', { headers: { cookie: who } })).json()).features.map((f: { properties: { title: string } }) => f.properties.title);
 
   try {
+    // Accounts on servers that are not Kleinproduzenten instances cannot be followed
+    const mastodon = await post('/folgen-extern', { handle: '@hof@ernte.example' }, cookie);
+    assert.equal(mastodon.status, 400);
+    assert.match(await mastodon.text(), /keine Kleinproduzenten-Instanz/);
+    software = 'kleinproduzenten';
+
     // Follow: a Follow activity is queued, the dashboard shows "waiting"
     const response = await post('/folgen-extern', { handle: '@hof@ernte.example' }, cookie);
     assert.equal(response.status, 302);
@@ -829,6 +838,7 @@ test('federation: users follow accounts on other instances, admins can allow onl
     // Accepted, then an offer arrives: only the follower sees it
     await deliver({ id: 'http://ernte.example/a1', type: 'Accept', actor: remote, object: follow.id });
     const note = { id: 'http://ernte.example/ap/angebote/5', type: 'Note', attributedTo: remote, name: 'Quitten', category: 'obst', url: 'http://ernte.example/hof/5',
+      attachment: [{ type: 'Image', url: 'http://ernte.example/uploads/quitte.jpg' }],
       location: { type: 'Place', latitude: 53.5, longitude: 13.1, name: 'Ernte' }, endTime: new Date(Date.now() + 86400000).toISOString() };
     await deliver({ id: 'http://ernte.example/c1', type: 'Create', actor: remote, object: note });
     assert.deepEqual(await mapTitles(cookie), ['Quitten']);
@@ -837,6 +847,46 @@ test('federation: users follow accounts on other instances, admins can allow onl
     const dashboard = await (await app!.request('/uebersicht', { headers: { cookie } })).text();
     assert.match(dashboard, /Quitten/);
     assert.doesNotMatch(dashboard, /wartet auf Bestätigung/);
+
+    // The photo is loaded from the other instance; one from a third server is ignored
+    const features = async () => (await (await app!.request('/api/angebote?q=quitten', { headers: { cookie } })).json()).features;
+    assert.equal((await features())[0].properties.image, 'http://ernte.example/uploads/quitte.jpg');
+    await deliver({ id: 'http://ernte.example/u1', type: 'Update', actor: remote,
+      object: { ...note, attachment: [{ type: 'Image', url: 'http://tracker.example/pixel.png' }] } });
+    assert.equal((await features())[0].properties.image, '/static/placeholder.svg');
+
+    // A message to the provider there: sent as a direct message about the offer
+    const remoteId = (await features())[0].properties.remoteId;
+    assert.match(await (await app!.request(`/angebote/extern/${remoteId}`, { headers: { cookie } })).text(), /wird an ernte.example geschickt/);
+    const asked = await post(`/angebote/extern/${remoteId}`, { body: 'Habt ihr noch Quitten?' }, cookie);
+    const conversationPath = asked.headers.get('location')!;
+    assert.match(conversationPath, /^\/nachrichten\/\d+$/);
+    const [dm] = await sql!`SELECT inbox, body FROM deliveries ORDER BY id DESC LIMIT 1`;
+    assert.equal(dm!.inbox, `${remote}/inbox`);
+    const sent = JSON.parse(dm!.body);
+    assert.equal(sent.type, 'Create');
+    assert.deepEqual(sent.object.to, [remote]);
+    assert.equal(sent.object.inReplyTo, note.id);
+    assert.equal(sent.object.source.content, 'Habt ihr noch Quitten?');
+
+    // The answer (replying to our message) lands in the same conversation, unread
+    await deliver({ id: 'http://ernte.example/c2', type: 'Create', actor: remote, object: {
+      id: 'http://ernte.example/ap/nachrichten/9', type: 'Note', attributedTo: remote, to: ['http://localhost/ap/u/fernfan'],
+      inReplyTo: sent.object.id, content: '<p>Ja, &amp; gern!</p>', source: { content: 'Ja, & gern!', mediaType: 'text/plain' } } });
+    const [unread] = await sql!`SELECT count(*)::int AS n FROM messages WHERE read_at IS NULL AND sender_id IS NULL`;
+    assert.equal(unread!.n, 1);
+    const thread = await (await app!.request(conversationPath, { headers: { cookie } })).text();
+    assert.match(thread, /Ja, &amp; gern!/);
+    assert.match(thread, /Hof Ernte/);
+    assert.match(thread, /@hof@ernte.example/);
+
+    // A direct message from there without a known reference (e.g. Mastodon): a general conversation
+    await deliver({ id: 'http://ernte.example/c3', type: 'Create', actor: remote, object: {
+      id: 'http://ernte.example/ap/nachrichten/10', type: 'Note', attributedTo: remote, to: ['http://localhost/ap/u/nachbar'],
+      content: '<p><span class="h-card"><a href="http://localhost/nachbar">@nachbar</a></span> Hallo<br>Nachbar</p>' } });
+    const inbox = await (await app!.request('/nachrichten', { headers: { cookie: otherCookie } })).text();
+    assert.match(inbox, /Nachricht an dich/);
+    assert.match(inbox, /@nachbar Hallo\nNachbar/);
 
     // Admin switches to "only allowed servers": the offer disappears, new follows are refused
     await post('/admin/domains', { federation_mode: 'allowlist', blocked_domains: '', allowed_domains: 'dorf-b.example' }, admin);

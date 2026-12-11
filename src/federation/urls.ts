@@ -27,6 +27,8 @@ export const ap = {
   sharedInbox: `${base}/ap/inbox`,
   offer: (id: number) => `${base}/ap/angebote/${id}`,
   news: (id: number) => `${base}/ap/neuigkeiten/${id}`,
+  // Direct messages are private: fetching one gives 404, like activities
+  message: (id: number) => `${base}/ap/nachrichten/${id}`,
   // Activities get a unique id; they are not stored, so fetching one gives 404
   newActivity: () => `${base}/ap/aktivitaeten/${randomUUID()}`,
   // Absolute URL of a page or file of this instance

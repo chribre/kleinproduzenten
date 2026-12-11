@@ -35,6 +35,11 @@ function firstUrl(value: unknown): string {
   return '';
 }
 
+// Only http(s) links are shown on pages (no "javascript:" or similar)
+function webUrl(value: string): string {
+  return URL.canParse(value) && ['https:', 'http:'].includes(new URL(value).protocol) ? value : '';
+}
+
 export async function getRemoteActor(uri: string, options: { refresh?: boolean } = {}): Promise<RemoteActor | null> {
   if (!options.refresh) {
     const [cached] = await sql<RemoteActor[]>`
@@ -53,7 +58,7 @@ export async function getRemoteActor(uri: string, options: { refresh?: boolean }
     type: text(doc['type']),
     username: text(doc['preferredUsername']),
     name: text(doc['name']) || text(doc['preferredUsername']),
-    url: firstUrl(doc['url']) || uri,
+    url: webUrl(firstUrl(doc['url'])) || uri,
     inbox: text(doc['inbox']),
     shared_inbox: text(endpoints?.['sharedInbox']) || null,
     public_key: text(key?.['publicKeyPem']),

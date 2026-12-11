@@ -5,6 +5,7 @@
 //   Follow / Undo Follow   someone follows (or unfollows) an account or the instance
 //   Accept / Reject        answer to our Follow (of an instance, or by an account here)
 //   Create / Update / Announce / Delete   offers from connected instances or followed accounts
+//   Create of a direct message            a message to an account here (messages.ts)
 // Everything else is accepted and ignored.
 
 import { sql } from '../db.ts';
@@ -15,6 +16,7 @@ import { activity } from './objects.ts';
 import { deleteRemoteOffer, isConnected, saveRemoteOffer } from './remote-offers.ts';
 import { ap } from './urls.ts';
 import { isFollowedHere } from './follows.ts';
+import { isDirectMessage, receiveMessage } from './messages.ts';
 
 type Json = Record<string, unknown>;
 
@@ -92,6 +94,12 @@ export async function handleActivity(incoming: Json, sender: RemoteActor): Promi
     case 'Create':
     case 'Update':
     case 'Announce': {
+      // Direct messages: only embedded and only from the sender's own server
+      // (they are private, so we cannot fetch them)
+      if (incoming['type'] === 'Create' && object && typeof object === 'object' && isDirectMessage(object as Json)) {
+        if (hostOf(idOf(object)) === sender.domain) await receiveMessage(object as Json, sender);
+        return;
+      }
       if (!(await isConnected(sender.domain)) && !(await isFollowedHere(sender.id))) return;
       let note = object && typeof object === 'object' ? (object as Json) : null;
       // An embedded object is only trusted if it comes from the sender's server;

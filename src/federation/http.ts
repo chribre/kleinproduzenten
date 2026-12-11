@@ -14,7 +14,7 @@ const TIMEOUT_MS = 10_000;
 const MAX_BYTES = 1024 * 1024;
 
 // Only https, except while developing on http://localhost
-const allowHttp = config.publicUrl.startsWith('http://');
+export const allowHttp = config.publicUrl.startsWith('http://');
 
 // Is a host on a list of domains (one per line)? A domain includes its subdomains.
 function onList(host: string, list: string): boolean {
@@ -98,4 +98,18 @@ export async function webfinger(handle: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+// Does this server run Kleinproduzenten? Read from its NodeInfo
+// (https://nodeinfo.diaspora.software), which Mastodon and others publish too.
+export async function isKleinproduzentenServer(origin: string): Promise<boolean> {
+  const index = await fetchJson(`${origin}/.well-known/nodeinfo`);
+  const links = Array.isArray(index?.['links']) ? (index!['links'] as { href?: unknown }[]) : [];
+  for (const link of links) {
+    if (typeof link.href !== 'string' || !URL.canParse(link.href) || new URL(link.href).origin !== origin) continue;
+    const info = await fetchJson(link.href);
+    const software = info?.['software'] as { name?: unknown } | undefined;
+    if (software?.name === 'kleinproduzenten') return true;
+  }
+  return false;
 }

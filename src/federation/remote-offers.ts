@@ -2,8 +2,9 @@
 //
 // Stored are offers from instances this instance follows ("connected
 // instances" in the instance settings) and from remote accounts someone here
-// follows. They are shown on the map with a link to the original page;
-// requests and messages happen on the other instance.
+// follows. They are shown on the map with a link to the original page.
+// Their photo is loaded by the browser directly from the other instance
+// (an exception to "everything local", see docs/foederation.md).
 
 import { sql } from '../db.ts';
 import { findCategory } from '../offers/categories.ts';
@@ -11,7 +12,7 @@ import { isValidPoint } from '../offers/location.ts';
 import { categoriesMatching, likePattern } from '../offers/search.ts';
 import type { MapFilter } from '../offers/repository.ts';
 import { getRemoteActor } from './actors.ts';
-import { isDomainAllowed } from './http.ts';
+import { allowHttp, isDomainAllowed } from './http.ts';
 
 export type RemoteOffer = {
   id: number;
@@ -27,6 +28,7 @@ export type RemoteOffer = {
   lat: number;
   lon: number;
   ends_at: Date;
+  image_url: string;
   provider_name: string;
 };
 
@@ -34,6 +36,25 @@ const MAX_DAYS = 100; // remote offers are shown at most this long without an up
 
 function text(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+}
+
+// URL of the offer photo (first image attachment). Only https (http while
+// developing) and only from the offer's own server, so a note cannot make
+// browsers load pictures from anywhere else.
+function imageUrl(note: Record<string, unknown>, fromHost: string): string {
+  const attachments = Array.isArray(note['attachment']) ? note['attachment'] : [note['attachment']];
+  for (const item of attachments) {
+    if (!item || typeof item !== 'object') continue;
+    const attachment = item as Record<string, unknown>;
+    const mediaType = text(attachment['mediaType'], 100);
+    if (attachment['type'] !== 'Image' && !mediaType.startsWith('image/')) continue;
+    const url = text(attachment['url'], 500);
+    if (!URL.canParse(url)) continue;
+    const parsed = new URL(url);
+    const httpOk = parsed.protocol === 'https:' || (allowHttp && parsed.protocol === 'http:');
+    if (httpOk && parsed.host === fromHost) return parsed.href;
+  }
+  return '';
 }
 
 // Is the instance on this host connected (our follow was accepted)?
@@ -70,17 +91,19 @@ export async function saveRemoteOffer(note: Record<string, unknown>, fromHost: s
   const offerUrl = URL.canParse(url) && new URL(url).host === fromHost ? url : apId;
   await sql`
     INSERT INTO remote_offers
-      (ap_id, actor_id, domain, url, title, description, category, price, is_free, place_name, location, published, ends_at)
+      (ap_id, actor_id, domain, url, title, description, category, price, is_free, place_name, location, published, ends_at,
+       image_url)
     VALUES (
       ${apId}, ${author.id}, ${fromHost}, ${offerUrl}, ${title}, ${text(note['description'], 2000)}, ${category.key},
       ${text(note['price'], 100)}, ${note['free'] === true}, ${text(location?.['name'], 100)},
       ${`SRID=4326;POINT(${point.lon} ${point.lat})`},
-      ${Number.isFinite(published.getTime()) ? published : new Date()}, ${endsAt}
+      ${Number.isFinite(published.getTime()) ? published : new Date()}, ${endsAt}, ${imageUrl(note, fromHost)}
     )
     ON CONFLICT (ap_id) DO UPDATE SET
       title = EXCLUDED.title, description = EXCLUDED.description, category = EXCLUDED.category,
       price = EXCLUDED.price, is_free = EXCLUDED.is_free, place_name = EXCLUDED.place_name,
-      location = EXCLUDED.location, url = EXCLUDED.url, ends_at = EXCLUDED.ends_at
+      location = EXCLUDED.location, url = EXCLUDED.url, ends_at = EXCLUDED.ends_at,
+      image_url = EXCLUDED.image_url
   `;
   return true;
 }
@@ -119,7 +142,7 @@ async function allowedOnly(offers: RemoteOffer[]): Promise<RemoteOffer[]> {
 export async function findRemoteOffersOfFollowed(userId: number): Promise<(RemoteOffer & { actor_id: number })[]> {
   const offers = await sql<(RemoteOffer & { actor_id: number })[]>`
     SELECT remote_offers.id, ap_id, remote_offers.domain, remote_offers.url, title, description, category,
-           price, is_free, place_name, ends_at, remote_offers.actor_id,
+           price, is_free, place_name, ends_at, image_url, remote_offers.actor_id,
            ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon, remote_actors.name AS provider_name
     FROM remote_offers JOIN remote_actors ON remote_actors.id = remote_offers.actor_id
     WHERE ends_at > now()
@@ -138,7 +161,7 @@ export async function findRemoteOffersOnMap(filter: MapFilter, viewerId: number 
   const matchingCategories = filter.search ? categoriesMatching(filter.search) : [];
   const offers = await sql<RemoteOffer[]>`
     SELECT remote_offers.id, ap_id, remote_offers.domain, remote_offers.url, title, description, category,
-           price, is_free, place_name, ends_at,
+           price, is_free, place_name, ends_at, image_url,
            ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon,
            remote_actors.name AS provider_name
     FROM remote_offers JOIN remote_actors ON remote_actors.id = remote_offers.actor_id
@@ -157,4 +180,16 @@ export async function findRemoteOffersOnMap(filter: MapFilter, viewerId: number 
     LIMIT 500
   `;
   return allowedOnly(offers);
+}
+
+// One visible offer of another server, for writing to its provider
+export async function findRemoteOffer(id: number, viewerId: number): Promise<(RemoteOffer & { actor_id: number }) | undefined> {
+  const offers = await sql<(RemoteOffer & { actor_id: number })[]>`
+    SELECT remote_offers.id, ap_id, remote_offers.domain, remote_offers.url, title, description, category,
+           price, is_free, place_name, ends_at, image_url, remote_offers.actor_id,
+           ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon, remote_actors.name AS provider_name
+    FROM remote_offers JOIN remote_actors ON remote_actors.id = remote_offers.actor_id
+    WHERE remote_offers.id = ${id} AND ends_at > now() AND ${visibleTo(viewerId)}
+  `;
+  return (await allowedOnly(offers))[0] as (RemoteOffer & { actor_id: number }) | undefined;
 }

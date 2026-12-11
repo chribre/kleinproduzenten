@@ -2,14 +2,16 @@
 // e.g. "@gartenhof@ernte.dorf-b.de".
 //
 // The offers of followed remote accounts appear on the follower's dashboard
-// and, for them only, on the map. The admins' rule (block- or allowlist,
+// and, for them only, on the map. Only accounts on other Kleinproduzenten
+// instances can be followed: posts from Mastodon and others have no place
+// and would never appear. The admins' rule (block- or allowlist,
 // see http.ts) applies here too.
 
 import { sql } from '../db.ts';
 import { getSettings } from '../admin/repository.ts';
 import { getRemoteActor } from './actors.ts';
 import { enqueue } from './delivery.ts';
-import { isDomainAllowed, webfinger } from './http.ts';
+import { isDomainAllowed, isKleinproduzentenServer, webfinger } from './http.ts';
 import { activity } from './objects.ts';
 import { ap, localHost } from './urls.ts';
 
@@ -25,6 +27,9 @@ export async function followRemote(user: { id: number; username: string }, input
   const uri = await webfinger(handle);
   const actor = uri ? await getRemoteActor(uri, { refresh: true }) : null;
   if (!actor) return `@${handle} wurde nicht gefunden.`;
+  if (!(await isKleinproduzentenServer(new URL(actor.uri).origin))) {
+    return `${host} ist keine Kleinproduzenten-Instanz. Folgen geht nur dort, denn nur deren Angebote erscheinen hier.`;
+  }
 
   const follow = activity('Follow', ap.user(user.username), actor.uri, { to: [actor.uri] });
   await sql`

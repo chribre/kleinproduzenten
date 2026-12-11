@@ -4,6 +4,8 @@ import { html } from 'hono/html';
 import type { Conversation, ConversationSummary, Message } from '../messages/repository.ts';
 import { MAX_MESSAGE_LENGTH } from '../messages/repository.ts';
 import { config } from '../config.ts';
+import type { RemoteOffer } from '../federation/remote-offers.ts';
+import { categoryColor, categoryLabel } from '../offers/format.ts';
 
 const timeFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: config.timeZone });
 
@@ -59,17 +61,23 @@ export function inboxList(conversations: ConversationSummary[]) {
 }
 
 export function conversationPage(conversation: Conversation, messages: Message[], myId: number) {
-  // General messages have no offer to link to
+  // General messages have no offer to link to. Offers and people on
+  // another server are linked there.
   const about = conversation.is_general
     ? html`Allgemeine Nachricht`
     : conversation.offer_id
       ? html`Zum Angebot: <a href="/${conversation.provider_username}/${conversation.offer_id}">${conversation.offer_title}</a>`
-      : html`Zum Angebot: ${conversation.offer_title} (gelöscht)`;
+      : conversation.remote_offer_url
+        ? html`Zum Angebot: <a href="${conversation.remote_offer_url}" target="_blank" rel="noopener">${conversation.offer_title}</a>`
+        : html`Zum Angebot: ${conversation.offer_title} (nicht mehr da)`;
+  const other = conversation.other_handle
+    ? html`<a href="${conversation.other_url ?? '#'}" target="_blank" rel="noopener">@${conversation.other_handle}</a>`
+    : html`<a href="/${conversation.other_username}">Anbieterseite</a>`;
 
   return html`
   <p><a href="/nachrichten">← Alle Nachrichten</a></p>
   <h1>${conversation.other_name}</h1>
-  <p class="meta">${about} · <a href="/${conversation.other_username}">Anbieterseite</a></p>
+  <p class="meta">${about} · ${other}</p>
 
   <ol class="thread">
     ${messages.map(
@@ -87,4 +95,28 @@ export function conversationPage(conversation: Conversation, messages: Message[]
     </label>
     <button type="submit" class="button">Senden</button>
   </form>`;
+}
+
+// Writing to the provider of an offer on another instance. The message is
+// sent there; answers arrive in the inbox here.
+export function remoteRequestPage(offer: RemoteOffer) {
+  return html`
+  <article class="offer-detail">
+    <img class="offer-image ${offer.image_url ? '' : 'placeholder'}" src="${offer.image_url || '/static/placeholder.svg'}" alt=""
+      style="background:${categoryColor(offer.category)}">
+    <p class="category">${categoryLabel(offer.category)}</p>
+    <h1>${offer.title}</h1>
+    <p class="price">${offer.price}</p>
+    ${offer.description ? html`<div class="description">${offer.description}</div>` : ''}
+    <dl>
+      <dt>Anbieter</dt><dd>${offer.provider_name} · ${offer.domain}</dd>
+      ${offer.place_name ? html`<dt>Ort</dt><dd>${offer.place_name} (ungefähr)</dd>` : ''}
+    </dl>
+    <p><a href="${offer.url}" target="_blank" rel="noopener">Auf ${offer.domain} ansehen</a></p>
+    ${requestForm(`/angebote/extern/${offer.id}`, {
+      label: `Nachricht an ${offer.provider_name} (wird an ${offer.domain} geschickt)`,
+      placeholder: 'Hallo, ist das Angebot noch verfügbar?',
+      button: 'Anfragen',
+    })}
+  </article>`;
 }

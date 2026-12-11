@@ -16,7 +16,7 @@ Das erste Konto, das sich registriert, wird Admin. Details: [docs/installation.m
 ## Dokumentation
 
 - [Funktionen](docs/funktionen.md): was die Seite kann, Rollen, Moderation, Einstellungen
-- [Föderation](docs/foederation.md): Instanzen verbinden, Mastodon
+- [Föderation](docs/foederation.md): Instanzen verbinden, Nachrichten über Instanzgrenzen, Mastodon
 - [Installation und Entwicklung](docs/installation.md): Server, lokal, Testdaten, Tests
 - [Aufbau des Codes](docs/code.md)
 - [Verwendete freie Software und Daten](docs/bibliotheken.md)

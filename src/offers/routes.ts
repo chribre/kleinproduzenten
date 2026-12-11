@@ -176,8 +176,8 @@ offerRoutes.get('/api/angebote', async (c) => {
   });
 });
 
-// A remote offer on the map: no photo (it would load from another server),
-// details and requests on the other instance (url)
+// A remote offer on the map: the photo comes from the other instance,
+// details on the other instance (url), messages from here (remoteId)
 function remoteFeature(offer: RemoteOffer) {
   return {
     type: 'Feature',
@@ -185,13 +185,14 @@ function remoteFeature(offer: RemoteOffer) {
     properties: {
       id: `r${offer.id}`,
       remote: true,
+      remoteId: offer.id,
       domain: offer.domain,
       url: offer.url,
       title: offer.title,
       category: offer.category,
       categoryLabel: categoryLabel(offer.category),
       color: categoryColor(offer.category),
-      image: '/static/placeholder.svg',
+      image: offer.image_url || '/static/placeholder.svg',
       price: offer.price,
       quantity: '',
       remaining: formatRemainingUntil(offer.ends_at),

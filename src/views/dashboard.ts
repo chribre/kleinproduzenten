@@ -152,7 +152,7 @@ function followedGroup(provider: FollowedProvider, allOffers: Offer[]) {
 }
 
 // Accounts on other instances: follow form, then one group per account.
-// Their offers have no pictures here and link to the original page.
+// Their offers link to the original page; photos come from that server.
 function remoteSection(options: Parameters<typeof dashboard>[0]) {
   const { remoteFollows, remoteOffers, remoteError, remoteInput } = options;
   return html`
@@ -184,7 +184,9 @@ function remoteSection(options: Parameters<typeof dashboard>[0]) {
 function remoteTile(offer: RemoteOffer) {
   return html`
   <a class="offer-tile" href="${offer.url}" target="_blank" rel="noopener">
-    <img src="/static/placeholder.svg" alt="" class="placeholder" style="background:${categoryColor(offer.category)}">
+    ${offer.image_url
+      ? html`<img src="${offer.image_url}" alt="" style="background:${categoryColor(offer.category)}">`
+      : html`<img src="/static/placeholder.svg" alt="" class="placeholder" style="background:${categoryColor(offer.category)}">`}
     <strong>${offer.title}</strong>
     <span class="price">${offer.price}</span>
     <span class="meta">${formatRemainingUntil(offer.ends_at)} · ${offer.domain}</span>
