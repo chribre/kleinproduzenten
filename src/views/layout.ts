@@ -5,6 +5,7 @@
 // as text and does not run. Only raw(…) inserts text unescaped; we use it
 // only for our own, fixed content.
 
+import { avatar } from './profile.ts';
 import { asset } from './asset.ts';
 import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
@@ -54,6 +55,7 @@ export function layout(options: {
       : html`<!-- Mobile only: back to the previous page (public/menu.js), otherwise to the map -->
         <a class="back-link" href="/" aria-label="Zurück">←</a>`}
     <a class="brand" href="/">${logo.then((path) => path ? html`<img src="${logoUrl(path, 'kopf')}" alt="">` : '')}${config.instanceName}</a>
+    ${user ? html`<a class="header-avatar" href="/uebersicht" title="Meine Seite" aria-label="Meine Seite">${avatar(user)}</a>` : ''}
     <!-- Mobile only: opens and closes the navigation (public/menu.js) -->
     <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-nav">
       Menü${user && user.unread > 0 ? html` <span class="badge">${user.unread}</span>` : ''}
@@ -79,9 +81,10 @@ export function layout(options: {
           <a href="/anmelden">Anmelden</a>
           <a href="/registrieren" class="button">Mitmachen</a>`}
     </nav>
+    <!-- Light/dark switch (public/theme.js), hidden until the script shows it.
+         Inside the menu, so on phones it is an entry there; the text shows only there. -->
+    <button type="button" class="theme-toggle" hidden><img src="/static/symbole/sonne.svg" alt=""><span></span></button>
     </div>
-    <!-- Light/dark switch (public/theme.js), hidden until the script shows it -->
-    <button type="button" class="theme-toggle" hidden><img src="/static/symbole/sonne.svg" alt=""></button>
   </header>
   <main>
     ${body}

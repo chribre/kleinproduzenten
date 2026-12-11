@@ -18,6 +18,7 @@
     button.querySelector('img').src = dark ? '/static/symbole/mond.svg' : '/static/symbole/sonne.svg';
     button.title = dark ? 'Helle Ansicht' : 'Dunkle Ansicht';
     button.setAttribute('aria-label', button.title);
+    button.querySelector('span').textContent = button.title; // label in the phone menu
   };
 
   document.addEventListener('DOMContentLoaded', () => {
