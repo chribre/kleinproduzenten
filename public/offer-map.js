@@ -5,8 +5,10 @@
 // (data-places, a list of [lon, lat]) as small dots, and the map zooms
 // so everything is visible.
 
-// Main colour from the stylesheet (--green), so custom CSS recolours the map too
-const mainColor = getComputedStyle(document.documentElement).getPropertyValue('--green').trim() || '#33691e';
+// Colours from the stylesheet (style.css :root), so custom CSS recolours the map too
+const cssColor = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+const mainColor = cssColor('--green', '#33691e');
+const placeColor = cssColor('--place', '#f57c00');
 const mapElement = document.getElementById('map');
 const position = [Number(mapElement.dataset.offerLon), Number(mapElement.dataset.offerLat)];
 const isExact = mapElement.dataset.exact === 'yes';
@@ -33,7 +35,7 @@ map.on('load', () => {
       id: 'places',
       type: 'circle',
       source: 'places',
-      paint: { 'circle-radius': 6, 'circle-color': '#f57c00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
+      paint: { 'circle-radius': 6, 'circle-color': placeColor, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
     });
     const bounds = new maplibregl.LngLatBounds(position, position);
     for (const place of places) bounds.extend(place);

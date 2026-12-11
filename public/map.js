@@ -17,8 +17,10 @@
 //   medium     from LABEL_ZOOM, when only a few places are in view: dot with title and price
 //   close up   from DETAIL_ZOOM: dot with a small list including images
 
-// Main colour from the stylesheet (--green), so custom CSS recolours the map too
-const mainColor = getComputedStyle(document.documentElement).getPropertyValue('--green').trim() || '#33691e';
+// Colours from the stylesheet (style.css :root), so custom CSS recolours the map too
+const cssColor = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+const mainColor = cssColor('--green', '#33691e');
+const highlightColor = cssColor('--highlight', '#ffd600');
 const LABEL_ZOOM = 11;
 const DETAIL_ZOOM = 14;
 const MAX_LABELED_PLACES = 15; // more labelled places would cover the map
@@ -159,7 +161,7 @@ map.on('load', () => {
       'circle-color': ['get', 'color'],
       'circle-radius': 12,
       'circle-stroke-width': 5,
-      'circle-stroke-color': '#ffd600',
+      'circle-stroke-color': highlightColor,
     },
   });
 

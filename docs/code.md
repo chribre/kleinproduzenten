@@ -42,3 +42,7 @@ test/              Automatische Tests
 3. `createOffer` (`repository.ts`) speichert es; `coarsen` (`location.ts`) berechnet den ungefähren Ort.
 4. `publishOffer` (`federation/outbox.ts`) legt Aktivitäten für Folgende auf anderen Servern in die Warteschlange.
 5. Die Karte (`public/map.js`) holt `GET /api/angebote` mit dem sichtbaren Ausschnitt.
+
+**Gestaltung**
+
+Alles Aussehen steht in `public/style.css`. Farben, Ecken und der Schatten von Aufklappfenstern sind oben unter `:root` als Variablen gesammelt; „Eigenes CSS“ im Admin kann jede davon überschreiben. Im HTML steht nur, was pro Element berechnet wird: die Farbe der Kategorie (`style="--color:…"` bzw. `background:…`) und die Position der Heute-Markierung im Saisonbalken. Dasselbe gilt für die Browser-Skripte (Ziehen der Liste am Handy, Einblenden des Namens auf der Anbieterseite).

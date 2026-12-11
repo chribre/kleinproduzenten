@@ -88,7 +88,7 @@ export function adminPage(data: {
           placeholder=":root { --green: #6a1b9a; }">${settings.custom_css}</textarea>
         <span class="hint">Passt das Aussehen dieser Instanz an und überschreibt die normale Gestaltung.
           Für eine andere Hauptfarbe reicht <code>:root { --green: #6a1b9a; --green-light: #f3e5f5; }</code>.
-          Die Farbnamen stehen oben in <code>public/style.css</code>.
+          Alle Farben, Ecken und Schatten stehen als Variablen oben in <code>public/style.css</code>.
           Bitte keine Schriften oder Bilder von fremden Servern einbinden (<code>url(https://…)</code>, <code>@import</code>):
           Diese Seite lädt grundsätzlich nichts von außerhalb.</span>
       </label>
