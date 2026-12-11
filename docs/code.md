@@ -23,7 +23,7 @@ src/
   groups/          Gruppen, Gesuche, wer welches Angebot sehen darf
   products/        Produktliste mit Saison, Produkt im Titel erkennen
   news/            Markdown für Neuigkeiten
-  site/            Neuigkeiten, Über, /instanz.css
+  site/            Neuigkeiten, Über, /instanz.css, Ortssuche (Photon)
   admin/           Instanz-Einstellungen, Meldungen, Standardtexte (texts.ts)
   moderation/      Moderationsseite, Warnungen
   federation/      ActivityPub, siehe foederation.md

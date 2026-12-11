@@ -1,9 +1,13 @@
-// Tests for coarsening locations (src/offers/location.ts).
+// Tests for coarsening locations (src/offers/location.ts) and place search results.
 // Run with: npm test
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { coarsen } from '../src/offers/location.ts';
+
+// place-search.ts reads the settings, which need a database address (not used here)
+process.env['DATABASE_URL'] ??= 'postgres://unused';
+const { toPlace } = await import('../src/site/place-search.ts');
 
 // Distance of two points in metres (approximation, good enough for short distances)
 function distanceMeters(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
@@ -43,4 +47,20 @@ test('coarsening twice reveals nothing new', () => {
 test('works in the southern hemisphere and west of Greenwich', () => {
   const point = { lat: -33.8688, lon: -70.6693 };
   assert.ok(distanceMeters(point, coarsen(point)) <= 400 * Math.SQRT1_2 + 1);
+});
+
+test('place search: Photon result becomes name, hint and point', () => {
+  const place = toPlace({
+    geometry: { coordinates: [12.81, 53.27] },
+    properties: { name: 'Mirow', city: 'Mirow', county: 'Mecklenburgische Seenplatte', state: 'Mecklenburg-Vorpommern' },
+  });
+  assert.deepEqual(place, { name: 'Mirow', detail: 'Mecklenburgische Seenplatte', lat: 53.27, lon: 12.81 });
+
+  // An address without a name: street and house number
+  const address = toPlace({
+    geometry: { coordinates: [12.8, 53.2] },
+    properties: { street: 'Dorfstraße', housenumber: '3', city: 'Starsow', state: 'Mecklenburg-Vorpommern' },
+  });
+  assert.equal(address.name, 'Dorfstraße 3');
+  assert.equal(address.detail, 'Starsow, Mecklenburg-Vorpommern');
 });

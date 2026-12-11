@@ -134,7 +134,8 @@ ${badges.length > 0
       <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
     <p>Kartendaten: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL),
       Kacheln nach <a href="https://openmaptiles.org/">OpenMapTiles</a>, ausgeliefert von
-      <a href="https://openfreemap.org/">OpenFreeMap</a>.</p>
+      <a href="https://openfreemap.org/">OpenFreeMap</a>.
+      ${config.photonUrl ? html`Ortssuche: <a href="https://photon.komoot.io/">Photon</a>, über diesen Server angefragt.` : ''}</p>
     <p>Außerdem baut die Seite auf diesen freien Projekten auf. Danke!</p>
     <ul>${credits.map(([name, url, license, use]) => html`
       <li><a href="${url}">${name}</a> (${license}): ${use}</li>`)}

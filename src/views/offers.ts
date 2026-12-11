@@ -265,7 +265,7 @@ export function offerForm(options: {
 
     <fieldset>
       <legend>Abholort</legend>
-      <p class="hint">Vorausgefüllt ist dein Standort aus dem Profil. Zum Ändern auf die Karte tippen.
+      <p class="hint">Vorausgefüllt ist dein Standort aus dem Profil. Zum Ändern auf die Karte tippen oder unten einen Ort suchen.
         Öffentlich gezeigt wird nur ein Umkreis von etwa 400 m, nicht der genaue Punkt.</p>
       <div id="pick-map" class="map small" ${mapAttributes()}>${mapCredit()}</div>
       <input type="hidden" name="lat" id="lat" value="${v('lat')}">

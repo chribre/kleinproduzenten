@@ -42,6 +42,7 @@ INSTANCE_NAME=${name:-Kleinproduzenten}
 MAP_CENTER=${center:-51.16,10.45,6}
 MAP_STYLE_URL=https://tiles.openfreemap.org/styles/liberty
 MAP_STYLE_DARK_URL=https://tiles.openfreemap.org/styles/dark
+PHOTON_URL=https://photon.komoot.io
 TIMEZONE=Europe/Berlin
 SMTP_HOST=$smtp_host
 SMTP_PORT=${smtp_port:-587}
