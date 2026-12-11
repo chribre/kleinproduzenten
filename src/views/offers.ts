@@ -49,7 +49,7 @@ function mapAttributes() {
 export function mapPage(filterGroups: string[], myGroups: { id: number; name: string }[]) {
   return html`
   <div class="map-app">
-    <form class="search" id="filters" role="search" onsubmit="return false">
+    <form class="search" id="filters" role="search">
       <input type="search" name="q" class="search-input" placeholder="Angebote suchen, z. B. Äpfel" aria-label="Angebote suchen" maxlength="100">
       <div class="chips" aria-label="Filter">
 <!-- One "Filter" chip that opens a small panel with checkboxes (multiple choice) -->

@@ -756,6 +756,16 @@ test('links in offers from other servers must be web links of that server', { sk
   assert.equal(parseOffer(note('https://b.example/ap/angebote/1', 'https://b.example/hof/1'), 'b.example')!.url, 'https://b.example/hof/1');
 });
 
+test('pages forbid scripts inside the HTML (Content Security Policy)', { skip }, async () => {
+  const response = await app!.request('/');
+  assert.match(response.headers.get('content-security-policy') ?? '', /script-src 'self';/);
+  const admin = await login('garten@example.org');
+  for (const path of ['/', '/admin', '/moderation', '/uebersicht', '/admin/produkte']) {
+    const page = await (await app!.request(path, { headers: { cookie: admin.cookie } })).text();
+    assert.doesNotMatch(page, / on[a-z]+="|<script>/, path);
+  }
+});
+
 test('reports: one open per offer and at most 5 per day', { skip }, async () => {
   const seller = await register('verkauf');
   const offerIds: string[] = [];

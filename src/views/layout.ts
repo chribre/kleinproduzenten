@@ -90,6 +90,7 @@ export function layout(options: {
     ${body}
   </main>
   <script src="${asset('menu.js')}"></script>
+  <script src="${asset('confirm.js')}"></script>
 </body>
 </html>`;
 }

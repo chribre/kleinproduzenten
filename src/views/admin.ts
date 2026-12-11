@@ -84,7 +84,7 @@ export function adminPage(data: {
         <ul class="invite-list" id="auszeichnungen-liste" data-page="${PAGE_SIZE}">${badges.map(
           (b) => html`<li>${b.image_path ? html`<img class="badge-logo" src="${uploadUrl(b.image_path)}" alt="">` : ''}<strong>${b.name}</strong>${b.description ? html` <span class="meta">– ${b.description}</span>` : ''}${b.filter_group ? html` <span class="meta">(im Filter als „${b.filter_group}“)</span>` : ''}${b.needs_check ? html` <span class="meta">(erst nach Prüfung sichtbar)</span>` : ''}
             <form method="post" action="/admin/auszeichnungen/${b.id}/loeschen" class="inline"
-              onsubmit="return confirm('Auszeichnung löschen? Sie verschwindet auch bei allen Konten.')">
+              data-confirm="Auszeichnung löschen? Sie verschwindet auch bei allen Konten.">
               <button type="submit" class="link danger">Löschen</button>
             </form>
             ${badgeEditForm(b)}</li>`,
@@ -148,7 +148,7 @@ export function adminPage(data: {
         <div class="admin-actions">
           <a href="/neuigkeiten/${n.id}">Ansehen</a>
           <a href="/admin/neuigkeiten/${n.id}">Bearbeiten</a>
-          <form method="post" action="/admin/neuigkeiten/${n.id}/loeschen" onsubmit="return confirm('Beitrag löschen?')">
+          <form method="post" action="/admin/neuigkeiten/${n.id}/loeschen" data-confirm="Beitrag löschen?">
             <button type="submit" class="link danger">Löschen</button>
           </form>
         </div>

@@ -46,7 +46,7 @@ export function productEditPage(product: Product, values: ProductInput, errors: 
   <p class="hint"><a href="/admin/produkte">Zurück zur Produktliste</a></p>
   ${productForm(`/admin/produkte/${product.id}`, values, errors, 'Speichern')}
   <form method="post" action="/admin/produkte/${product.id}/loeschen"
-    onsubmit="return confirm('Produkt löschen? Angebote behalten ihren Titel, verlieren aber den Saisonbalken.')">
+    data-confirm="Produkt löschen? Angebote behalten ihren Titel, verlieren aber den Saisonbalken.">
     <button type="submit" class="link danger">Produkt löschen</button>
   </form>`;
 }

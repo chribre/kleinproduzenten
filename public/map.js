@@ -203,6 +203,9 @@ filterForm.addEventListener('change', (event) => {
   if (!groupMenu?.contains(event.target)) filtersChanged();
 });
 
+// Enter in the search field does not reload the page: the list updates by itself
+filterForm.addEventListener('submit', (event) => event.preventDefault());
+
 // While typing, search only after a short pause (not on every letter)
 let searchTimer = null;
 filterForm.elements.q.addEventListener('input', () => {

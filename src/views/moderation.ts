@@ -57,7 +57,7 @@ export function moderationPage(data: {
             ${a.application_text ? html`<p class="description">${a.application_text}</p>` : ''}
             <div class="admin-actions">
               <form method="post" action="/moderation/konten/${a.id}/freigeben"><button type="submit">Freigeben</button></form>
-              <form method="post" action="/moderation/konten/${a.id}/ablehnen" onsubmit="return confirm('Antrag ablehnen? Das Konto wird gelöscht.')">
+              <form method="post" action="/moderation/konten/${a.id}/ablehnen" data-confirm="Antrag ablehnen? Das Konto wird gelöscht.">
                 <button type="submit" class="link danger">Ablehnen</button>
               </form>
             </div>
@@ -160,7 +160,7 @@ function accountButton(account: Account) {
     return html`<form method="post" action="/moderation/konten/${account.id}/entsperren"><button type="submit" class="link">Entsperren</button></form>`;
   }
   if (account.status === 'pending') return '';
-  return html`<form method="post" action="/moderation/konten/${account.id}/sperren" onsubmit="return confirm('Konto sperren? Die Angebote werden unsichtbar.')">
+  return html`<form method="post" action="/moderation/konten/${account.id}/sperren" data-confirm="Konto sperren? Die Angebote werden unsichtbar.">
     <button type="submit" class="link danger">Sperren</button></form>`;
 }
 
@@ -180,7 +180,7 @@ function reportItem(report: OpenReport) {
         ? html`<form method="post" action="/moderation/meldungen/${report.id}/angebot-ausblenden"><button type="submit">Angebot ausblenden</button></form>`
         : ''}
       ${report.account_status === 'active'
-        ? html`<form method="post" action="/moderation/meldungen/${report.id}/konto-sperren" onsubmit="return confirm('Konto sperren?')"><button type="submit" class="danger-button">Konto sperren</button></form>`
+        ? html`<form method="post" action="/moderation/meldungen/${report.id}/konto-sperren" data-confirm="Konto sperren?"><button type="submit" class="danger-button">Konto sperren</button></form>`
         : ''}
       <form method="post" action="/moderation/meldungen/${report.id}/erledigt"><button type="submit" class="link">Erledigt, nichts tun</button></form>
       <a href="#warnungen">Stattdessen warnen</a>

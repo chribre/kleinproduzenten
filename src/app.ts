@@ -11,6 +11,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { bodyLimit } from 'hono/body-limit';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { config } from './config.ts';
+import { allowHttp } from './federation/http.ts';
 import { loadUser } from './auth/sessions.ts';
 import { getSettings } from './admin/repository.ts';
 import { authRoutes } from './auth/routes.ts';
@@ -39,8 +40,32 @@ const sharedImages = async (c: Context, next: Next) => {
 app.use('/uploads/*', sharedImages);
 app.use('/static/beispiele/*', sharedImages);
 
-// Security headers (e.g. the page may not be embedded in other sites)
-app.use(secureHeaders({ contentSecurityPolicy: undefined }));
+// Security headers (e.g. the page may not be embedded in other sites).
+// The Content Security Policy tells the browser where a page may load things
+// from. Scripts only from this server and never inside the HTML, so even
+// text that slipped through cannot run as JavaScript. The exceptions are
+// those in docs/funktionen.md ("Was die Seite lädt"):
+//   map tiles, symbols and fonts  from the server of the map style (OpenFreeMap)
+//   photos                        from other instances (any https server)
+// The map library starts its helper (worker) from a blob: address, and pages
+// set computed colours in style="…" attributes.
+const mapServers = [...new Set([config.mapStyleUrl, config.mapStyleDarkUrl].map((url) => new URL(url).origin))];
+const photoSources = allowHttp ? ['https:', 'http:'] : ['https:'];
+app.use(secureHeaders({
+  contentSecurityPolicy: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'"],
+    styleSrc: ["'self'"],
+    styleSrcAttr: ["'unsafe-inline'"],
+    imgSrc: ["'self'", 'data:', 'blob:', ...photoSources],
+    connectSrc: ["'self'", ...mapServers],
+    workerSrc: ["'self'", 'blob:'],
+    objectSrc: ["'none'"],
+    baseUri: ["'self'"],
+    formAction: ["'self'"],
+    frameAncestors: ["'none'"],
+  },
+}));
 
 // CSRF protection: forms may only be submitted from our own site.
 app.use(csrf({ origin: config.publicUrl }));

@@ -6,7 +6,7 @@ const nameField = document.querySelector('[name=display_name]');
 const handleField = document.querySelector('[name=username]');
 const takenHint = document.getElementById('handle-taken');
 let edited = handleField.value !== '';
-let timer;
+let suggestTimer;
 
 // Same rules as the server: a-z, digits and _, umlauts written out
 function toHandle(name) {
@@ -33,8 +33,8 @@ async function suggest() {
 
 nameField.addEventListener('input', () => {
   if (edited) return;
-  clearTimeout(timer);
-  timer = setTimeout(suggest, 300); // wait until typing pauses
+  clearTimeout(suggestTimer);
+  suggestTimer = setTimeout(suggest, 300); // wait until typing pauses
 });
 
 handleField.addEventListener('input', () => {

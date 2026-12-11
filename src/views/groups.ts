@@ -64,11 +64,11 @@ export function groupPage(data: {
         </form>
         <p class="hint">Eingeladene sehen die Einladung auf „Meine Seite“ und müssen zusagen.</p>
         <form method="post" action="/gruppen/${group.id}/loeschen"
-          onsubmit="return confirm('Gruppe löschen? Gesuche und Angebote nur für diese Gruppe werden mit gelöscht.')">
+          data-confirm="Gruppe löschen? Gesuche und Angebote nur für diese Gruppe werden mit gelöscht.">
           <button type="submit" class="link danger">Gruppe löschen</button>
         </form>`
       : html`<form method="post" action="/gruppen/${group.id}/verlassen"
-          onsubmit="return confirm('Gruppe verlassen? Deine Angebote nur für diese Gruppe werden gelöscht.')">
+          data-confirm="Gruppe verlassen? Deine Angebote nur für diese Gruppe werden gelöscht.">
           <button type="submit" class="link danger">Gruppe verlassen</button>
         </form>`}
   </section>`;
@@ -87,7 +87,7 @@ function memberCard(group: Group, m: Member, isOwner: boolean) {
       ${badgeList(m.badges, true)}
       ${isOwner && m.user_id !== group.owner_id
         ? html`<form method="post" action="/gruppen/${group.id}/entfernen/${m.user_id}" class="inline"
-            onsubmit="return confirm('Aus der Gruppe entfernen? Angebote dieser Person nur für die Gruppe werden gelöscht.')">
+            data-confirm="Aus der Gruppe entfernen? Angebote dieser Person nur für die Gruppe werden gelöscht.">
             <button type="submit" class="link danger">${m.accepted ? 'Entfernen' : 'Einladung zurückziehen'}</button>
           </form>`
         : ''}

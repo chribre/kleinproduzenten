@@ -54,3 +54,5 @@ Alles kommt vom eigenen Server: Skripte, Schriften, Symbole (grundsätzlich von 
 - Kartenkacheln von OpenFreeMap: nur Kartendaten, keine Skripte; einstellbar mit `MAP_STYLE_URL`.
 - Fotos von Angeboten anderer Instanzen kommen direkt von dort (siehe [Föderation](foederation.md)).
 - Ortssuche: Beim Eintippen eines Ortsnamens (Registrierung, Profil, Angebot) schlägt die Seite Orte vor. Der Browser fragt dafür nur den eigenen Server (`/ortssuche`); der fragt [Photon](https://photon.komoot.io) (OpenStreetMap-Daten). Photon sieht also den Suchbegriff, aber nicht die IP-Adresse der Besucherin. Der Server merkt sich Antworten und fragt höchstens 60-mal pro Minute. Einstellbar mit `PHOTON_URL` (z. B. ein eigener Photon-Server); leer = keine Vorschläge, der Ort lässt sich dann weiter per Karte und Freitext angeben.
+
+Der Browser hält diese Regel selbst ein (Content Security Policy in `src/app.ts`): Skripte nur vom eigenen Server und nie im HTML, Kartendaten nur vom Server des Kartenstils, Fotos von beliebigen https-Servern. Wer einen anderen Kartenstil einträgt, braucht einen, dessen Kacheln, Symbole und Schriften vom selben Server kommen.

@@ -134,7 +134,7 @@ function ownActions(offer: Offer) {
           <button type="submit" class="link">Als vergeben markieren</button>
         </form>`
       : ''}
-    <form method="post" action="/angebote/${offer.id}/loeschen" onsubmit="return confirm('Angebot wirklich löschen?')">
+    <form method="post" action="/angebote/${offer.id}/loeschen" data-confirm="Angebot wirklich löschen?">
       <button type="submit" class="link danger">Löschen</button>
     </form>
   </div>`;
