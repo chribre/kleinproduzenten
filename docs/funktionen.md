@@ -48,4 +48,8 @@ Von oben nach unten:
 
 ## Was die Seite lädt
 
-Alles kommt vom eigenen Server: Skripte, Schriften, Symbole (grundsätzlich von OpenMoji, CC BY-SA 4.0, für ein einheitliches Bild), die Kartenbibliothek MapLibre. Ausnahmen sind die Kartenkacheln von OpenFreeMap (nur Kartendaten, keine Skripte; einstellbar mit `MAP_STYLE_URL`) und Fotos von Angeboten anderer Instanzen, die direkt von dort kommen (siehe [Föderation](foederation.md)).
+Alles kommt vom eigenen Server: Skripte, Schriften, Symbole (grundsätzlich von OpenMoji, CC BY-SA 4.0, für ein einheitliches Bild), die Kartenbibliothek MapLibre. Ausnahmen:
+
+- Kartenkacheln von OpenFreeMap: nur Kartendaten, keine Skripte; einstellbar mit `MAP_STYLE_URL`.
+- Fotos von Angeboten anderer Instanzen kommen direkt von dort (siehe [Föderation](foederation.md)).
+- Ortssuche: Beim Eintippen eines Ortsnamens (Registrierung, Profil, Angebot) schlägt die Seite Orte vor. Der Browser fragt dafür nur den eigenen Server (`/ortssuche`); der fragt [Photon](https://photon.komoot.io) (OpenStreetMap-Daten). Photon sieht also den Suchbegriff, aber nicht die IP-Adresse der Besucherin. Der Server merkt sich Antworten und fragt höchstens 60-mal pro Minute. Einstellbar mit `PHOTON_URL` (z. B. ein eigener Photon-Server); leer = keine Vorschläge, der Ort lässt sich dann weiter per Karte und Freitext angeben.

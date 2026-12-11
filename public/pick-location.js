@@ -1,5 +1,7 @@
 // Offer and profile forms: pick the location by tapping the map.
 // The coordinates go into the hidden fields lat and lon.
+// Typing a place name shows suggestions (GET /ortssuche); picking one moves
+// the marker there.
 // The script also suggests a duration matching the category.
 
 const mapElement = document.getElementById('pick-map');
@@ -32,6 +34,43 @@ function setPoint(lngLat) {
 
 map.on('click', (event) => setPoint(event.lngLat));
 marker.on('dragend', () => setPoint(marker.getLngLat()));
+
+// Place suggestions in a datalist below the place name field
+const placeField = document.querySelector('input[name="place_name"]');
+const suggestions = document.createElement('datalist');
+suggestions.id = 'place-suggestions';
+placeField.after(suggestions);
+placeField.setAttribute('list', suggestions.id);
+placeField.autocomplete = 'off';
+
+let found = []; // places of the shown suggestions
+let timer;
+
+function label(place) {
+  return place.detail ? `${place.name}, ${place.detail}` : place.name;
+}
+
+placeField.addEventListener('input', () => {
+  // A suggestion was picked: move the marker, keep only the short name
+  const picked = found.find((place) => label(place) === placeField.value);
+  if (picked) {
+    placeField.value = picked.name;
+    setPoint({ lng: picked.lon, lat: picked.lat });
+    map.flyTo({ center: [picked.lon, picked.lat], zoom: 14 });
+    return;
+  }
+  // Wait until typing pauses, so not every key press starts a request
+  clearTimeout(timer);
+  if (placeField.value.trim().length < 3) return;
+  timer = setTimeout(async () => {
+    const center = map.getCenter();
+    const query = new URLSearchParams({ q: placeField.value, lat: center.lat, lon: center.lng });
+    const response = await fetch(`/ortssuche?${query}`);
+    if (!response.ok) return;
+    found = await response.json();
+    suggestions.replaceChildren(...found.map((place) => new Option(label(place))));
+  }, 400);
+});
 
 const category = document.getElementById('category');
 

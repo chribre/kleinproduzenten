@@ -31,6 +31,8 @@ export const config = {
   mapCenter: { lat: centerLat, lon: centerLon, zoom: centerZoom },
   // Time zone for dates shown on pages (servers usually run in UTC)
   timeZone: read('TIMEZONE', 'Europe/Berlin'),
+  // Place search while typing (src/site/place-search.ts). Empty = off.
+  photonUrl: (process.env['PHOTON_URL'] ?? 'https://photon.komoot.io').trim(),
   // Folder for uploaded images
   uploadDir: read('UPLOAD_DIR', './data/uploads'),
   // Outgoing mail (optional). Without SMTP_HOST no mails are sent and

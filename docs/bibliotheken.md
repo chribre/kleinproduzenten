@@ -34,6 +34,7 @@ Leaflet wird nicht verwendet.
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Kartendaten | ODbL |
 | [OpenMapTiles](https://openmaptiles.org/) | Aufbau der Kartenkacheln | BSD-3-Clause / CC BY 4.0 |
 | [OpenFreeMap](https://openfreemap.org/) | Liefert Kacheln und Kartenstil | MIT (Code), Daten wie oben |
+| [Photon](https://photon.komoot.io/) | Ortssuche (über den eigenen Server, `PHOTON_URL`) | Apache-2.0 (Code), Daten wie oben |
 | [OpenMoji](https://openmoji.org/) | Alle Symbole | CC BY-SA 4.0 |
 
 Die Logos in `public/beispiele/siegel/` gehören Dritten und dienen nur den Testdaten (siehe `HINWEIS.md` dort).

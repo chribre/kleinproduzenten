@@ -248,7 +248,7 @@ export function profileForm(
     </label>
     <fieldset>
       <legend>Ort</legend>
-      <p class="hint">Bitte gib deinen Standort an, der für die meisten deiner Angebote gilt. Im Zweifelsfall reicht es, ungefähr auf deinen Ort zu tippen. Öffentlich gezeigt wird nur ein Umkreis von etwa 400 m.</p>
+      <p class="hint">Bitte gib deinen Standort an, der für die meisten deiner Angebote gilt. Tippe auf die Karte oder gib unten deinen Ort ein und wähle einen Vorschlag. Öffentlich gezeigt wird nur ein Umkreis von etwa 400 m.</p>
       <div id="pick-map" class="map small" data-style="${config.mapStyleUrl}" data-style-dark="${config.mapStyleDarkUrl}"
         data-lat="${config.mapCenter.lat}" data-lon="${config.mapCenter.lon}" data-zoom="${config.mapCenter.zoom}">${mapCredit()}</div>
       <input type="hidden" name="lat" id="lat" value="${v('lat')}">
