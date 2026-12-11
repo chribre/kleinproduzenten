@@ -68,20 +68,21 @@ export type BadgeClaim = {
   user_id: number;
   badge_id: number;
   verified: boolean;
+  needs_check: boolean; // hidden everywhere until verified
   badge_name: string;
   display_name: string;
   username: string;
 };
 
-// All badges providers gave themselves on their profile; unverified first
+// All badges providers gave themselves on their profile; hidden ones waiting for a check first
 export async function listBadgeClaims(): Promise<BadgeClaim[]> {
   return sql<BadgeClaim[]>`
-    SELECT user_badges.user_id, user_badges.badge_id, user_badges.verified,
+    SELECT user_badges.user_id, user_badges.badge_id, user_badges.verified, badges.needs_check,
            badges.name AS badge_name, users.display_name, users.username
     FROM user_badges
     JOIN badges ON badges.id = user_badges.badge_id
     JOIN users ON users.id = user_badges.user_id
-    ORDER BY user_badges.verified, badges.name, users.display_name
+    ORDER BY user_badges.verified, NOT badges.needs_check, badges.name, users.display_name
   `;
 }
 

@@ -637,6 +637,32 @@ test('badges: admin creates, provider picks, pills are visible', { skip }, async
   assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Bio'), []);
 });
 
+test('protected badges stay hidden until moderation verifies them', { skip }, async () => {
+  const admin = await login('garten@example.org');
+  await post('/admin/auszeichnungen', { name: 'Demeter', description: '', filter_group: 'Bio', needs_check: 'on' }, admin.cookie);
+  const [badge] = await sql!`SELECT id FROM badges WHERE name = 'Demeter'`;
+  const cookie = await register('demeterhof');
+  await post('/uebersicht/auszeichnungen', { badge: String(badge!['id']) }, cookie);
+  await post(
+    '/angebote/neu',
+    { title: 'Demeter-Kartoffeln', category: 'gemuese', price_type: 'vb', lat: '53.5', lon: '12.7', duration_days: '7' },
+    cookie,
+  );
+  const titles = async (query: string) =>
+    ((await (await app!.request(`/api/angebote?${query}`)).json()) as { features: { properties: { title: string } }[] }).features.map((f) => f.properties.title);
+
+  // Before the check: not on the provider page, not in filter or search; the owner sees it waiting
+  assert.doesNotMatch(await (await app!.request('/demeterhof')).text(), /Demeter<\/a>/);
+  assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Bio&q=kartoffeln'), []);
+  assert.match(await (await app!.request('/uebersicht', { headers: { cookie } })).text(), /Wartet auf Prüfung/);
+
+  // After the check: shown everywhere
+  const [user] = await sql!`SELECT id FROM users WHERE username = 'demeterhof'`;
+  await post(`/moderation/pruefen/${user!['id']}/${badge!['id']}/bestaetigen`, {}, admin.cookie);
+  assert.match(await (await app!.request('/demeterhof')).text(), /Demeter ✓/);
+  assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Bio&q=kartoffeln'), ['Demeter-Kartoffeln']);
+});
+
 test('custom CSS from the instance settings is served as /instanz.css', { skip }, async () => {
   const admin = await login('garten@example.org');
   await post('/admin/aussehen', { custom_css: ':root { --green: #6a1b9a; }' }, admin.cookie);

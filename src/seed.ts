@@ -423,14 +423,14 @@ await sql`
 // Badges: the instance list and a few examples on providers and offers.
 // The logos in public/beispiele/siegel are third-party marks, for test data only (see HINWEIS.md there).
 await sql`
-  INSERT INTO badges (name, description, image_path, filter_group, url) VALUES
-    ('Bioland', 'Verbandslabel für öko-zertifizierte Betriebe', 'beispiel:siegel/bioland.svg', 'Bio', 'https://www.bioland.de'),
-    ('Natur im Garten', 'geprüftes Zertifikat für naturnahe Privatgärten', 'beispiel:siegel/natur-im-garten.png', 'Naturnaher Garten', 'https://www.naturimgarten.at'),
-    ('Öko-zertifiziert', 'Betrieb mit Bio-Zertifikat nach EU-Öko-Verordnung', NULL, 'Bio', ''),
-    ('Ohne Spritzmittel', 'keine chemischen Pflanzenschutzmittel', NULL, '', ''),
-    ('Versand möglich', 'Lieferung oder Versand nach Absprache', NULL, '', '')
+  INSERT INTO badges (name, description, image_path, filter_group, url, needs_check) VALUES
+    ('Bioland', 'Verbandslabel für öko-zertifizierte Betriebe', 'beispiel:siegel/bioland.svg', 'Bio', 'https://www.bioland.de', true),
+    ('Natur im Garten', 'geprüftes Zertifikat für naturnahe Privatgärten', 'beispiel:siegel/natur-im-garten.png', 'Naturnaher Garten', 'https://www.naturimgarten.at', true),
+    ('Öko-zertifiziert', 'Betrieb mit Bio-Zertifikat nach EU-Öko-Verordnung', NULL, 'Bio', '', true),
+    ('Ohne Spritzmittel', 'keine chemischen Pflanzenschutzmittel', NULL, '', '', false),
+    ('Versand möglich', 'Lieferung oder Versand nach Absprache', NULL, '', '', false)
   ON CONFLICT (name) DO UPDATE SET description = EXCLUDED.description, image_path = EXCLUDED.image_path,
-    filter_group = EXCLUDED.filter_group, url = EXCLUDED.url
+    filter_group = EXCLUDED.filter_group, url = EXCLUDED.url, needs_check = EXCLUDED.needs_check
 `;
 // Older test data had "Naturnaher Garten", now called "Natur im Garten"
 await sql`DELETE FROM badges WHERE name = 'Naturnaher Garten'`;

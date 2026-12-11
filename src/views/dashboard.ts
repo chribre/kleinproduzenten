@@ -100,10 +100,16 @@ export function dashboard(options: {
 // Nothing at all when the instance has no badges.
 function badgesSection(badges: Parameters<typeof dashboard>[0]['badges']) {
   if (badges.all.length === 0) return '';
+  // Chosen but not shown yet: protected badges before moderation verified them
+  const waiting = badges.all.filter((b) => badges.selected.includes(b.id) && !badges.shown.some((s) => s.id === b.id));
   return html`
   <div id="auszeichnungen" class="own-badges">
     <h2>Meine Auszeichnungen</h2>
-    ${badges.shown.length === 0 ? html`<p class="meta">Noch keine gewählt.</p>` : badgeList(badges.shown)}
+    ${badges.shown.length === 0 && waiting.length === 0 ? html`<p class="meta">Noch keine gewählt.</p>` : badgeList(badges.shown)}
+    ${waiting.length > 0
+      ? html`<p class="hint">Wartet auf Prüfung durch die Moderation und ist bis dahin nirgends zu sehen:
+          ${waiting.map((b) => b.name).join(', ')}</p>`
+      : ''}
     <details>
       <summary>Auszeichnungen wählen</summary>
       <form method="post" action="/uebersicht/auszeichnungen" class="offer-form">

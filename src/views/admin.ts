@@ -75,18 +75,20 @@ export function adminPage(data: {
   <section id="auszeichnungen" class="admin-section">
     <h2>Auszeichnungen</h2>
     <p class="hint">Eigenschaften, die Anbietende für ihr Konto auswählen können (sie gelten für alle ihre Angebote),
-      z. B. „Öko-zertifiziert“ oder „Naturnaher Garten“. Es ist eine Selbstauskunft; falsche Angaben können gemeldet werden.
+      z. B. „Öko-zertifiziert“ oder „Naturnaher Garten“. Ohne Haken bei „Erst nach Prüfung“ ist es eine Selbstauskunft; falsche Angaben können gemeldet werden.
       Alle stehen mit Erklärung und Link auf der Seite <a href="/ueber#auszeichnungen">Über</a>; ein Klick auf eine Auszeichnung führt dorthin.</p>
     ${badges.length === 0
       ? html`<p class="meta">Noch keine Auszeichnungen.</p>`
       : html`<ul class="invite-list">${badges.map(
-          (b) => html`<li>${b.image_path ? html`<img class="badge-logo" src="${uploadUrl(b.image_path)}" alt="">` : ''}<strong>${b.name}</strong>${b.description ? html` <span class="meta">– ${b.description}</span>` : ''}${b.filter_group ? html` <span class="meta">(im Filter als „${b.filter_group}“)</span>` : ''}
+          (b) => html`<li>${b.image_path ? html`<img class="badge-logo" src="${uploadUrl(b.image_path)}" alt="">` : ''}<strong>${b.name}</strong>${b.description ? html` <span class="meta">– ${b.description}</span>` : ''}${b.filter_group ? html` <span class="meta">(im Filter als „${b.filter_group}“)</span>` : ''}${b.needs_check ? html` <span class="meta">(erst nach Prüfung sichtbar)</span>` : ''}
             <form method="post" action="/admin/auszeichnungen/${b.id}/loeschen" class="inline"
               onsubmit="return confirm('Auszeichnung löschen? Sie verschwindet auch bei allen Konten.')">
               <button type="submit" class="link danger">Löschen</button>
             </form>
             ${badgeEditForm(b)}</li>`,
         )}</ul>`}
+    <details class="badge-edit">
+      <summary>Auszeichnung hinzufügen</summary>
     <form method="post" action="/admin/auszeichnungen" class="offer-form" enctype="multipart/form-data">
       <label>Name <input name="name" required minlength="2" maxlength="40" placeholder="z. B. Naturnaher Garten"></label>
       <label>Kurze Erklärung (freiwillig) <input name="description" maxlength="200" placeholder="z. B. ausgezeichnet von der Aktion „Natur im Garten“"></label>
@@ -98,8 +100,11 @@ export function adminPage(data: {
         z. B. „Bioland“ und „Öko-zertifiziert“ beide als „Bio“. Leer lassen, wenn sie nicht im Filter stehen soll.</p>
       <label>Bild, z. B. Logo eines Gütesiegels (freiwillig, JPEG, PNG oder WebP)
         <input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+      <label class="check"><input type="checkbox" name="needs_check" checked>
+        Erst nach Prüfung durch die Moderation zeigen (für geschützte Siegel wie Bio)</label>
       <button type="submit" class="button">Hinzufügen</button>
     </form>
+    </details>
   </section>
 
   <section id="produkte" class="admin-section">
@@ -315,6 +320,8 @@ function badgeEditForm(badge: Badge) {
       <label>Link zur offiziellen Seite <input name="url" maxlength="200" value="${badge.url}" placeholder="z. B. www.bioland.de"></label>
       <label>Neues Bild (ersetzt das bisherige) <input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
       ${badge.image_path ? html`<label class="check"><input type="checkbox" name="remove_image"> Bild entfernen</label>` : ''}
+      <label class="check"><input type="checkbox" name="needs_check" ${badge.needs_check ? 'checked' : ''}>
+        Erst nach Prüfung durch die Moderation zeigen</label>
       <button type="submit">Speichern</button>
     </form>
   </details>`;

@@ -40,7 +40,7 @@ export function badgeCheckboxes(all: Badge[], selected: number[]) {
     ${all.map(
       (badge) => html`<label class="check">
         <input type="checkbox" name="badge" value="${badge.id}" ${selected.includes(badge.id) ? 'checked' : ''}>
-        ${badge.image_path ? html`<img class="badge-logo" src="${uploadUrl(badge.image_path)}" alt="">` : ''}${badge.name}${badge.description ? html` <span class="hint">– ${badge.description}</span>` : ''}
+        ${badge.image_path ? html`<img class="badge-logo" src="${uploadUrl(badge.image_path)}" alt="">` : ''}${badge.name}${badge.description ? html` <span class="hint">– ${badge.description}</span>` : ''}${badge.needs_check ? html` <span class="hint">(erst sichtbar, wenn die Moderation einen Nachweis gesehen hat)</span>` : ''}
       </label>`,
     )}
   </fieldset>`;

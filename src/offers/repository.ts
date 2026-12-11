@@ -3,7 +3,7 @@
 // Every SQL query that reads or writes offers lives here. The routes
 // (routes.ts) only call these functions and contain no SQL themselves.
 
-import { userBadgesJson, type BadgeLabel } from '../badges/repository.ts';
+import { badgeIsShown, userBadgesJson, type BadgeLabel } from '../badges/repository.ts';
 import { PERMANENT_DAYS } from './validation.ts';
 import { categoriesMatching, likePattern } from './search.ts';
 import { sql } from '../db.ts';
@@ -232,17 +232,17 @@ export async function findOffersOnMap(filter: MapFilter, viewerId: number | null
   `;
 }
 
-// The provider has a badge from one of the filter groups
+// The provider has a shown badge from one of the filter groups
 function filterGroupCondition(groups: string[]) {
   return sql`AND EXISTS (
     SELECT 1 FROM badges
     WHERE badges.filter_group IN ${sql(groups)}
-      AND badges.id IN (SELECT badge_id FROM user_badges WHERE user_id = offers.user_id)
+      AND badges.id IN (SELECT badge_id FROM user_badges WHERE user_id = offers.user_id AND ${badgeIsShown})
   )`;
 }
 
 // Search condition: title, description, provider name, username, category
-// or a badge of the provider (e.g. "Bioland") matches.
+// or a shown badge of the provider (e.g. "Bioland") matches.
 // suchform() (migrations/001_schema.sql) makes the search tolerant of umlauts.
 function searchCondition(search: string) {
   const pattern = likePattern(search);
@@ -256,7 +256,7 @@ function searchCondition(search: string) {
     OR EXISTS (
       SELECT 1 FROM badges
       WHERE suchform(badges.name) LIKE suchform(${pattern})
-        AND badges.id IN (SELECT badge_id FROM user_badges WHERE user_id = offers.user_id)
+        AND badges.id IN (SELECT badge_id FROM user_badges WHERE user_id = offers.user_id AND ${badgeIsShown})
     )
   )`;
 }

@@ -63,7 +63,8 @@ export function moderationPage(data: {
   <section id="pruefen" class="admin-section">
     <h2>Auszeichnungen prüfen</h2>
     <p class="hint">Anbietende wählen Auszeichnungen selbst aus. Habt ihr eine geprüft (z. B. das Bio-Zertifikat gesehen),
-      bekommt sie ein ✓ und den Hinweis „Von der Moderation geprüft“. Ändert jemand seine Auszeichnungen, bleiben
+      bekommt sie ein ✓ und den Hinweis „Von der Moderation geprüft“. Geschützte Siegel (z. B. Bio) erscheinen
+      erst nach eurer Bestätigung irgendwo, vorher stehen sie hier als „wartet auf Prüfung“. Ändert jemand seine Auszeichnungen, bleiben
       die geprüften erhalten; neu ausgewählte sind wieder ungeprüft. Zurücknehmen können nur Admins.</p>
     ${claims.length === 0
       ? html`<p class="meta">Noch niemand hat Auszeichnungen am Profil.</p>`
@@ -74,7 +75,7 @@ export function moderationPage(data: {
             (c) => html`<tr>
               <td><a href="/${c.username}">${c.display_name}</a></td>
               <td>${c.badge_name}</td>
-              <td>${c.verified ? 'geprüft ✓' : html`<span class="meta">Selbstauskunft</span>`}</td>
+              <td>${c.verified ? 'geprüft ✓' : c.needs_check ? html`<strong>wartet auf Prüfung</strong> <span class="meta">(noch unsichtbar)</span>` : html`<span class="meta">Selbstauskunft</span>`}</td>
               <td>${c.verified && !isAdmin
                 ? ''
                 : html`<form method="post" action="/moderation/pruefen/${c.user_id}/${c.badge_id}/${c.verified ? 'zuruecknehmen' : 'bestaetigen'}">

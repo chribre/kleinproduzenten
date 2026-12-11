@@ -261,7 +261,7 @@ adminRoutes.post('/admin/auszeichnungen', async (c) => {
     if (!upload.ok) return c.text(upload.error, 400);
     imagePath = upload.path;
   }
-  await createBadge(name, description, imagePath, filterGroup, cleanUrl(String(form['url'] ?? '')));
+  await createBadge(name, description, imagePath, filterGroup, cleanUrl(String(form['url'] ?? '')), form['needs_check'] === 'on');
   return c.redirect('/admin#auszeichnungen');
 });
 
@@ -284,6 +284,7 @@ adminRoutes.post('/admin/auszeichnungen/:id{[0-9]+}', async (c) => {
       description: String(form['description'] ?? '').trim().slice(0, 200),
       filterGroup: String(form['filter_group'] ?? '').trim().slice(0, 40),
       url: cleanUrl(String(form['url'] ?? '')),
+      needsCheck: form['needs_check'] === 'on',
       imagePath,
       keepImage: !file && form['remove_image'] !== 'on',
     });
