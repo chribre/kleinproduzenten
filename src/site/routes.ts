@@ -111,6 +111,13 @@ siteRoutes.get('/ueber', async (c) => {
 
     <h2 id="hausregeln">Hausregeln</h2>
     <p class="description">${settings.house_rules}</p>
+
+    <h2 id="foederation">Föderale Adresse</h2>
+    <p>Jedes Konto hat eine Adresse wie <strong>@name@${new URL(config.publicUrl).host}</strong>: vorne der Name, hinten diese Instanz.
+      Viele Instanzen von „Kleinproduzenten“ sind miteinander verbunden (Föderation, über das Protokoll ActivityPub wie bei Mastodon).
+      Mit der Adresse findet man Anbietende auch von anderen Instanzen aus, kann ihnen folgen und schreiben.
+      Sie lässt sich nach der Registrierung nicht mehr ändern, weil andere Instanzen sie gespeichert haben.</p>
+    ${settings.is_private ? html`<p>Diese Instanz ist privat und nicht mit anderen verbunden. Die Adresse gilt hier nur innerhalb der Instanz.</p>` : ''}
 ${badges.length > 0
   ? html`
     <h2 id="auszeichnungen">Auszeichnungen</h2>

@@ -54,11 +54,14 @@ function registerForm(values: Record<string, string>, errors: FieldErrors, setti
       <input name="display_name" required maxlength="60" value="${values['display_name'] ?? ''}" placeholder="z. B. Gartenhof Müller" aria-invalid="${invalid('display_name')}">
       ${fieldError(errors, 'display_name')}
     </label>
-    <label>Benutzername
-      <input name="username" required pattern="[A-Za-z0-9_]{3,30}" value="${values['username'] ?? ''}" aria-invalid="${invalid('username')}"
-        title="3 bis 30 Zeichen: Buchstaben a–z ohne Umlaute, Ziffern und _" autocapitalize="none" spellcheck="false">
+    <label>Föderale Adresse
+      <span class="handle-field">@<input name="username" required pattern="[A-Za-z0-9_]{3,30}" value="${values['username'] ?? ''}" aria-invalid="${invalid('username')}"
+        title="3 bis 30 Zeichen: Buchstaben a–z ohne Umlaute, Ziffern und _" autocapitalize="none" spellcheck="false">@${localHost}</span>
       ${fieldError(errors, 'username')}
-      <span class="hint">Deine Adresse hier, z. B. gartenhof_mueller. Erlaubt sind a–z ohne Umlaute, Ziffern und _ (3 bis 30 Zeichen), keine Leerzeichen. Großbuchstaben werden klein geschrieben.</span>
+      <span class="hint" id="handle-taken" hidden>Dieser Name war schon vergeben, deshalb hängt eine Zahl daran.</span>
+      <span class="hint">Wird aus deinem Namen vorgeschlagen. Unter dieser Adresse findet man dich auch von anderen Instanzen aus
+        (<a href="/ueber#foederation" target="_blank">was heißt das?</a>). Du kannst sie jetzt noch ändern, später nicht mehr.
+        Erlaubt sind a–z ohne Umlaute, Ziffern und _ (3 bis 30 Zeichen).</span>
     </label>
     <label>E-Mail-Adresse
       <input name="email" type="email" required value="${values['email'] ?? ''}" aria-invalid="${invalid('email')}">
@@ -99,8 +102,31 @@ function registerForm(values: Record<string, string>, errors: FieldErrors, setti
       : ''}
     <button type="submit" class="button">${settings.registration_mode === 'antrag' ? 'Antrag stellen' : 'Konto anlegen'}</button>
   </form>
-  <script src="${asset('pick-location.js')}"></script>`;
+  <script src="${asset('pick-location.js')}"></script>
+  <script src="${asset('handle-suggest.js')}"></script>`;
 }
+
+// Host part of the federated address (@name@host)
+const localHost = new URL(config.publicUrl).host;
+
+// The wanted name, or with a number appended if it is taken or reserved
+async function freeHandle(wanted: string): Promise<string> {
+  const base = wanted.slice(0, 27); // room for the number
+  const rows = await sql<{ username: string }[]>`SELECT username FROM users WHERE username LIKE ${base + '%'}`;
+  const taken = new Set(rows.map((r) => r.username));
+  const isFree = (name: string) => !taken.has(name) && !RESERVED_USERNAMES.has(name);
+  if (isFree(wanted)) return wanted;
+  let number = 2;
+  while (!isFree(base + number)) number++;
+  return base + number;
+}
+
+// Free address for the suggestion in the form (public/handle-suggest.js)
+authRoutes.get('/registrieren/adresse', async (c) => {
+  const wanted = c.req.query('name') ?? '';
+  if (!/^[a-z0-9_]{3,30}$/.test(wanted)) return c.json({ handle: wanted });
+  return c.json({ handle: await freeHandle(wanted) });
+});
 
 // Is registration possible right now? Returns the reason if not.
 async function registrationClosedReason(settings: Settings, invite: string): Promise<string | null> {
@@ -141,8 +167,8 @@ authRoutes.post('/registrieren', async (c) => {
 
   const errors: FieldErrors = {};
   if (displayName.length < 2 || displayName.length > 60) errors['display_name'] = 'Bitte einen Namen mit 2 bis 60 Zeichen angeben.';
-  if (!/^[a-z0-9_]{3,30}$/.test(username)) errors['username'] = 'Der Benutzername darf nur a–z ohne Umlaute, Ziffern und _ enthalten (3 bis 30 Zeichen, keine Leerzeichen).';
-  else if (RESERVED_USERNAMES.has(username)) errors['username'] = 'Dieser Benutzername ist für die Seite reserviert. Bitte einen anderen wählen.';
+  if (!/^[a-z0-9_]{3,30}$/.test(username)) errors['username'] = 'Die Adresse darf nur a–z ohne Umlaute, Ziffern und _ enthalten (3 bis 30 Zeichen, keine Leerzeichen).';
+  else if (RESERVED_USERNAMES.has(username)) errors['username'] = 'Diese Adresse ist für die Seite reserviert. Bitte eine andere wählen.';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors['email'] = 'Bitte eine gültige E-Mail-Adresse angeben.';
   if (password.length < 10) errors['password'] = 'Das Passwort muss mindestens 10 Zeichen lang sein.';
   // The site is map based, so a location is required
@@ -156,7 +182,10 @@ authRoutes.post('/registrieren', async (c) => {
   const [taken] = await sql<{ username: boolean; email: boolean }[]>`
     SELECT bool_or(username = ${username}) AS username, bool_or(email = ${email}) AS email
     FROM users WHERE username = ${username} OR email = ${email}`;
-  if (taken?.username && !errors['username']) errors['username'] = `Den Benutzernamen „${username}“ gibt es schon. Bitte einen anderen wählen.`;
+  if (taken?.username && !errors['username']) {
+    form['username'] = await freeHandle(username); // offer a free one right away
+    errors['username'] = `@${username} gibt es schon. Vorschlag: @${form['username']} (oder eine eigene Adresse).`;
+  }
   if (taken?.email && !errors['email']) errors['email'] = 'Mit dieser E-Mail-Adresse gibt es schon ein Konto. Melde dich damit an.';
 
   if (Object.keys(errors).length > 0) {

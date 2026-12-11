@@ -714,3 +714,7 @@ ul.badges li a:hover { text-decoration: underline; }
 /* Error right below a form field (registration) */
 .field-error { display: block; color: var(--danger); font-size: 0.9rem; margin-top: 0.2rem; }
 [aria-invalid="true"] { border-color: var(--danger) !important; }
+/* Federated address in the registration form: @[name]@host */
+.handle-field { display: flex; align-items: center; gap: 0.3rem; }
+.handle-field input { flex: 1; min-width: 0; }
+.handle-field ~ .hint { display: block; }

@@ -56,7 +56,7 @@ app.use(loadUser);
 
 // Private instance (setting in /admin): no federation at all, and without
 // login only the pages needed to sign in. Static files above stay open.
-const OPEN_PAGES = ['/anmelden', '/anmelden/code', '/registrieren', '/ueber', '/instanz.css', '/manifest.webmanifest',
+const OPEN_PAGES = ['/anmelden', '/anmelden/code', '/registrieren', '/registrieren/adresse', '/ueber', '/instanz.css', '/manifest.webmanifest',
   '/email-bestaetigen', '/passwort-vergessen', '/passwort-neu'];
 app.use(async (c, next) => {
   if (!(await getSettings()).is_private) return next();
