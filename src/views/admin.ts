@@ -1,4 +1,5 @@
 // HTML of the instance settings (/admin): one page with all sections.
+// Order: everyday things first, the "Gefahrenzone" (affects the whole instance) last.
 // Reports, applications and accounts are on the moderation page (views/moderation.ts).
 
 import { logoUrl, uploadUrl } from '../uploads.ts';
@@ -20,7 +21,8 @@ const dateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'sh
 export function adminPage(data: {
   settings: Settings;
   logo: string | null; // name of the instance logo, see uploads.ts
-  saved: boolean;
+  saved: string; // which form was just saved: allgemein, aussehen, gefahrenzone
+  dangerError: string; // danger zone not saved (instance name missing or wrong)
   invites: { code: string; created_at: Date }[];
   news: News[];
   badges: Badge[];
@@ -29,7 +31,7 @@ export function adminPage(data: {
   instanceFollowers: { domain: string; count: number }[]; // who follows this instance
   connectError: string;
 }) {
-  const { settings, logo, saved, invites, news, badges, accounts } = data;
+  const { settings, saved, news, badges, accounts } = data;
   const moderators = accounts.filter((a) => a.is_moderator && !a.is_admin);
   const candidates = accounts.filter((a) => a.status === 'active' && !a.is_moderator && !a.is_admin);
 
@@ -38,107 +40,37 @@ export function adminPage(data: {
   <p class="sensitive-note">Nur für Admins. Änderungen auf dieser Seite gelten sofort für die ganze Instanz und alle Mitglieder.
     Meldungen, Anträge und Konten stehen auf der Seite <a href="/moderation">Moderation</a>.</p>
   <p class="admin-toc">
-    <a href="#rollen">Rollen</a> ·
-    <a href="#einstellungen">Einstellungen</a> ·
-    <a href="#logo">Logo</a> ·
-    <a href="#einladungen">Einladungen</a> ·
+    <a href="#allgemein">Allgemein</a> ·
+    <a href="#aussehen">Aussehen</a> ·
     <a href="#auszeichnungen">Auszeichnungen</a> ·
     <a href="#produkte">Produkte</a> ·
+    <a href="#rollen">Rollen</a> ·
     <a href="#neuigkeiten">Neuigkeiten</a> ·
-    <a href="#instanzen">Verbundene Instanzen</a>
+    <a href="#instanzen">Verbundene Instanzen</a> ·
+    <a href="#gefahrenzone" class="danger">Gefahrenzone</a>
   </p>
 
-  <section id="einstellungen" class="admin-section">
-    <h2>Einstellungen</h2>
-    ${saved ? html`<p class="notice">Gespeichert.</p>` : ''}
+  <section id="allgemein" class="admin-section">
+    <h2>Allgemein</h2>
+    ${saved === 'allgemein' ? html`<p class="notice">Gespeichert.</p>` : ''}
     <form method="post" action="/admin/einstellungen" class="offer-form">
-      <fieldset>
-        <legend>Registrierung</legend>
-        ${Object.entries(REGISTRATION_MODES).map(
-          ([mode, label]) => html`<label class="check">
-            <input type="radio" name="registration_mode" value="${mode}" ${settings.registration_mode === mode ? 'checked' : ''}> ${label}
-          </label>`,
-        )}
-      </fieldset>
-      <fieldset>
-        <legend>Sichtbarkeit</legend>
-        <label class="check"><input type="checkbox" name="is_private" ${settings.is_private ? 'checked' : ''}> Private Instanz</label>
-        <span class="hint">Ohne Anmeldung sind nur Anmelden, Registrieren und „Über“ (Hausregeln, Impressum) erreichbar.
-          Die Instanz tauscht dann nichts mit anderen Servern aus.</span>
-      </fieldset>
       <label>Text auf „Über“
         <textarea name="about_text" rows="4" maxlength="5000" placeholder="Worum geht es auf dieser Instanz?">${settings.about_text}</textarea>
         <span class="hint">Einleitung oben auf der Seite „Über“. Feld leeren und speichern: zurück zum Standardtext.</span>
-      </label>
-      <label>Hausregeln
-        <textarea name="house_rules" rows="8" maxlength="10000" placeholder="Was ist hier erlaubt, was nicht?">${settings.house_rules}</textarea>
-        <span class="hint">Stehen auf der Seite „Über“. Bei der Registrierung muss man sie bestätigen.
-          Feld leeren und speichern: zurück zu den Standardregeln.</span>
-      </label>
-      <label>Ausschlussliste (ein Begriff pro Zeile)
-        <textarea name="blocked_terms" rows="5" maxlength="5000" placeholder="z. B. Rohmilch&#10;Pilze">${settings.blocked_terms}</textarea>
-        <span class="hint">Angebote, deren Titel oder Beschreibung einen dieser Begriffe enthält, werden abgelehnt.</span>
       </label>
       <label>Impressum
         <textarea name="imprint" rows="6" maxlength="5000" placeholder="Name und Anschrift der Betreibenden, Kontakt">${settings.imprint}</textarea>
         <span class="hint">Steht auf der Seite „Über“.</span>
       </label>
-      <label>Eigenes CSS (freiwillig)
-        <textarea name="custom_css" rows="6" maxlength="20000" spellcheck="false" class="code"
-          placeholder=":root { --green: #6a1b9a; }">${settings.custom_css}</textarea>
-        <span class="hint">Passt das Aussehen dieser Instanz an und überschreibt die normale Gestaltung.
-          Für eine andere Hauptfarbe reicht <code>:root { --green: #6a1b9a; --green-light: #f3e5f5; }</code>.
-          Alle Farben, Ecken und Schatten stehen als Variablen oben in <code>public/style.css</code>.
-          Farben für die dunkle Ansicht gehören in <code>:root[data-theme="dark"] { … }</code>.
-          Bitte keine Schriften oder Bilder von fremden Servern einbinden (<code>url(https://…)</code>, <code>@import</code>):
-          Diese Seite lädt grundsätzlich nichts von außerhalb.</span>
+      <label>Ausschlussliste (ein Begriff pro Zeile)
+        <textarea name="blocked_terms" rows="5" maxlength="5000" placeholder="z. B. Rohmilch&#10;Pilze">${settings.blocked_terms}</textarea>
+        <span class="hint">Angebote, deren Titel oder Beschreibung einen dieser Begriffe enthält, werden abgelehnt.</span>
       </label>
       <button type="submit" class="button">Speichern</button>
     </form>
   </section>
 
-  <section id="logo" class="admin-section">
-    <h2>Logo</h2>
-    <p>Steht links neben „${config.instanceName}“ in der Kopfzeile. Daraus entstehen automatisch
-      das Symbol im Browser-Tab, das Symbol auf dem Handy-Startbildschirm und das Vorschaubild,
-      wenn jemand einen Link zu dieser Instanz teilt.</p>
-    ${logo
-      ? html`<div class="logo-preview">
-          <img src="${logoUrl(logo, 'kopf')}" alt="Logo in der Kopfzeile" height="48">
-          <img src="${logoUrl(logo, '180')}" alt="Symbol auf dem Handy" width="60" height="60">
-          <img src="${logoUrl(logo, '32')}" alt="Symbol im Browser-Tab" width="16" height="16">
-        </div>
-        <form method="post" action="/admin/logo/loeschen" class="inline">
-          <button type="submit" class="link">Logo entfernen</button>
-        </form>`
-      : html`<p class="hint">Noch kein Logo. Ohne Logo steht nur der Name in der Kopfzeile.</p>`}
-    <form id="logo-form" class="offer-form">
-      <label>${logo ? 'Neues Logo' : 'Logo hochladen'}
-        <input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" required>
-        <span class="hint">Am besten quadratisch und mindestens 512 × 512 Pixel groß, mit durchsichtigem Hintergrund (PNG oder SVG).</span>
-      </label>
-      <button type="submit" class="button">Hochladen</button>
-      <span id="logo-status" class="hint" role="status"></span>
-    </form>
-    <script src="${asset('logo-upload.js')}"></script>
-  </section>
-
-  <section id="einladungen" class="admin-section">
-    <h2>Einladungen</h2>
-    <p class="hint">Gilt im Modus „Nur mit Einladung“. Jeder Link kann einmal benutzt werden.</p>
-    <form method="post" action="/admin/einladungen"><button type="submit">Neuen Einladungslink erzeugen</button></form>
-    ${invites.length === 0
-      ? html`<p class="meta">Keine offenen Einladungen.</p>`
-      : html`<ul class="invite-list">${invites.map(
-          (i) => html`<li>
-            <code>${config.publicUrl}/registrieren?einladung=${i.code}</code>
-            <span class="meta">${dateFormat.format(i.created_at)}</span>
-            <form method="post" action="/admin/einladungen/${i.code}/loeschen" class="inline">
-              <button type="submit" class="link danger">Löschen</button>
-            </form>
-          </li>`,
-        )}</ul>`}
-  </section>
+  ${appearanceSection(data)}
 
   <section id="auszeichnungen" class="admin-section">
     <h2>Auszeichnungen</h2>
@@ -215,7 +147,113 @@ export function adminPage(data: {
     )}
   </section>
 
-  ${federationSection(data)}`;
+  ${federationSection(data)}
+
+  ${dangerZone(data)}`;
+}
+
+// Logo and custom CSS
+function appearanceSection(data: Parameters<typeof adminPage>[0]) {
+  const { logo, settings, saved } = data;
+  return html`
+  <section id="aussehen" class="admin-section">
+    <h2>Aussehen</h2>
+    <h3>Logo</h3>
+    <p>Steht links neben „${config.instanceName}“ in der Kopfzeile. Daraus entstehen automatisch
+      das Symbol im Browser-Tab, das Symbol auf dem Handy-Startbildschirm und das Vorschaubild,
+      wenn jemand einen Link zu dieser Instanz teilt.</p>
+    ${logo
+      ? html`<div class="logo-preview">
+          <img src="${logoUrl(logo, 'kopf')}" alt="Logo in der Kopfzeile" height="48">
+          <img src="${logoUrl(logo, '180')}" alt="Symbol auf dem Handy" width="60" height="60">
+          <img src="${logoUrl(logo, '32')}" alt="Symbol im Browser-Tab" width="16" height="16">
+        </div>
+        <form method="post" action="/admin/logo/loeschen" class="inline">
+          <button type="submit" class="link">Logo entfernen</button>
+        </form>`
+      : html`<p class="hint">Noch kein Logo. Ohne Logo steht nur der Name in der Kopfzeile.</p>`}
+    <form id="logo-form" class="offer-form">
+      <label>${logo ? 'Neues Logo' : 'Logo hochladen'}
+        <input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" required>
+        <span class="hint">Am besten quadratisch und mindestens 512 × 512 Pixel groß, mit durchsichtigem Hintergrund (PNG oder SVG).</span>
+      </label>
+      <button type="submit" class="button">Hochladen</button>
+      <span id="logo-status" class="hint" role="status"></span>
+    </form>
+    <script src="${asset('logo-upload.js')}"></script>
+
+    <h3>Eigenes CSS (freiwillig)</h3>
+    ${saved === 'aussehen' ? html`<p class="notice">Gespeichert.</p>` : ''}
+    <form method="post" action="/admin/aussehen" class="offer-form">
+      <label>CSS
+        <textarea name="custom_css" rows="6" maxlength="20000" spellcheck="false" class="code"
+          placeholder=":root { --green: #6a1b9a; }">${settings.custom_css}</textarea>
+        <span class="hint">Passt das Aussehen dieser Instanz an und überschreibt die normale Gestaltung.
+          Für eine andere Hauptfarbe reicht <code>:root { --green: #6a1b9a; --green-light: #f3e5f5; }</code>.
+          Alle Farben, Ecken und Schatten stehen als Variablen oben in <code>public/style.css</code>.
+          Farben für die dunkle Ansicht gehören in <code>:root[data-theme="dark"] { … }</code>.
+          Bitte keine Schriften oder Bilder von fremden Servern einbinden (<code>url(https://…)</code>, <code>@import</code>):
+          Diese Seite lädt grundsätzlich nichts von außerhalb.</span>
+      </label>
+      <button type="submit" class="button">Speichern</button>
+    </form>
+  </section>`;
+}
+
+// Settings that change the whole instance at once: who may join, who may
+// look, which rules everyone agreed to. Saving needs the instance name typed
+// in (checked on the server). Invite links belong here, they let people in.
+function dangerZone(data: Parameters<typeof adminPage>[0]) {
+  const { settings, saved, dangerError, invites } = data;
+  return html`
+  <section id="gefahrenzone" class="admin-section danger-zone">
+    <h2>Gefahrenzone</h2>
+    <p>Diese Einstellungen betreffen die <strong>ganze Instanz</strong> und alle Mitglieder sofort.
+      Bitte nur ändern, wenn das mit der Gruppe abgesprochen ist.</p>
+    ${saved === 'gefahrenzone' ? html`<p class="notice">Gespeichert.</p>` : ''}
+    ${dangerError ? html`<p class="errors" role="alert">${dangerError}</p>` : ''}
+    <form method="post" action="/admin/gefahrenzone" class="offer-form">
+      <fieldset>
+        <legend>Registrierung</legend>
+        ${Object.entries(REGISTRATION_MODES).map(
+          ([mode, label]) => html`<label class="check">
+            <input type="radio" name="registration_mode" value="${mode}" ${settings.registration_mode === mode ? 'checked' : ''}> ${label}
+          </label>`,
+        )}
+      </fieldset>
+      <fieldset>
+        <legend>Sichtbarkeit</legend>
+        <label class="check"><input type="checkbox" name="is_private" ${settings.is_private ? 'checked' : ''}> Private Instanz</label>
+        <span class="hint">Ohne Anmeldung sind nur Anmelden, Registrieren und „Über“ (Hausregeln, Impressum) erreichbar.
+          Die Instanz tauscht dann nichts mit anderen Servern aus.</span>
+      </fieldset>
+      <label>Hausregeln
+        <textarea name="house_rules" rows="8" maxlength="10000" placeholder="Was ist hier erlaubt, was nicht?">${settings.house_rules}</textarea>
+        <span class="hint">Stehen auf der Seite „Über“. Bei der Registrierung muss man sie bestätigen.
+          Feld leeren und speichern: zurück zu den Standardregeln.</span>
+      </label>
+      <label>Zur Bestätigung den Namen der Instanz eintippen: <strong>${config.instanceName}</strong>
+        <input name="confirm" required autocomplete="off" spellcheck="false">
+      </label>
+      <button type="submit" class="button danger-button">Änderungen für die ganze Instanz speichern</button>
+    </form>
+
+    <h3 id="einladungen">Einladungslinks</h3>
+    <p class="hint">Gilt im Modus „Nur mit Einladung“. Jeder Link kann einmal benutzt werden.
+      Wer ihn hat, kann ein Konto anlegen, also nur gezielt weitergeben.</p>
+    <form method="post" action="/admin/einladungen"><button type="submit">Neuen Einladungslink erzeugen</button></form>
+    ${invites.length === 0
+      ? html`<p class="meta">Keine offenen Einladungen.</p>`
+      : html`<ul class="invite-list">${invites.map(
+          (i) => html`<li>
+            <code>${config.publicUrl}/registrieren?einladung=${i.code}</code>
+            <span class="meta">${dateFormat.format(i.created_at)}</span>
+            <form method="post" action="/admin/einladungen/${i.code}/loeschen" class="inline">
+              <button type="submit" class="link danger">Löschen</button>
+            </form>
+          </li>`,
+        )}</ul>`}
+  </section>`;
 }
 
 // Federation: connected instances, who follows us, blocked domains

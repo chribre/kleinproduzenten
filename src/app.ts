@@ -15,7 +15,7 @@ import { loadUser } from './auth/sessions.ts';
 import { getSettings } from './admin/repository.ts';
 import { authRoutes } from './auth/routes.ts';
 import { emailRoutes } from './auth/email-routes.ts';
-import { securityRoutes } from './auth/security-routes.ts';
+import { accountRoutes } from './auth/account-routes.ts';
 import { offerRoutes } from './offers/routes.ts';
 import { userRoutes } from './users/routes.ts';
 import { messageRoutes } from './messages/routes.ts';
@@ -75,7 +75,7 @@ app.use('/uploads/*', serveStatic({ root: config.uploadDir, rewriteRequestPath: 
 app.route('/', federationRoutes);
 app.route('/', authRoutes);
 app.route('/', emailRoutes);
-app.route('/', securityRoutes);
+app.route('/', accountRoutes);
 app.route('/', offerRoutes);
 app.route('/', messageRoutes);
 app.route('/', siteRoutes);

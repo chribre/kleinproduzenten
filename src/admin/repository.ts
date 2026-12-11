@@ -35,16 +35,31 @@ export async function getSettings(): Promise<Settings> {
   return { ...row!, about_text: withDefault('about_text', row!.about_text), house_rules: withDefault('house_rules', row!.house_rules) };
 }
 
-export async function updateSettings(settings: Omit<Settings, 'blocked_domains' | 'federation_mode' | 'allowed_domains'>): Promise<void> {
+// The settings are saved in three groups, as on the admin page
+
+// "Allgemein": texts on the about page and the list of forbidden words
+export async function updateGeneral(settings: Pick<Settings, 'about_text' | 'imprint' | 'blocked_terms'>): Promise<void> {
+  await sql`
+    UPDATE instance_settings SET
+      about_text = ${storedText('about_text', settings.about_text)},
+      imprint = ${settings.imprint},
+      blocked_terms = ${settings.blocked_terms}
+    WHERE id = 1
+  `;
+}
+
+// "Aussehen": custom CSS (the logo has its own functions below)
+export async function updateCustomCss(css: string): Promise<void> {
+  await sql`UPDATE instance_settings SET custom_css = ${css} WHERE id = 1`;
+}
+
+// "Gefahrenzone": who may join, who may look, which rules apply
+export async function updateDangerZone(settings: Pick<Settings, 'registration_mode' | 'is_private' | 'house_rules'>): Promise<void> {
   await sql`
     UPDATE instance_settings SET
       registration_mode = ${settings.registration_mode},
-      about_text = ${storedText('about_text', settings.about_text)},
-      house_rules = ${storedText('house_rules', settings.house_rules)},
-      imprint = ${settings.imprint},
-      blocked_terms = ${settings.blocked_terms},
-      custom_css = ${settings.custom_css},
-      is_private = ${settings.is_private}
+      is_private = ${settings.is_private},
+      house_rules = ${storedText('house_rules', settings.house_rules)}
     WHERE id = 1
   `;
 }

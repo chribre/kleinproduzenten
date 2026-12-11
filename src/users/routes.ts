@@ -1,6 +1,7 @@
 // Provider pages, "Meine Seite" (dashboard) and profile editing.
 //
-//   GET  /uebersicht          dashboard: own offers, messages, followed providers
+//   GET  /uebersicht          dashboard: own offers, badges, messages, followed providers
+//   POST /uebersicht/auszeichnungen   save the own badges
 //   GET  /profil              edit form for the own profile
 //   POST /profil              save profile
 //   GET  /username            public provider page
@@ -28,7 +29,6 @@ import {
   listGallery,
   parseProfileForm,
   removeGalleryImages,
-  setAvatar,
   updateProfile,
 } from './profile.ts';
 import { deleteImage, filesFrom, saveImage } from '../uploads.ts';
@@ -63,11 +63,22 @@ async function dashboardPage(user: CurrentUser, remoteError = '', remoteInput = 
     remoteInput,
     groups: await listMyGroups(user.id),
     warnings: await unreadWarnings(user.id),
+    badges: {
+      all: await listBadges(),
+      selected: await getUserBadgeIds(user.id),
+      shown: (await getProfile(user.username))?.badges ?? [],
+    },
   });
   return layout({ title: 'Meine Seite', user, body });
 }
 
 userRoutes.get('/uebersicht', requireUser, async (c) => c.html(await dashboardPage(c.get('user')!)));
+
+userRoutes.post('/uebersicht/auszeichnungen', requireUser, async (c) => {
+  const form = await c.req.parseBody({ all: true });
+  await setUserBadges(c.get('user')!.id, badgeIdsFrom(form['badge']));
+  return c.redirect('/uebersicht#auszeichnungen');
+});
 
 // Follow someone on another instance. On error the dashboard shows it.
 userRoutes.post('/folgen-extern', requireUser, async (c) => {
@@ -143,16 +154,14 @@ async function profileValues(userId: number) {
   };
 }
 
-// Images shown in the form (profile picture and gallery)
+// Gallery images shown in the form (the profile picture is on /konto)
 async function profileImages(userId: number) {
-  const profile = (await getOwnProfile(userId))!;
-  return { avatar: profile.avatar_path, gallery: await listGallery(userId) };
+  return { gallery: await listGallery(userId) };
 }
 
 userRoutes.get('/profil', requireUser, async (c) => {
   const user = c.get('user')!;
-  const badges = { all: await listBadges(), selected: await getUserBadgeIds(user.id) };
-  const body = profileForm(await profileValues(user.id), [], await profileImages(user.id), badges);
+  const body = profileForm(await profileValues(user.id), [], await profileImages(user.id));
   return c.html(layout({ title: 'Profil bearbeiten', user, head: mapHead, body }));
 });
 
@@ -173,7 +182,6 @@ userRoutes.post('/profil', requireUser, async (c) => {
 
   // Which images are removed, which are added?
   const removeIds = [form['remove_image'] ?? []].flat().map(Number).filter(Number.isInteger);
-  const newAvatar = filesFrom(form['avatar'])[0];
   const newGallery = filesFrom(form['gallery']);
   const existing = await listGallery(user.id);
   const remaining = existing.filter((image) => !removeIds.includes(image.id)).length;
@@ -185,7 +193,7 @@ userRoutes.post('/profil', requireUser, async (c) => {
   // deleted again and nothing is applied.
   const saved: string[] = [];
   if (errors.length === 0) {
-    for (const file of newAvatar ? [newAvatar, ...newGallery] : newGallery) {
+    for (const file of newGallery) {
       const upload = await saveImage(file);
       if (upload.ok) saved.push(upload.path);
       else errors.push(upload.error);
@@ -194,22 +202,12 @@ userRoutes.post('/profil', requireUser, async (c) => {
 
   if (errors.length > 0 || !result.ok) {
     for (const path of saved) await deleteImage(path);
-    const badges = { all: await listBadges(), selected: badgeIdsFrom(form['badge']) };
-    const body = profileForm(text, errors, await profileImages(user.id), badges);
+    const body = profileForm(text, errors, await profileImages(user.id));
     return c.html(layout({ title: 'Profil bearbeiten', user, head: mapHead, body }), 400);
   }
 
   // All good: save the data, then the images
   await updateProfile(user.id, result.value);
-  await setUserBadges(user.id, badgeIdsFrom(form['badge']));
-
-  if (newAvatar) {
-    const old = await setAvatar(user.id, saved.shift()!);
-    if (old) await deleteImage(old);
-  } else if (form['remove_avatar'] === 'on') {
-    const old = await setAvatar(user.id, null);
-    if (old) await deleteImage(old);
-  }
 
   for (const path of await removeGalleryImages(user.id, removeIds)) await deleteImage(path);
   for (const path of saved) await addGalleryImage(user.id, path);

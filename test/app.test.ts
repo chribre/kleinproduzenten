@@ -269,11 +269,13 @@ test('upload profile picture, gallery and offer photo', { skip }, async () => {
   profile.set('display_name', 'Bildergarten');
   profile.set('lat', '53.5');
   profile.set('lon', '12.7');
-  profile.set('avatar', new File([PNG], 'ich.png'));
   profile.append('gallery', new File([PNG], 'beet.png'));
   profile.append('gallery', new File([PNG], 'hof.png'));
   const saved = await postMultipart('/profil', profile, cookie);
   assert.equal(saved.status, 302);
+  const avatar = new FormData();
+  avatar.set('avatar', new File([PNG], 'ich.png'));
+  assert.equal((await postMultipart('/konto/profilbild', avatar, cookie)).status, 302);
 
   const page = await (await app!.request('/bildergarten')).text();
   assert.match(page, /class="avatar" src="\/uploads\/[0-9a-f]+\.png"/);
@@ -395,12 +397,16 @@ test('instance settings only for admins, settings appear on the about page', { s
   const admin = await login('garten@example.org');
   assert.equal((await app!.request('/admin', { headers: { cookie: admin.cookie } })).status, 200);
 
-  const saved = await post(
-    '/admin/einstellungen',
-    { registration_mode: 'offen', about_text: 'Gemüse aus Testdorf.', house_rules: 'Nur Selbstgemachtes.', blocked_terms: '', imprint: 'Verein Beispiel e. V.' },
-    admin.cookie,
-  );
+  const saved = await post('/admin/einstellungen', { about_text: 'Gemüse aus Testdorf.', blocked_terms: '', imprint: 'Verein Beispiel e. V.' }, admin.cookie);
   assert.equal(saved.status, 302);
+
+  // Danger zone: only saved with the instance name typed in
+  const rules = { registration_mode: 'offen', house_rules: 'Nur Selbstgemachtes.' };
+  const unconfirmed = await post('/admin/gefahrenzone', { ...rules, confirm: 'falsch' }, admin.cookie);
+  assert.equal(unconfirmed.status, 400);
+  assert.match(await unconfirmed.text(), /Bitte zur Bestätigung[\s\S]*Nur Selbstgemachtes\./);
+  assert.doesNotMatch(await (await app!.request('/ueber')).text(), /Nur Selbstgemachtes\./);
+  assert.equal((await post('/admin/gefahrenzone', { ...rules, confirm: 'Kleinproduzenten' }, admin.cookie)).status, 302);
   const about = await (await app!.request('/ueber')).text();
   assert.match(about, /Nur Selbstgemachtes\./);
   assert.match(about, /Verein Beispiel e\. V\./);
@@ -449,7 +455,8 @@ test('default texts from texte/ until admins replace them', { skip }, async () =
   const rules = (await sql!`SELECT house_rules FROM instance_settings`)[0]!;
   assert.equal(rules['house_rules'], '');
   const { DEFAULT_TEXTS } = await import('../src/admin/texts.ts');
-  await post('/admin/einstellungen', { registration_mode: 'offen', house_rules: DEFAULT_TEXTS.house_rules, about_text: '' }, admin.cookie);
+  await post('/admin/gefahrenzone', { registration_mode: 'offen', house_rules: DEFAULT_TEXTS.house_rules, confirm: 'Kleinproduzenten' }, admin.cookie);
+  await post('/admin/einstellungen', { about_text: '' }, admin.cookie);
   const after = (await sql!`SELECT house_rules, about_text FROM instance_settings`)[0]!;
   assert.deepEqual([after['house_rules'], after['about_text']], ['', '']);
 });
@@ -590,14 +597,15 @@ test('badges: admin creates, provider picks, pills are visible', { skip }, async
   const eco = String(badges.find((b) => b['name'] === 'Öko-zertifiziert')!['id']);
 
   const cookie = await register('naturgarten');
-  // Profile: check both (form with several fields of the same name)
-  const profile = new URLSearchParams({ display_name: 'Naturgarten', lat: '53.5', lon: '12.7', place_name: 'Teststadt' });
-  profile.append('badge', garden);
-  profile.append('badge', eco);
-  await app!.request('/profil', {
+  // On "Meine Seite": check both (form with several fields of the same name)
+  assert.match(await (await app!.request('/uebersicht', { headers: { cookie } })).text(), /Auszeichnungen wählen/);
+  const chosen = new URLSearchParams();
+  chosen.append('badge', garden);
+  chosen.append('badge', eco);
+  await app!.request('/uebersicht/auszeichnungen', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost', cookie },
-    body: profile.toString(),
+    body: chosen.toString(),
   });
   assert.match(await (await app!.request('/naturgarten')).text(), /<li><a href="\/ueber#auszeichnung-\d+">Naturnaher Garten<\/a><\/li>/);
 
@@ -624,18 +632,14 @@ test('badges: admin creates, provider picks, pills are visible', { skip }, async
   assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Bio'), ['Bio-Möhren']);
   assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Naturnaher%20Garten'), []);
 
-  // The provider removes a badge again: saving the profile without it
-  await app!.request('/profil', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost', cookie },
-    body: new URLSearchParams({ display_name: 'Naturgarten', lat: '53.5', lon: '12.7', place_name: 'Teststadt', badge: garden }).toString(),
-  });
+  // The provider removes a badge again: saving without it
+  await post('/uebersicht/auszeichnungen', { badge: garden }, cookie);
   assert.deepEqual(await titles('bbox=12,53,13,54&gruppe=Bio'), []);
 });
 
 test('custom CSS from the instance settings is served as /instanz.css', { skip }, async () => {
   const admin = await login('garten@example.org');
-  await post('/admin/einstellungen', { registration_mode: 'offen', custom_css: ':root { --green: #6a1b9a; }' }, admin.cookie);
+  await post('/admin/aussehen', { custom_css: ':root { --green: #6a1b9a; }' }, admin.cookie);
   const response = await app!.request('/instanz.css');
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type') ?? '', /text\/css/);
@@ -664,18 +668,13 @@ test('moderation: role from admin, warnings, verified badges', { skip }, async (
   await post(`/warnungen/${warning!['id']}/verstanden`, {}, userCookie);
   assert.doesNotMatch(await dashboard(), /Bitte freundlich bleiben/);
 
-  // Verify a profile badge; it stays verified when the profile is saved
+  // Verify a profile badge; it stays verified when the badges are saved again
   await post('/admin/auszeichnungen', { name: 'Bioland', description: '' }, admin.cookie);
   const [badge] = await sql!`SELECT id FROM badges WHERE name = 'Bioland'`;
   await sql!`INSERT INTO user_badges (user_id, badge_id) VALUES (${warned!['id']}, ${badge!['id']})`;
   await post(`/moderation/pruefen/${warned!['id']}/${badge!['id']}/bestaetigen`, {}, modCookie);
-  const profile = new URLSearchParams({ display_name: 'Gewarnt', lat: '53.5', lon: '12.7', place_name: 'Teststadt', account_type: 'gewerblich' });
-  profile.append('badge', String(badge!['id']));
-  await app!.request('/profil', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost', cookie: userCookie },
-    body: profile.toString(),
-  });
+  await post('/uebersicht/auszeichnungen', { badge: String(badge!['id']) }, userCookie);
+  await post('/profil', { display_name: 'Gewarnt', lat: '53.5', lon: '12.7', place_name: 'Teststadt', account_type: 'gewerblich' }, userCookie);
   const page = await (await app!.request('/gewarnt')).text();
   assert.match(page, /Bioland ✓/);
   assert.match(page, /gewerblich/);
@@ -1196,7 +1195,7 @@ test('two-factor login with app code and recovery code', { skip }, async () => {
   const signedIn = async (cookie: string) => (await app!.request('/uebersicht', { headers: { cookie } })).status === 200;
 
   // The setup page shows a QR code and the secret
-  const setup = await (await app!.request('/profil/sicherheit', { headers: { cookie } })).text();
+  const setup = await (await app!.request('/konto', { headers: { cookie } })).text();
   assert.match(setup, /<svg/);
   const secret = setup.match(/name="secret" value="([A-Z2-7]{32})"/)![1]!;
   const codeAt = (offsetSeconds: number) => {
@@ -1207,8 +1206,8 @@ test('two-factor login with app code and recovery code', { skip }, async () => {
   const [current, next] = [codeAt(0), codeAt(30)]; // computed once, in case the 30 seconds run out meanwhile
 
   // A wrong code does not switch it on, the right one does and shows recovery codes
-  assert.equal((await post('/profil/sicherheit/an', { secret, code: current === '000000' ? '111111' : '000000' }, cookie)).status, 400);
-  const enabled = await (await post('/profil/sicherheit/an', { secret, code: current }, cookie)).text();
+  assert.equal((await post('/konto/zwei-faktor/an', { secret, code: current === '000000' ? '111111' : '000000' }, cookie)).status, 400);
+  const enabled = await (await post('/konto/zwei-faktor/an', { secret, code: current }, cookie)).text();
   const recovery = [...enabled.matchAll(/<code>([a-z2-7]{4}-[a-z2-7]{4})<\/code>/g)].map((m) => m[1]!);
   assert.equal(recovery.length, 8);
 
@@ -1236,7 +1235,16 @@ test('two-factor login with app code and recovery code', { skip }, async () => {
   assert.equal((await app!.request('/anmelden/code', { headers: { cookie: third } })).headers.get('location'), '/anmelden');
 
   // Switching off needs the password
-  assert.equal((await post('/profil/sicherheit/aus', { password: 'falsch-falsch' }, cookie)).status, 400);
-  assert.equal((await post('/profil/sicherheit/aus', { password: 'ein-langes-passwort' }, cookie)).status, 302);
+  assert.equal((await post('/konto/zwei-faktor/aus', { password: 'falsch-falsch' }, cookie)).status, 400);
+  assert.equal((await post('/konto/zwei-faktor/aus', { password: 'ein-langes-passwort' }, cookie)).status, 302);
   assert.equal((await login()).headers.get('location'), '/');
+
+  // Changing the password needs the old one; other devices are signed out
+  const other = cookieOf(await login());
+  assert.equal((await post('/konto/passwort', { password: 'falsch-falsch', new_password: 'noch-ein-passwort' }, cookie)).status, 400);
+  const changed = await post('/konto/passwort', { password: 'ein-langes-passwort', new_password: 'noch-ein-passwort' }, cookie);
+  assert.equal(changed.status, 302);
+  assert.equal(await signedIn(other), false);
+  assert.equal(await signedIn(cookieOf(changed)), true);
+  assert.equal((await post('/anmelden', { email: 'zweifaktor@example.org', password: 'noch-ein-passwort' })).status, 302);
 });

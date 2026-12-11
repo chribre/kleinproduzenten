@@ -1,7 +1,10 @@
 // Instance settings (/admin): admins only (the first account of an instance becomes admin).
 //
 //   GET  /admin                                  everything on one page
-//   POST /admin/einstellungen                    registration mode, private instance, about text, house rules, blocked terms, imprint, custom CSS
+//   POST /admin/einstellungen                    "Allgemein": about text, imprint, blocked terms
+//   POST /admin/aussehen                         custom CSS
+//   POST /admin/gefahrenzone                     registration mode, private instance, house rules;
+//                                                only with the instance name typed as confirmation
 //   POST /admin/einladungen                      create an invite link
 //   POST /admin/einladungen/:code/loeschen
 //   POST /admin/moderation                       grant the moderator role (reports, applications, accounts: see /moderation)
@@ -41,6 +44,7 @@ import { findCategory } from '../offers/categories.ts';
 import { findAccountId, setModerator } from '../moderation/repository.ts';
 import { connectInstance, disconnectInstance, listConnections, listInstanceFollowers } from '../federation/connections.ts';
 import { publishNews, unpublishNews } from '../federation/outbox.ts';
+import { config } from '../config.ts';
 import {
   REGISTRATION_MODES,
   createInvite,
@@ -57,7 +61,10 @@ import {
   listNews,
   listOpenInvites,
   updateNews,
-  updateSettings,
+  updateCustomCss,
+  updateDangerZone,
+  updateGeneral,
+  type Settings,
   setDomainRules,
   type RegistrationMode,
 } from './repository.ts';
@@ -71,11 +78,13 @@ const REPORTS_PER_DAY = 5;
 adminRoutes.use('/admin', requireAdmin);
 adminRoutes.use('/admin/*', requireAdmin);
 
-adminRoutes.get('/admin', async (c) => {
-  const body = adminPage({
-    settings: await getSettings(),
+// The whole admin page. dangerZone: a rejected change, shown again with its error.
+async function page(c: { req: { query: (name: string) => string | undefined } }, dangerZone?: { values: Partial<Settings>; error: string }) {
+  return adminPage({
+    settings: { ...(await getSettings()), ...dangerZone?.values },
+    dangerError: dangerZone?.error ?? '',
     logo: await getLogoPath(),
-    saved: c.req.query('gespeichert') !== undefined,
+    saved: c.req.query('gespeichert') ?? '',
     invites: await listOpenInvites(),
     news: await listNews(),
     badges: await listBadges(),
@@ -84,7 +93,10 @@ adminRoutes.get('/admin', async (c) => {
     instanceFollowers: await listInstanceFollowers(),
     connectError: c.req.query('fehler') ?? '',
   });
-  return c.html(layout({ title: 'Instanz-Einstellungen', user: c.get('user'), body }));
+}
+
+adminRoutes.get('/admin', async (c) => {
+  return c.html(layout({ title: 'Instanz-Einstellungen', user: c.get('user'), body: await page(c) }));
 });
 
 // Form text: trimmed and cut to a maximum length
@@ -95,17 +107,37 @@ async function readForm(c: { req: { parseBody: () => Promise<unknown> } }) {
 
 adminRoutes.post('/admin/einstellungen', async (c) => {
   const field = await readForm(c);
-  const mode = field('registration_mode', 20);
-  await updateSettings({
-    registration_mode: (mode in REGISTRATION_MODES ? mode : 'offen') as RegistrationMode,
+  await updateGeneral({
     about_text: field('about_text', 5000),
-    house_rules: field('house_rules', 10000),
     imprint: field('imprint', 5000),
     blocked_terms: field('blocked_terms', 5000),
-    custom_css: field('custom_css', 20000),
-    is_private: field('is_private', 5) === 'on',
   });
-  return c.redirect('/admin?gespeichert#einstellungen');
+  return c.redirect('/admin?gespeichert=allgemein#allgemein');
+});
+
+adminRoutes.post('/admin/aussehen', async (c) => {
+  const field = await readForm(c);
+  await updateCustomCss(field('custom_css', 20000));
+  return c.redirect('/admin?gespeichert=aussehen#aussehen');
+});
+
+// Changes here affect the whole instance at once, so the admin has to type
+// the instance name. Checked here on the server, not only in the browser.
+adminRoutes.post('/admin/gefahrenzone', async (c) => {
+  const field = await readForm(c);
+  const mode = field('registration_mode', 20);
+  const values = {
+    registration_mode: (mode in REGISTRATION_MODES ? mode : 'offen') as RegistrationMode,
+    is_private: field('is_private', 5) === 'on',
+    house_rules: field('house_rules', 10000),
+  };
+  if (field('confirm', 200) !== config.instanceName) {
+    const error = `Nicht gespeichert: Bitte zur Bestätigung genau „${config.instanceName}“ eintippen.`;
+    const body = await page(c, { values, error });
+    return c.html(layout({ title: 'Instanz-Einstellungen', user: c.get('user'), body }), 400);
+  }
+  await updateDangerZone(values);
+  return c.redirect('/admin?gespeichert=gefahrenzone#gefahrenzone');
 });
 
 // The sizes come already rendered from the browser (public/logo-upload.js)
@@ -124,17 +156,17 @@ adminRoutes.post('/admin/logo/loeschen', async (c) => {
   const old = await getLogoPath();
   await setLogoPath(null);
   if (old) await deleteLogo(old);
-  return c.redirect('/admin#logo');
+  return c.redirect('/admin#aussehen');
 });
 
 adminRoutes.post('/admin/einladungen', async (c) => {
   await createInvite(c.get('user')!.id);
-  return c.redirect('/admin#einladungen');
+  return c.redirect('/admin#gefahrenzone');
 });
 
 adminRoutes.post('/admin/einladungen/:code/loeschen', async (c) => {
   await deleteInvite(c.req.param('code'));
-  return c.redirect('/admin#einladungen');
+  return c.redirect('/admin#gefahrenzone');
 });
 
 // Grant the moderator role (picked in the form) or revoke it

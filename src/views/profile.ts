@@ -1,7 +1,6 @@
 // HTML of provider pages (/username) and the "edit profile" form.
 
-import { badgeCheckboxes, badgeList } from './badges.ts';
-import type { Badge } from '../badges/repository.ts';
+import { badgeList } from './badges.ts';
 import { asset } from './asset.ts';
 import { html } from 'hono/html';
 import { mapCredit } from './map-credit.ts';
@@ -204,8 +203,7 @@ export function offerTile(offer: Offer, actions: unknown = '', open = false) {
 export function profileForm(
   values: Record<string, string>,
   errors: string[],
-  images: { avatar: string | null; gallery: GalleryImage[] },
-  badges: { all: Badge[]; selected: number[] },
+  images: { gallery: GalleryImage[] },
 ) {
   const v = (name: string) => values[name] ?? '';
   return html`
@@ -220,18 +218,8 @@ export function profileForm(
       <textarea name="bio" rows="5" maxlength="2000" placeholder="Wer bist du, was baust du an?">${v('bio')}</textarea>
     </label>
     <fieldset>
-      <legend>Bilder</legend>
-      <p class="hint">JPEG, PNG oder WebP, je höchstens 5 MB.</p>
-      ${images.avatar
-        ? html`<div class="image-choice">
-            <img class="avatar" src="${uploadUrl(images.avatar)}" alt="Aktuelles Profilbild">
-            <label class="check"><input type="checkbox" name="remove_avatar"> Profilbild entfernen</label>
-          </div>`
-        : ''}
-      <label>${images.avatar ? 'Neues Profilbild' : 'Profilbild'}
-        <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
-      </label>
-
+      <legend>Galerie</legend>
+      <p class="hint">JPEG, PNG oder WebP, je höchstens 5 MB. Das Profilbild änderst du unter <a href="/konto">Konto und Anmeldung</a>.</p>
       ${images.gallery.length > 0
         ? html`<p>Galerie – zum Entfernen anhaken:</p>
           <div class="gallery-edit">
@@ -271,10 +259,9 @@ export function profileForm(
       <label class="check"><input type="checkbox" name="exact_public" ${v('exact_public') === 'on' ? 'checked' : ''}>
         Genauen Ort öffentlich zeigen (z. B. für Hofladen)</label>
     </fieldset>
-    ${badgeCheckboxes(badges.all, badges.selected)}
     <button type="submit" class="button">Speichern</button>
   </form>
-  <h2>Sicherheit</h2>
-  <p><a href="/profil/sicherheit">Anmeldung mit Zwei-Faktor absichern</a></p>
+  <p class="hint">Profilbild, Passwort und Zwei-Faktor-Anmeldung: <a href="/konto">Konto und Anmeldung</a>.
+    Auszeichnungen wählst du auf <a href="/uebersicht#auszeichnungen">Meine Seite</a>.</p>
   <script src="${asset('pick-location.js')}"></script>`;
 }

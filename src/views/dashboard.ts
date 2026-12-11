@@ -2,6 +2,7 @@
 //
 // Four sections (warnings from moderation above them, if any):
 //   - header with profile picture and links to the own provider page and editing
+//   - own badges, with a collapsed form to change them
 //   - own offers to manage (ending soonest first)
 //   - latest messages
 //   - groups: invitations, own groups, founding one
@@ -22,6 +23,8 @@ import { inboxList } from './messages.ts';
 import { groupsSection } from './groups.ts';
 import type { MyGroup } from '../groups/repository.ts';
 import { avatar, offerTile } from './profile.ts';
+import { badgeCheckboxes, badgeList } from './badges.ts';
+import type { Badge, BadgeLabel } from '../badges/repository.ts';
 
 export const LATEST_MESSAGES = 3;
 // Offers shown per followed provider; the rest is on the provider page
@@ -40,6 +43,7 @@ export function dashboard(options: {
   remoteInput: string;
   groups: MyGroup[]; // own groups and open invitations
   warnings: Warning[]; // unread warnings from moderation
+  badges: { all: Badge[]; selected: number[]; shown: BadgeLabel[] };
 }) {
   const { user, avatarPath, ownOffers, conversations, followed, followedOffers, warnings } = options;
 
@@ -57,9 +61,12 @@ export function dashboard(options: {
       ${avatar({ avatar_path: avatarPath, display_name: user.display_name })}
       <div>
         <h1>${user.display_name}</h1>
-        <p><a href="/${user.username}">Meine Profilseite anzeigen</a> · <a href="/profil">Profil bearbeiten</a></p>
+        <p><a href="/${user.username}">Meine Profilseite anzeigen</a> · <a href="/profil">Profil bearbeiten</a>
+          · <a href="/konto">Konto und Anmeldung</a></p>
       </div>
     </header>
+
+    ${badgesSection(options.badges)}
 
     <div class="dashboard-columns">
       <div>
@@ -87,6 +94,24 @@ export function dashboard(options: {
 
     ${remoteSection(options)}
   </section>`;
+}
+
+// Own badges: the chosen ones, below them the checkboxes (collapsed).
+// Nothing at all when the instance has no badges.
+function badgesSection(badges: Parameters<typeof dashboard>[0]['badges']) {
+  if (badges.all.length === 0) return '';
+  return html`
+  <div id="auszeichnungen" class="own-badges">
+    <h2>Meine Auszeichnungen</h2>
+    ${badges.shown.length === 0 ? html`<p class="meta">Noch keine gewählt.</p>` : badgeList(badges.shown)}
+    <details>
+      <summary>Auszeichnungen wählen</summary>
+      <form method="post" action="/uebersicht/auszeichnungen" class="offer-form">
+        ${badgeCheckboxes(badges.all, badges.selected)}
+        <button type="submit" class="button">Speichern</button>
+      </form>
+    </details>
+  </div>`;
 }
 
 // Subtle buttons below an own offer tile.
