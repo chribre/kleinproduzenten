@@ -10,7 +10,12 @@
 //
 // The data is random but the same on every run (fixed seed), so bugs can be
 // reproduced.
+//
+// The test accounts have a publicly known password (one of them is admin),
+// so the script only runs on a local instance (PUBLIC_URL on localhost).
+// For a test server on the internet: TESTDATEN=ja in front of the command.
 
+import { config } from './config.ts';
 import { sql } from './db.ts';
 import { migrate } from './migrate.ts';
 import { hashPassword } from './auth/passwords.ts';
@@ -21,6 +26,14 @@ import { reply, startOrContinue, startOrContinueGeneral } from './messages/repos
 import type { OfferInput } from './offers/validation.ts';
 
 const PASSWORD = 'testpasswort123';
+
+const isLocal = ['localhost', '127.0.0.1'].includes(new URL(config.publicUrl).hostname);
+if (!isLocal && process.env['TESTDATEN'] !== 'ja') {
+  console.error(`Test data is only created on local instances: the test accounts (including an admin) have a publicly
+known password. This instance runs at ${config.publicUrl}. Only on a pure test server:
+  docker compose exec -e TESTDATEN=ja app npx tsx src/seed.ts`);
+  process.exit(1);
+}
 
 // Villages in the Mecklenburgische Seenplatte district (approximate centre).
 // specialty: category of the first offer, so every category occurs at least once.

@@ -147,7 +147,7 @@ map.on('load', () => {
       'circle-color': ['get', 'color'],
       'circle-radius': 9,
       'circle-stroke-width': 2,
-      'circle-stroke-color': '#ffffff',
+      'circle-stroke-color': onMainColor,
     },
   });
 

@@ -3,6 +3,8 @@
 // Every request is signed (see signatures.ts). GET requests are signed with the
 // instance key, because some servers only answer signed requests.
 
+import { lookup } from 'node:dns/promises';
+import { BlockList, isIP } from 'node:net';
 import { config } from '../config.ts';
 import { getSettings } from '../admin/repository.ts';
 import { instanceKeys } from './keys.ts';
@@ -12,6 +14,7 @@ import { signedHeaders } from './signatures.ts';
 const ACCEPT = 'application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams"';
 const TIMEOUT_MS = 10_000;
 const MAX_BYTES = 1024 * 1024;
+const MAX_REDIRECTS = 3;
 
 // Only https, except while developing on http://localhost
 export const allowHttp = config.publicUrl.startsWith('http://');
@@ -35,27 +38,71 @@ export async function isDomainAllowed(host: string): Promise<boolean> {
   return settings.federation_mode === 'blocklist' || onList(host, settings.allowed_domains);
 }
 
+// Addresses inside private networks (this machine, the database container,
+// the home router, cloud metadata). Other servers must never make us
+// contact them, e.g. with an actor or inbox URL that points there.
+const privateNetworks = new BlockList();
+for (const [network, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
+  ['172.16.0.0', 12], ['192.168.0.0', 16]] as const) privateNetworks.addSubnet(network, prefix, 'ipv4');
+for (const [network, prefix] of [['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10]] as const) privateNetworks.addSubnet(network, prefix, 'ipv6');
+
+function isPrivateAddress(address: string): boolean {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address); // IPv4 written as IPv6
+  if (mapped) return privateNetworks.check(mapped[1]!, 'ipv4');
+  return privateNetworks.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
+}
+
+// Does the host name lead to a public address? While developing on
+// http://localhost private addresses are fine (two local test instances).
+async function isPublicHost(hostname: string): Promise<boolean> {
+  if (allowHttp) return true;
+  try {
+    const addresses = await lookup(hostname.replace(/^\[|\]$/g, ''), { all: true });
+    return addresses.length > 0 && !addresses.some((entry) => isPrivateAddress(entry.address));
+  } catch {
+    return false; // unknown host
+  }
+}
+
 // May we contact this URL at all?
 export async function isAllowedUrl(uri: string): Promise<boolean> {
   if (!URL.canParse(uri)) return false;
   const url = new URL(uri);
   if (url.protocol !== 'https:' && !(allowHttp && url.protocol === 'http:')) return false;
-  return isDomainAllowed(url.host);
+  return (await isDomainAllowed(url.host)) && isPublicHost(url.hostname);
+}
+
+// Only web links may be shown on pages (no "javascript:" or similar).
+// With host: the link must also point to that server.
+export function webUrl(value: unknown, host?: string): string {
+  if (typeof value !== 'string' || !URL.canParse(value)) return '';
+  const url = new URL(value);
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+  return host === undefined || url.host === host ? value : '';
+}
+
+// fetch() that checks every address first, also the target of a redirect
+// (otherwise a server could redirect us into a private network)
+async function checkedFetch(uri: string, init: (url: URL) => RequestInit): Promise<Response | null> {
+  let url = new URL(uri);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    url.hash = '';
+    if (!(await isAllowedUrl(url.href))) return null;
+    const response = await fetch(url, { ...init(url), redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const location = response.headers.get('location');
+    if (response.status < 300 || response.status >= 400 || !location) return response;
+    url = new URL(location, url);
+  }
+  return null;
 }
 
 // Fetches a JSON document (actor, note, collection). Returns null on any problem.
 export async function fetchJson(uri: string): Promise<Record<string, unknown> | null> {
-  if (!(await isAllowedUrl(uri))) return null;
-  const url = new URL(uri);
-  url.hash = '';
+  if (!URL.canParse(uri)) return null;
   const key = { id: keyId(ap.instance), privateKey: (await instanceKeys()).privateKey };
   try {
-    const response = await fetch(url, {
-      headers: { accept: ACCEPT, ...signedHeaders('GET', url, null, key) },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      redirect: 'follow',
-    });
-    if (!response.ok) return null;
+    const response = await checkedFetch(uri, (url) => ({ headers: { accept: ACCEPT, ...signedHeaders('GET', url, null, key) } }));
+    if (!response?.ok) return null;
     const text = await response.text();
     if (text.length > MAX_BYTES) return null;
     const json: unknown = JSON.parse(text);
@@ -74,6 +121,7 @@ export async function postActivity(inbox: string, body: string, key: { id: strin
       method: 'POST',
       headers: { 'content-type': 'application/activity+json', ...signedHeaders('POST', url, body, key) },
       body,
+      redirect: 'manual', // an inbox that redirects is not followed
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     return response.status;
@@ -88,10 +136,9 @@ export async function webfinger(handle: string): Promise<string | null> {
   if (!user || !host) return null;
   const scheme = allowHttp && /^localhost(:\d+)?$/.test(host) ? 'http' : 'https';
   const uri = `${scheme}://${host}/.well-known/webfinger?resource=acct:${encodeURIComponent(`${user}@${host}`)}`;
-  if (!(await isAllowedUrl(uri))) return null;
   try {
-    const response = await fetch(uri, { headers: { accept: 'application/jrd+json' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!response.ok) return null;
+    const response = await checkedFetch(uri, () => ({ headers: { accept: 'application/jrd+json' } }));
+    if (!response?.ok) return null;
     const json = (await response.json()) as { links?: { rel?: string; type?: string; href?: string }[] };
     const self = json.links?.find((link) => link.rel === 'self' && link.type?.includes('activity+json'));
     return self?.href ?? null;

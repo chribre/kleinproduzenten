@@ -25,7 +25,7 @@ Möglich wäre später ein Zwischenspeicher auf dem eigenen Server (etwa 50 Zeil
 | Adressen (`/ap/u/name`, `/ap/instanz`, `/ap/angebote/1`) | `urls.ts` |
 | Schlüsselpaare je Konto und für die Instanz | `keys.ts` |
 | HTTP-Signaturen (wie Mastodon) | `signatures.ts` |
-| Abrufen und Zustellen, WebFinger, Regel für andere Server | `http.ts` |
+| Abrufen und Zustellen, WebFinger, Regel für andere Server; nie Adressen im eigenen Netz (z. B. die Datenbank), auch nicht über Weiterleitungen | `http.ts` |
 | Fremde Akteure zwischenspeichern | `actors.ts` |
 | JSON der Akteure, Angebote (`Note`) und Neuigkeiten (`Article`) | `objects.ts` |
 | Änderungen hier → Aktivitäten an Folgende | `outbox.ts` |

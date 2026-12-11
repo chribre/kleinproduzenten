@@ -15,6 +15,7 @@ import { errorList, layout } from '../views/layout.ts';
 import { hashPassword } from './passwords.ts';
 import { endAllSessions } from './sessions.ts';
 import { checkToken, createToken, useToken } from './email-tokens.ts';
+import { attemptLimit } from './attempts.ts';
 
 export const emailRoutes = new Hono();
 
@@ -71,13 +72,17 @@ emailRoutes.get('/passwort-vergessen', (c) => {
     </form>`));
 });
 
+const resetMails = attemptLimit(3, 60);
+
 emailRoutes.post('/passwort-vergessen', async (c) => {
   if (!mail.enabled) return c.html(page('Passwort vergessen', noMail));
   const form = await c.req.parseBody();
   const email = String(form['email'] ?? '').trim().toLowerCase();
 
   const [user] = await sql<{ id: number }[]>`SELECT id FROM users WHERE email = ${email} AND status <> 'blocked'`;
-  if (user) {
+  // At most 3 mails per address and hour, so nobody can flood a mailbox
+  if (user && !resetMails.isBlocked(email)) {
+    resetMails.count(email);
     const token = await createToken(user.id, 'reset');
     await trySend({
       to: email,

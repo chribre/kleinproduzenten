@@ -717,6 +717,45 @@ test('moderation: role from admin, warnings, verified badges', { skip }, async (
   assert.match(await (await app!.request('/gewarnt')).text(), /Bioland e\. V\./);
 });
 
+test('moderators cannot block admins or other moderators', { skip }, async () => {
+  const admin = await login('garten@example.org');
+  const modCookie = await register('moritz');
+  await register('mira');
+  await post('/admin/moderation', { account: '@moritz' }, admin.cookie);
+  await post('/admin/moderation', { account: '@mira' }, admin.cookie);
+  const id = async (username: string) => (await sql!`SELECT id FROM users WHERE username = ${username}`)[0]!['id'];
+  const status = async (username: string) => (await sql!`SELECT status FROM users WHERE username = ${username}`)[0]!['status'];
+
+  assert.equal((await post(`/moderation/konten/${await id('gartenhof')}/sperren`, {}, modCookie)).status, 403);
+  assert.equal((await post(`/moderation/konten/${await id('mira')}/sperren`, {}, modCookie)).status, 403);
+  assert.equal(await status('gartenhof'), 'active');
+  assert.equal(await status('mira'), 'active');
+  // Admins may block moderators
+  await post(`/moderation/konten/${await id('mira')}/sperren`, {}, admin.cookie);
+  assert.equal(await status('mira'), 'blocked');
+});
+
+test('too many wrong passwords block further tries for a while', { skip }, async () => {
+  await register('vergesslich');
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await post('/anmelden', { email: 'vergesslich@example.org', password: 'falsch-falsch' })).status, 401);
+  }
+  // Now even the right password has to wait
+  assert.equal((await login('vergesslich@example.org')).status, 429);
+});
+
+test('links in offers from other servers must be web links of that server', { skip }, async () => {
+  const { parseOffer } = await import('../src/federation/remote-offers.ts');
+  const note = (id: string, url: string) => ({
+    type: 'Note', id, url, name: 'Äpfel', category: 'obst',
+    location: { latitude: 53.5, longitude: 12.7 },
+  });
+  assert.equal(parseOffer(note('javascript://b.example/%0Aalert(1)', ''), 'b.example'), null);
+  assert.equal(parseOffer(note('https://b.example/ap/angebote/1', 'javascript://b.example/%0Aalert(1)'), 'b.example')!.url,
+    'https://b.example/ap/angebote/1');
+  assert.equal(parseOffer(note('https://b.example/ap/angebote/1', 'https://b.example/hof/1'), 'b.example')!.url, 'https://b.example/hof/1');
+});
+
 test('reports: one open per offer and at most 5 per day', { skip }, async () => {
   const seller = await register('verkauf');
   const offerIds: string[] = [];

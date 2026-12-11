@@ -67,6 +67,8 @@ npm run seed                                  # ohne Docker
 
 Legt Anbietende, Betriebe, Angebote, Gespräche, Auszeichnungen, eine Meldung und einen Antrag in der Mecklenburgischen Seenplatte an (`MAP_CENTER=53.5,12.95,9`). Alle Testkonten: `<benutzername>@test.invalid`, Passwort `testpasswort123`; Admin `admin@test.invalid`, Moderation `moderation@test.invalid`, ohne Angebote `kundin@test.invalid`. Echte Konten bleiben unberührt.
 
+Weil das Passwort der Testkonten öffentlich bekannt ist, legt das Skript Testdaten nur auf einer Instanz unter `localhost` an. Auf einem reinen Testserver im Internet: `docker compose exec -e TESTDATEN=ja app npx tsx src/seed.ts`.
+
 ## Entwickeln ohne Docker
 
 Node.js 22 und PostgreSQL mit PostGIS.

@@ -20,6 +20,7 @@ import { errorList, layout } from '../views/layout.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
 import { codeSession, countWrongCode, endSession, finishCodeLogin, startSession } from './sessions.ts';
 import { checkCode } from './two-factor.ts';
+import { attemptLimit } from './attempts.ts';
 import { sendConfirmation } from './email-routes.ts';
 import { mail } from '../mail.ts';
 import { RESERVED_USERNAMES } from '../users/reserved.ts';
@@ -240,6 +241,9 @@ authRoutes.post('/registrieren', async (c) => {
 
 // ---------- Log in ----------
 
+// At most 10 wrong passwords per address in 15 minutes
+const wrongPasswords = attemptLimit(10, 15);
+
 function loginForm(email: string, errors: string[]) {
   return html`
   <h1>Anmelden</h1>
@@ -266,6 +270,12 @@ authRoutes.post('/anmelden', async (c) => {
   const email = (form['email'] ?? '').trim().toLowerCase();
   const password = form['password'] ?? '';
 
+  // Against guessing passwords: after too many wrong ones, wait a while
+  if (wrongPasswords.isBlocked(email)) {
+    const message = 'Zu viele falsche Versuche mit dieser E-Mail-Adresse. Bitte warte 15 Minuten.';
+    return c.html(layout({ title: 'Anmelden', user: null, body: loginForm(email, [message]) }), 429);
+  }
+
   const [user] = await sql<{ id: number; password_hash: string; status: string; email_confirmed: boolean; has_code: boolean }[]>`
     SELECT id, password_hash, status, email_confirmed, totp_secret IS NOT NULL AS has_code
     FROM users WHERE email = ${email}
@@ -274,11 +284,14 @@ authRoutes.post('/anmelden', async (c) => {
   // Same message whether the email or the password is wrong, so nobody can
   // find out which email addresses have an account here.
   if (!user || !(await verifyPassword(password, user.password_hash))) {
+    wrongPasswords.count(email);
     return c.html(
       layout({ title: 'Anmelden', user: null, body: loginForm(email, ['E-Mail oder Passwort ist falsch.']) }),
       401,
     );
   }
+
+  wrongPasswords.reset(email);
 
   // Only after a correct password do we reveal that something is missing.
   // An unconfirmed address gets a fresh link (the old one may have expired).
@@ -310,6 +323,8 @@ authRoutes.post('/anmelden', async (c) => {
 // ---------- Second step: code from the app ----------
 
 const MAX_CODE_ATTEMPTS = 5;
+// At most 10 wrong codes per account in 15 minutes
+const wrongCodes = attemptLimit(10, 15);
 
 function codeForm(errors: string[]) {
   return html`
@@ -333,13 +348,23 @@ authRoutes.post('/anmelden/code', async (c) => {
   const session = await codeSession(c);
   if (!session) return c.redirect('/anmelden');
 
+  // Wrong codes also count across logins, so codes cannot be guessed by logging in again and again
+  const key = String(session.userId);
+  if (wrongCodes.isBlocked(key)) {
+    await endSession(c);
+    const message = 'Zu viele falsche Codes. Bitte warte 15 Minuten und melde dich dann neu an.';
+    return c.html(layout({ title: 'Anmelden', user: null, body: loginForm('', [message]) }), 429);
+  }
+
   const form = await c.req.parseBody();
   if (await checkCode(session.userId, String(form['code'] ?? ''))) {
+    wrongCodes.reset(key);
     await finishCodeLogin(c, session.userId);
     return c.redirect('/');
   }
 
   // Wrong code: after too many tries the password is needed again
+  wrongCodes.count(key);
   if (session.attempts + 1 >= MAX_CODE_ATTEMPTS) {
     await endSession(c);
     const message = 'Zu viele falsche Codes. Bitte melde dich neu an.';

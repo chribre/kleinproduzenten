@@ -4,7 +4,7 @@
 // offers from its outbox are read each time the page is opened. Only signed-in
 // people can open it, so visitors cannot make this server fetch anything.
 
-import { webfinger, fetchJson } from './http.ts';
+import { webfinger, fetchJson, webUrl } from './http.ts';
 import { fetchOutboxNotes } from './inbox.ts';
 import { htmlToText } from './messages.ts';
 import { imageUrl, parseOffer, type ParsedOffer } from './remote-offers.ts';
@@ -32,8 +32,7 @@ export async function loadRemoteProfile(handle: string): Promise<RemoteProfile |
     .filter((offer): offer is ParsedOffer => offer !== null && offer.attributed_to === uri && offer.ends_at.getTime() > now)
     .sort((a, b) => b.published.getTime() - a.published.getTime());
 
-  const url = typeof actor['url'] === 'string' && URL.canParse(actor['url']) && new URL(actor['url']).host === domain
-    ? actor['url'] : uri;
+  const url = webUrl(actor['url'], domain) || uri;
   const username = typeof actor['preferredUsername'] === 'string' ? actor['preferredUsername'] : handle.split('@')[0]!;
   return {
     uri,

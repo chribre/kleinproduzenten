@@ -5,7 +5,7 @@
 // fails (the actor may have a new key).
 
 import { sql } from '../db.ts';
-import { fetchJson } from './http.ts';
+import { fetchJson, webUrl } from './http.ts';
 
 export type RemoteActor = {
   id: number;
@@ -33,11 +33,6 @@ function firstUrl(value: unknown): string {
   if (Array.isArray(value)) return firstUrl(value[0]);
   if (value && typeof value === 'object') return text((value as { href?: unknown }).href);
   return '';
-}
-
-// Only http(s) links are shown on pages (no "javascript:" or similar)
-function webUrl(value: string): string {
-  return URL.canParse(value) && ['https:', 'http:'].includes(new URL(value).protocol) ? value : '';
 }
 
 export async function getRemoteActor(uri: string, options: { refresh?: boolean } = {}): Promise<RemoteActor | null> {

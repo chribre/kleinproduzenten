@@ -12,7 +12,7 @@ import { isValidPoint } from '../offers/location.ts';
 import { categoriesMatching, likePattern } from '../offers/search.ts';
 import type { MapFilter } from '../offers/repository.ts';
 import { getRemoteActor } from './actors.ts';
-import { allowHttp, isDomainAllowed } from './http.ts';
+import { allowHttp, isDomainAllowed, webUrl } from './http.ts';
 
 export type RemoteOffer = {
   id: number;
@@ -76,8 +76,9 @@ export type ParsedOffer = {
 // Reads an offer Note of another instance; null if it is not one.
 // fromHost: host of the server it came from; the note must belong to it.
 export function parseOffer(note: Record<string, unknown>, fromHost: string): ParsedOffer | null {
-  const apId = text(note['id'], 500);
-  if (note['type'] !== 'Note' || !URL.canParse(apId) || new URL(apId).host !== fromHost) return null;
+  // Both links are shown on pages, so they must be web links of that server
+  const apId = webUrl(text(note['id'], 500), fromHost);
+  if (note['type'] !== 'Note' || !apId) return null;
 
   // Only offers of our own software have a category; other posts are ignored
   const category = findCategory(text(note['category'], 50));
@@ -89,10 +90,9 @@ export function parseOffer(note: Record<string, unknown>, fromHost: string): Par
   const published = new Date(text(note['published'], 40));
   const latest = Date.now() + MAX_DAYS * 24 * 60 * 60 * 1000;
   const endTime = Date.parse(text(note['endTime'], 40));
-  const url = text(note['url'], 500);
   return {
     ap_id: apId,
-    url: URL.canParse(url) && new URL(url).host === fromHost ? url : apId,
+    url: webUrl(text(note['url'], 500), fromHost) || apId,
     title,
     description: text(note['description'], 2000),
     category: category.key,
