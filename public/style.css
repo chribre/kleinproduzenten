@@ -110,8 +110,9 @@
   --credit-text: #ccc;
   --credit-background: rgba(28, 28, 28, 0.8);
 }
-/* Logos and line icons keep a light backing in dark mode, so their dark lines stay visible */
-:root[data-theme="dark"] :is(.brand img, .seal, .badge-logo, ul.badges li img, .badge-explanations dt img, .report .flag) {
+/* Seal logos and line icons keep a light backing in dark mode, so their dark lines stay visible.
+   The instance logo stays transparent: the admin picks it to suit the page. */
+:root[data-theme="dark"] :is(.seal, .badge-logo, ul.badges li img, .badge-explanations dt img, .report .flag) {
   background: var(--icon-background); border-radius: 3px;
 }
 
