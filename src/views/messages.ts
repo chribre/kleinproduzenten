@@ -6,6 +6,7 @@ import { MAX_MESSAGE_LENGTH } from '../messages/repository.ts';
 import { config } from '../config.ts';
 import type { RemoteOffer } from '../federation/remote-offers.ts';
 import { categoryColor, categoryLabel } from '../offers/format.ts';
+import { offerIconUrl } from '../offers/product-icons.ts';
 
 const timeFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: config.timeZone });
 
@@ -102,7 +103,7 @@ export function conversationPage(conversation: Conversation, messages: Message[]
 export function remoteRequestPage(offer: RemoteOffer) {
   return html`
   <article class="offer-detail">
-    <img class="offer-image ${offer.image_url ? '' : 'placeholder'}" src="${offer.image_url || '/static/placeholder.svg'}" alt=""
+    <img class="offer-image ${offer.image_url ? '' : 'placeholder'}" src="${offer.image_url || offerIconUrl(offer.category)}" alt=""
       style="background:${categoryColor(offer.category)}">
     <p class="category">${categoryLabel(offer.category)}</p>
     <h1>${offer.title}</h1>

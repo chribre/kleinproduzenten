@@ -17,6 +17,7 @@ import type { FollowedProvider } from '../users/follows.ts';
 import { WARNING_REASONS, type Warning } from '../moderation/repository.ts';
 import { DURATIONS } from '../offers/validation.ts';
 import { categoryColor, formatRemainingUntil, needsExtensionPrompt, needsStillThereQuestion } from '../offers/format.ts';
+import { offerIconUrl } from '../offers/product-icons.ts';
 import type { RemoteFollow } from '../federation/follows.ts';
 import type { RemoteOffer } from '../federation/remote-offers.ts';
 import { inboxList } from './messages.ts';
@@ -217,7 +218,7 @@ function remoteTile(offer: RemoteOffer) {
   <a class="offer-tile" href="${offer.url}" target="_blank" rel="noopener">
     ${offer.image_url
       ? html`<img src="${offer.image_url}" alt="" style="background:${categoryColor(offer.category)}">`
-      : html`<img src="/static/placeholder.svg" alt="" class="placeholder" style="background:${categoryColor(offer.category)}">`}
+      : html`<img src="${offerIconUrl(offer.category)}" alt="" class="placeholder" style="background:${categoryColor(offer.category)}">`}
     <strong>${offer.title}</strong>
     <span class="price">${offer.price}</span>
     <span class="meta">${formatRemainingUntil(offer.ends_at)} · ${offer.domain}</span>

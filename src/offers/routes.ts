@@ -34,6 +34,7 @@ import {
   setOfferProduct,
 } from './repository.ts';
 import { getProduct, listProducts, matchProduct } from '../products/repository.ts';
+import { offerIconUrl } from './product-icons.ts';
 import { seasonText } from '../products/season.ts';
 import { publishOffer, unpublishOffer } from '../federation/outbox.ts';
 import { findRemoteOffersOnMap, type RemoteOffer } from '../federation/remote-offers.ts';
@@ -149,6 +150,7 @@ offerRoutes.get('/api/angebote', async (c) => {
         categoryLabel: categoryLabel(offer.category),
         color: categoryColor(offer.category),
         image: imageUrl(offer),
+        icon: offerIconUrl(offer.category, offer.product_name), // if the photo is missing
         price: formatPrice(offer),
         quantity: formatQuantity(offer),
         remaining: formatRemaining(offer),
@@ -192,7 +194,8 @@ function remoteFeature(offer: RemoteOffer) {
       category: offer.category,
       categoryLabel: categoryLabel(offer.category),
       color: categoryColor(offer.category),
-      image: offer.image_url || '/static/placeholder.svg',
+      image: offer.image_url || offerIconUrl(offer.category),
+      icon: offerIconUrl(offer.category),
       price: offer.price,
       quantity: '',
       remaining: formatRemainingUntil(offer.ends_at),

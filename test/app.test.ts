@@ -929,7 +929,7 @@ test('federation: users follow accounts on other instances, photos, messages, ad
     assert.equal((await features())[0].properties.image, 'http://ernte.example/uploads/quitte.jpg');
     await deliver({ id: 'http://ernte.example/u1', type: 'Update', actor: remote,
       object: { ...note, attachment: [{ type: 'Image', url: 'http://tracker.example/pixel.png' }] } });
-    assert.equal((await features())[0].properties.image, '/static/placeholder.svg');
+    assert.equal((await features())[0].properties.image, '/static/kategorien/obst.svg');
 
     // A message to the provider there: sent as a direct message about the offer
     const remoteId = (await features())[0].properties.remoteId;

@@ -14,6 +14,7 @@ import type { Offer } from '../offers/repository.ts';
 import type { RemoteProfile } from '../federation/remote-profile.ts';
 import { formatRemainingUntil } from '../offers/format.ts';
 import { categoryColor, formatPrice, formatQuantity, formatRemaining, imageUrl, offerUrl } from '../offers/format.ts';
+import { offerIconUrl } from '../offers/product-icons.ts';
 import { errorList } from './layout.ts';
 
 // Profile picture or, while there is none, the first letter of the name in a circle
@@ -130,7 +131,7 @@ export function remoteProfilePage(profile: RemoteProfile, localIds: Map<string, 
           return html`
           <a class="offer-tile" href="${localId ? `/angebote/extern/${localId}` : offer.url}"
             ${localId ? '' : html`target="_blank" rel="noopener"`}>
-            <img src="${offer.image_url || '/static/placeholder.svg'}" alt="" class="${offer.image_url ? '' : 'placeholder'}"
+            <img src="${offer.image_url || offerIconUrl(offer.category)}" alt="" class="${offer.image_url ? '' : 'placeholder'}"
               style="background:${categoryColor(offer.category)}">
             <strong>${offer.title}</strong>
             <span class="price">${offer.price}</span>

@@ -25,6 +25,7 @@
   --handle: #c4c4c4;            /* grip of the bottom sheet on phones */
   --icon-background: #fff;      /* behind logos and line icons with dark lines */
   --category-icon-background: #fff; /* round category buttons on the map */
+  --placeholder-tint: rgba(255, 255, 255, 0.75); /* lightens the category colour behind the OpenMoji of offers without a photo */
 
   /* Signals */
   --danger: #b71c1c;
@@ -88,6 +89,7 @@
   --handle: #666;
   --icon-background: #e8e8e8;
   --category-icon-background: #4a4a4a; /* dark, but the black OpenMoji lines stay visible */
+  --placeholder-tint: rgba(255, 255, 255, 0.45);
 
   --danger: #ef7070;
   --danger-light: #3a1f1f;
@@ -364,7 +366,12 @@ ul.badges li.more { background: var(--background); color: var(--muted); border-c
 .card-body .provider.remote { color: var(--muted); }
 .meta { color: var(--muted); font-size: 0.85rem; }
 
-img.placeholder { object-fit: contain; }
+/* Offer without a photo: OpenMoji on a light shade of the category colour
+   (the inset shadow lies over the inline background colour, under the picture) */
+img.placeholder, .offer-tile img.placeholder, .place-item img.placeholder {
+  object-fit: contain;
+  box-shadow: inset 0 0 0 100vmax var(--placeholder-tint);
+}
 
 /* Close up: dot with an offer list below */
 .place-marker { display: flex; flex-direction: column; align-items: center; }
@@ -500,7 +507,6 @@ dl dd { margin: 0; }
   .compact-offers .offer-tile:not(.open) :is(img, .meta, ul.badges, .more) { display: none; }
   .compact-offers .offer-tile.open .more { display: block; }
 }
-.offer-tile img.placeholder { object-fit: contain; }
 .offer-tile .more { display: none; color: var(--green); text-decoration: underline; padding: 0 0.6rem 0.6rem; }
 .offer-tile .price { font-weight: 600; font-size: 0.95rem; }
 

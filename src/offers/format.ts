@@ -4,6 +4,7 @@ import { MONTHS, PERMANENT_ASK_DAYS } from './validation.ts';
 import { uploadUrl } from '../uploads.ts';
 import type { Offer } from './repository.ts';
 import { findCategory } from './categories.ts';
+import { offerIconUrl } from './product-icons.ts';
 import { config } from '../config.ts';
 
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
@@ -85,10 +86,10 @@ export function needsExtensionPrompt(offer: Offer, now: Date = new Date()): bool
   return offer.ends_at.getTime() - now.getTime() < 24 * 60 * 60 * 1000;
 }
 
-// Offer image, or the placeholder if there is none.
-// The placeholder is transparent; the page puts the category colour behind it.
+// Offer photo, or an OpenMoji symbol if there is none (class "placeholder").
+// The symbol is transparent; the page puts the category colour behind it.
 export function imageUrl(offer: Offer): string {
-  return offer.image_path ? uploadUrl(offer.image_path) : '/static/placeholder.svg';
+  return offer.image_path ? uploadUrl(offer.image_path) : offerIconUrl(offer.category, offer.product_name);
 }
 
 export function categoryColor(key: string): string {

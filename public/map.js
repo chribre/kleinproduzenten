@@ -504,7 +504,7 @@ function placeMarker(features, detailed) {
       const thumb = element('img', 'thumb');
       thumb.alt = '';
       thumb.style.background = offer.color;
-      showImage(thumb, offer.image);
+      showImage(thumb, offer);
       link.append(thumb);
     }
     const text = element('span', 'place-text');
@@ -659,7 +659,7 @@ function offerCard(feature) {
   const image = element('img', 'card-image');
   image.alt = '';
   image.style.background = offer.color;
-  showImage(image, offer.image);
+  showImage(image, offer);
   image.addEventListener('click', () => selectOffer(offer.id));
 
   const body = element('div', 'card-body');
@@ -825,15 +825,13 @@ function providerButton(offer, text) {
   return button;
 }
 
-const PLACEHOLDER = '/static/placeholder.svg';
-
-// Show the placeholder image whole (not cropped); real photos fill the box.
+// Show the offer photo, or its OpenMoji symbol if there is none (whole, not cropped).
 // Photos of other instances come from their server: if it does not answer,
-// the placeholder appears instead.
-function showImage(img, src) {
-  img.src = src;
-  if (src === PLACEHOLDER) img.classList.add('placeholder');
-  else img.addEventListener('error', () => showImage(img, PLACEHOLDER), { once: true });
+// the symbol appears instead.
+function showImage(img, offer) {
+  img.src = offer.image;
+  if (offer.image === offer.icon) img.classList.add('placeholder');
+  else img.addEventListener('error', () => showImage(img, { image: offer.icon, icon: offer.icon }), { once: true });
 }
 
 function element(tag, className, text) {

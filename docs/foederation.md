@@ -14,7 +14,7 @@ Instanzen sprechen ActivityPub, wie Mastodon. Die Umsetzung steht in `src/federa
 
 ## Ausnahme von „alles vom eigenen Server“: Fotos anderer Instanzen
 
-Fotos von Angeboten anderer Instanzen lädt der Browser direkt von dort. Diese Instanz übernimmt nur Bildadressen vom Server des Angebots selbst (`https://`), keine von Dritten. Damit das geht, erlauben `/uploads/` und die Beispielbilder das Laden von anderen Seiten (`Cross-Origin-Resource-Policy: cross-origin`). Die andere Instanz sieht dabei, wie bei jedem Bild, die IP-Adresse der Besucherin; die Seite, von der aus geladen wird, verrät der Browser nicht (`Referrer-Policy: no-referrer`). Antwortet der Server nicht, erscheint der Platzhalter in der Kategoriefarbe. Die Ausnahme gilt nur für diese Fotos; Skripte, Schriften und Symbole kommen weiterhin nur vom eigenen Server.
+Fotos von Angeboten anderer Instanzen lädt der Browser direkt von dort. Diese Instanz übernimmt nur Bildadressen vom Server des Angebots selbst (`https://`), keine von Dritten. Damit das geht, erlauben `/uploads/` und die Beispielbilder das Laden von anderen Seiten (`Cross-Origin-Resource-Policy: cross-origin`). Die andere Instanz sieht dabei, wie bei jedem Bild, die IP-Adresse der Besucherin; die Seite, von der aus geladen wird, verrät der Browser nicht (`Referrer-Policy: no-referrer`). Antwortet der Server nicht, erscheint das OpenMoji-Symbol der Kategorie. Die Ausnahme gilt nur für diese Fotos; Skripte, Schriften und Symbole kommen weiterhin nur vom eigenen Server.
 
 ## Technik in Kürze
 

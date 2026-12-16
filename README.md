@@ -24,4 +24,4 @@ Aktualisieren: `git pull && ./install.sh`. Das erste Konto, das sich registriert
 
 ## Lizenz
 
-AGPL-3.0-or-later. Symbole: [OpenMoji](https://openmoji.org/), CC BY-SA 4.0 (Nachweise in `public/kategorien/` und `public/symbole/`).
+AGPL-3.0-or-later. Symbole: [OpenMoji](https://openmoji.org/), CC BY-SA 4.0 (Nachweise in `public/kategorien/`, `public/produkte/` und `public/symbole/`).
